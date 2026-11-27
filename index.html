@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="饿饿 Momo 的云端画室 —— 二次元插画师的个人博客与作品集" />
+    <title>饿饿的云端画室 | Momo's Atelier</title>
+    <script>
+      // 渲染前应用已保存的主题，避免明暗闪烁（FOUC）
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('momo-theme') ||
+          (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day')
+      } catch {}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800&family=Caveat:wght@500;700&family=ZCOOL+KuaiLe&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

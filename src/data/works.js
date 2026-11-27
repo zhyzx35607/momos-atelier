@@ -1,0 +1,58 @@
+// 作品集数据：art 字段为内置 SVG 占位插画的配色方案
+// 后续替换为真实作品时，把 image 换成图片路径即可（组件优先渲染 image）
+export const works = [
+  {
+    id: 'sakura-dream',
+    title: '樱花梦境',
+    jp: 'サクラの夢',
+    date: '2026.03',
+    tags: ['原创', '少女'],
+    palette: ['#ffd1dc', '#ff8fab', '#fff5f7', '#c8b6e2'],
+    desc: '春日午后，落在发梢的花瓣与不想醒来的梦。',
+  },
+  {
+    id: 'cloud-tea',
+    title: '云端下午茶',
+    jp: '雲のティータイム',
+    date: '2026.01',
+    tags: ['原创', '场景'],
+    palette: ['#a8d8ea', '#fff9ec', '#fdbcb4', '#ff8fab'],
+    desc: '在软绵绵的云上摆一张小圆桌，红茶要加两颗方糖。',
+  },
+  {
+    id: 'star-postman',
+    title: '星星邮差',
+    jp: '星の郵便屋さん',
+    date: '2025.11',
+    tags: ['原创', '幻想'],
+    palette: ['#c8b6e2', '#4a4458', '#fff9ec', '#a8d8ea'],
+    desc: '把没说出口的话折成星星，拜托邮差送到你梦里。',
+  },
+  {
+    id: 'mint-cat',
+    title: '薄荷味猫咪',
+    jp: 'ミント猫',
+    date: '2025.09',
+    tags: ['同人', '猫咪'],
+    palette: ['#b8e6c8', '#fff5f7', '#8b8496', '#fdbcb4'],
+    desc: '夏天尾巴上的一抹凉，呼噜呼噜是薄荷味的。',
+  },
+  {
+    id: 'peach-train',
+    title: '蜜桃号列车',
+    jp: 'モモ号列車',
+    date: '2025.07',
+    tags: ['原创', '场景'],
+    palette: ['#fdbcb4', '#fff9ec', '#ff8fab', '#a8d8ea'],
+    desc: '下一站，桃子汽水海。请抓紧你的心跳。',
+  },
+  {
+    id: 'rain-atelier',
+    title: '雨天画室',
+    jp: '雨のアトリエ',
+    date: '2025.05',
+    tags: ['原创', '日常'],
+    palette: ['#a8d8ea', '#c8b6e2', '#fff5f7', '#4a4458'],
+    desc: '雨声是最好的白噪音，颜料在纸上慢慢开花。',
+  },
+]
