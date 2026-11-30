@@ -1,30 +1,25 @@
 <script setup>
-// 博客详情：信纸样式 + **强调** 渲染 + 上一篇/下一篇
+// Blog detail page with a stationery layout and safe Markdown rendering
 import { computed } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
-import { getPost, posts } from '../data/posts'
+import { posts, localizedPost } from '../data/posts.js'
+import { locale, tr } from '../i18n.js'
+import { entries, journalPost } from '../journal/store.js'
+import { renderMarkdown } from '../journal/markdown.js'
 
 const route = useRoute()
-const post = computed(() => getPost(route.params.id))
-
-const idx = computed(() => posts.findIndex((p) => p.id === route.params.id))
-const prev = computed(() => (idx.value > 0 ? posts[idx.value - 1] : null))
-const next = computed(() => (idx.value < posts.length - 1 ? posts[idx.value + 1] : null))
-
-// 先做 HTML 转义，再把 **强调** 转成 <strong>（防止 v-html 注入）
-function rich(text) {
-  const escaped = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-  return escaped.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-}
+const all = computed(() => [...entries.map(journalPost), ...posts.map(p => localizedPost(p, locale.value))])
+const idx = computed(() => all.value.findIndex(p => p.id === route.params.id))
+const post = computed(() => all.value[idx.value])
+const prev = computed(() => all.value[idx.value - 1])
+const next = computed(() => all.value[idx.value + 1])
+const content = computed(() => renderMarkdown(post.value?.markdown ?? post.value?.paragraphs?.join('\n\n') ?? ''))
 </script>
 
 <template>
   <div class="detail-page container" v-if="post">
     <nav class="crumb" v-reveal>
-      <RouterLink to="/blog">← 回到手帐</RouterLink>
+      <RouterLink to="/blog">← {{ tr('回到手帐', 'Back to journal', '日記へ戻る') }}</RouterLink>
     </nav>
 
     <article class="letter" v-reveal="80">
@@ -33,14 +28,15 @@ function rich(text) {
         <h1>{{ post.title }}</h1>
         <div class="letter-meta">
           <time>{{ post.date }}</time>
-          <span class="stamp">{{ post.weather }}</span>
-          <span class="stamp">{{ post.mood }}</span>
+          <span v-if="post.weather" class="stamp">{{ post.weather }}</span>
+          <span v-if="post.mood" class="stamp">{{ post.mood }}</span>
         </div>
       </div>
 
       <div class="letter-body">
-        <p v-for="(para, i) in post.paragraphs" :key="i" v-html="rich(para)"></p>
-        <p class="sign">—— 饿饿 Momo</p>
+        <div class="markdown-body" v-html="content"></div>
+        <RouterLink v-if="post.markdown !== undefined" :to="{ name: 'journal-editor', params: { id: post.id } }">{{ tr('编辑手帐', 'Edit entry', '記事を編集') }}</RouterLink>
+        <p v-else class="sign">— Momo</p>
       </div>
 
       <div class="letter-tags">
@@ -50,20 +46,20 @@ function rich(text) {
 
     <nav class="pager" v-reveal>
       <RouterLink v-if="prev" :to="`/blog/${prev.id}`" class="pager-btn clay-card">
-        <small>上一篇</small>
+        <small>{{ tr('上一篇', 'Previous entry', '前の記事') }}</small>
         <span>{{ prev.title }}</span>
       </RouterLink>
       <span v-else></span>
       <RouterLink v-if="next" :to="`/blog/${next.id}`" class="pager-btn clay-card next">
-        <small>下一篇</small>
+        <small>{{ tr('下一篇', 'Next entry', '次の記事') }}</small>
         <span>{{ next.title }}</span>
       </RouterLink>
     </nav>
   </div>
 
   <div v-else class="detail-page container not-found">
-    <p>这篇手帐好像被风吹走了……</p>
-    <RouterLink to="/blog" class="btn-pill">回到手帐列表</RouterLink>
+    <p>{{ tr('这篇手帐好像被风吹走了……', 'This entry seems to have blown away…', 'この記事は風に飛ばされたみたい…') }}</p>
+    <RouterLink to="/blog" class="btn-pill">{{ tr('回到手帐列表', 'Back to journal', '日記一覧へ') }}</RouterLink>
   </div>
 </template>
 

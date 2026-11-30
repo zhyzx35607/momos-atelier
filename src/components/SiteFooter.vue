@@ -1,5 +1,7 @@
 <script setup>
-// 页脚：SNS 链接 + 版权
+import { tr } from '../i18n.js'
+
+// Footer links and copyright
 const SNS = [
   {
     name: 'Bilibili',
@@ -17,7 +19,7 @@ const SNS = [
     icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h4.5a3.5 3.5 0 0 1 0 7H13v3h-2zm2 2v3h2.3a1.5 1.5 0 0 0 0-3z',
   },
   {
-    name: '邮箱',
+    name: 'Email',
     href: 'mailto:momo@example.com',
     icon: 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm9 7.2L4.2 7v10.8h15.6V7z',
   },
@@ -28,12 +30,12 @@ const SNS = [
   <footer class="footer">
     <div class="container footer-inner">
       <div class="brand">
-        <span class="brand-name">饿饿的云端画室</span>
+        <span class="brand-name">{{ tr('饿饿的云端画室', 'Momo’s Atelier', 'モモのアトリエ') }}</span>
         <span class="brand-jp">モモのくもアトリエ</span>
-        <p class="brand-desc">用画笔收集世界上所有温柔的颜色。</p>
+        <p class="brand-desc">{{ tr('用画笔收集世界上所有温柔的颜色。', 'Collecting the world’s gentlest colors, one brushstroke at a time.', '筆を重ねて、世界のやさしい色を集めています。') }}</p>
       </div>
 
-      <nav class="sns" aria-label="社交媒体链接">
+      <nav class="sns" :aria-label="tr('社交媒体链接', 'Social media links', 'ソーシャルリンク')">
         <a
           v-for="s in SNS"
           :key="s.name"
@@ -50,7 +52,7 @@ const SNS = [
         </a>
       </nav>
 
-      <p class="copy">© 2026 Momo · 用 <span class="heart">♥</span> 与樱花绘制 · 本站所有插画为占位演示</p>
+      <p class="copy">© 2026 Momo · {{ tr('用', 'Drawn with', '描いた') }} <span class="heart">♥</span> {{ tr('与樱花绘制 · 本站插画均为原创程序绘制', 'and sakura. Every illustration is original procedural art.', 'と桜で · イラストはすべてオリジナルのプログラム作品です。') }}</p>
     </div>
   </footer>
 </template>

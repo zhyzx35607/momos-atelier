@@ -93,7 +93,7 @@ const fish = [
             v-reveal="100"
           >
             <RouterLink to="/works" class="frame clay-card" :style="{ '--bob-rot': (i % 2 ? 1.5 : -1.5) + 'deg', animationDelay: -i * 1.3 + 's' }">
-              <div class="frame-art"><WorkArt :palette="w.palette" :seed="i * 13 + 5" /></div>
+              <div class="frame-art"><WorkArt :palette="w.palette" :work-id="w.id" :seed="i * 13 + 5" /></div>
               <div class="frame-caption">
                 <strong>{{ w.title }}</strong>
                 <small>{{ w.jp }} · {{ w.date }}</small>

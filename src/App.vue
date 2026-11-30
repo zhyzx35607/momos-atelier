@@ -1,18 +1,32 @@
 <script setup>
+import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { tr } from './i18n.js'
+import CommandPalette from './components/CommandPalette.vue'
 import { RouterView } from 'vue-router'
 import NavBar from './components/NavBar.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import SakuraFall from './components/SakuraFall.vue'
 import CursorSparkles from './components/CursorSparkles.vue'
+const commandsOpen = ref(false)
+function commandShortcut(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    commandsOpen.value = !commandsOpen.value
+  }
+}
+onMounted(() => window.addEventListener('keydown', commandShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', commandShortcut))
 </script>
 
 <template>
   <div class="app-shell">
     <SakuraFall />
     <CursorSparkles />
-    <NavBar />
+    <a class="skip-link" href="#main-content">{{ tr('跳到正文', 'Skip to content', '本文へスキップ') }}</a>
+    <NavBar @commands="commandsOpen = true" />
+    <CommandPalette v-model="commandsOpen" />
 
-    <main class="page-main">
+    <main id="main-content" class="page-main" tabindex="-1">
       <RouterView v-slot="{ Component }">
         <Transition name="star-wipe" mode="out-in">
           <component :is="Component" />

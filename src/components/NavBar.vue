@@ -3,62 +3,21 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { tr, locale, setLocale, languages } from '../i18n.js'
+import { theme, toggleTheme, restoreTheme } from '../theme.js'
+
+defineEmits(['commands'])
 const route = useRoute()
 const menuOpen = ref(false)
-const theme = ref('day')
-
 const LINKS = [
-  { to: '/', label: '首页', jp: 'ホーム' },
-  { to: '/works', label: '作品集', jp: '作品' },
-  { to: '/blog', label: '手帐博客', jp: '日記' },
-  { to: '/about', label: '关于饿饿', jp: '私について' },
+  { to: '/', label: ['首页', 'Home', 'ホーム'] },
+  { to: '/works', label: ['作品集', 'Works', '作品集'] },
+  { to: '/blog', label: ['手帐', 'Journal', '日記'] },
+  { to: '/sketchbook', label: ['画板', 'Sketchbook', 'お絵描き'] },
+  { to: '/about', label: ['关于', 'About', 'プロフィール'] },
 ]
 
-function applyTheme(t) {
-  theme.value = t
-  document.documentElement.dataset.theme = t
-  try {
-    localStorage.setItem('momo-theme', t)
-  } catch {}
-}
-
-function toggleTheme(e) {
-  const next = theme.value === 'day' ? 'night' : 'day'
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduced || !e) {
-    applyTheme(next)
-    return
-  }
-  // 颜料泼洒：新主题色从按钮处泼开、吞没整个屏幕
-  const rect = e.currentTarget.getBoundingClientRect()
-  const cx = rect.left + rect.width / 2
-  const cy = rect.top + rect.height / 2
-  const splash = document.createElement('div')
-  splash.style.cssText = `position:fixed;inset:0;z-index:9999;pointer-events:none;
-    background:${next === 'night' ? '#2b2440' : '#fff5f7'};
-    clip-path:circle(0px at ${cx}px ${cy}px);`
-  document.body.appendChild(splash)
-  const anim = splash.animate(
-    [
-      { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-      { clipPath: `circle(160% at ${cx}px ${cy}px)` },
-    ],
-    { duration: 700, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }
-  )
-  setTimeout(() => applyTheme(next), 320)
-  anim.onfinish = () => splash.remove()
-}
-
-onMounted(() => {
-  let saved = 'day'
-  try {
-    saved =
-      localStorage.getItem('momo-theme') ||
-      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day')
-  } catch {}
-  applyTheme(saved)
-  window.addEventListener('keydown', onKeydown)
-})
+onMounted(() => { restoreTheme(); window.addEventListener('keydown', onKeydown) })
 
 // Esc 关闭移动端抽屉菜单
 function onKeydown(e) {
@@ -72,16 +31,15 @@ onBeforeUnmount(() => {
 
 <template>
   <header class="nav-wrap">
-    <nav class="nav container" aria-label="主导航">
-      <RouterLink to="/" class="logo" aria-label="回到首页">
+    <nav class="nav container" :aria-label="tr('主导航', 'Main navigation', 'メインナビ')">
+      <RouterLink to="/" class="logo" :aria-label="tr('回到首页', 'Back home', 'ホームへ')">
         <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
           <path
             fill="currentColor"
             d="M12 1c1 6.5 4.5 10 12 11-7.5 1-11 4.5-12 11-1-6.5-4.5-10-12-11C7.5 11 11 7.5 12 1z"
           />
         </svg>
-        <span class="logo-text">饿饿的画室</span>
-        <span class="logo-jp">モモのアトリエ</span>
+        <span class="logo-text">{{ tr('饿饿的画室', 'Momo’s Atelier', 'モモのアトリエ') }}</span>
       </RouterLink>
 
       <ul class="links" :class="{ open: menuOpen }">
@@ -92,16 +50,19 @@ onBeforeUnmount(() => {
             :class="{ active: route.path === l.to || (l.to !== '/' && route.path.startsWith(l.to)) }"
             @click="menuOpen = false"
           >
-            <span>{{ l.label }}</span>
-            <small>{{ l.jp }}</small>
+            <span>{{ tr(...l.label) }}</span>
           </RouterLink>
         </li>
       </ul>
 
       <div class="actions">
+        <select :value="locale" :aria-label="tr('语言', 'Language', '言語')" @change="setLocale($event.target.value)">
+          <option v-for="(label, code) in languages" :key="code" :value="code">{{ label }}</option>
+        </select>
+        <button class="search-btn" :aria-label="tr('快速搜索', 'Quick search', 'クイック検索')" aria-keyshortcuts="Control+K Meta+K" @click="$emit('commands')">⌕</button>
         <button
-          class="theme-btn"
-          :aria-label="theme === 'day' ? '切换到梦境夜模式' : '切换到白昼模式'"
+          class="theme-btn" data-testid="theme-toggle"
+          :aria-label="theme === 'day' ? tr('切换到梦境夜模式', 'Switch to night mode', '夜モードに切り替え') : tr('切换到白昼模式', 'Switch to day mode', '昼モードに切り替え')"
           @click="toggleTheme($event)"
         >
           <!-- 太阳 / 月亮 SVG -->
@@ -123,7 +84,7 @@ onBeforeUnmount(() => {
         <button
           class="burger"
           :class="{ open: menuOpen }"
-          :aria-label="menuOpen ? '关闭菜单' : '打开菜单'"
+          :aria-label="menuOpen ? tr('关闭菜单', 'Close menu', 'メニューを閉じる') : tr('打开菜单', 'Open menu', 'メニューを開く')"
           :aria-expanded="menuOpen"
           @click="menuOpen = !menuOpen"
         >
@@ -209,6 +170,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
 }
+.search-btn { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--c-secondary-soft); color: var(--c-text); cursor: pointer; }
 .theme-btn {
   display: grid;
   place-items: center;
@@ -254,7 +216,7 @@ onBeforeUnmount(() => {
   transform: translateY(-7.5px) rotate(-45deg);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1160px) {
   .links {
     position: absolute;
     top: calc(100% + 10px);
@@ -265,12 +227,14 @@ onBeforeUnmount(() => {
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-clay-hover);
     padding: 12px;
+    visibility: hidden;
     opacity: 0;
     transform: translateY(-12px) scale(0.98);
     pointer-events: none;
     transition: opacity 0.25s ease, transform 0.3s var(--spring);
   }
   .links.open {
+    visibility: visible;
     opacity: 1;
     transform: none;
     pointer-events: auto;
@@ -286,5 +250,14 @@ onBeforeUnmount(() => {
   .logo-jp {
     display: none;
   }
+}
+@media (max-width: 430px) {
+  .nav { padding: 8px 10px; gap: 5px; }
+  .logo { gap: 4px; }
+  .links { top: calc(100% + 10px); }
+  .logo-text { font-size: .94rem; }
+  .actions { gap: 4px; }
+  .actions select { width: 68px; font-size: .72rem; }
+  .theme-btn, .burger, .search-btn { width: 36px; height: 36px; }
 }
 </style>

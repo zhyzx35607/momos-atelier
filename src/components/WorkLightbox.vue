@@ -1,0 +1,218 @@
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import WorkArt from './WorkArt.vue'
+import { works, localizedWork } from '../data/works.js'
+import { tr, locale as activeLocale } from '../i18n.js'
+import { clampComparison, clampPan, extractPalette, relatedWorks } from '../lib/gallery.js'
+
+const props = defineProps({ work: { type: Object, required: true } })
+const emit = defineEmits(['close', 'select'])
+const dialog = ref(null)
+const art = ref(null)
+const viewport = ref(null)
+const zoom = ref(1)
+const comparison = ref(50)
+const x = ref(0)
+const y = ref(0)
+const extracted = ref([])
+const copyStatus = ref('')
+const locale = computed(() => activeLocale.value)
+const workText = computed(() => localizedWork(props.work, locale.value))
+const related = computed(() => relatedWorks(works, props.work).map((work) => localizedWork(work, locale.value)))
+const palette = computed(() => [...new Set([...extracted.value, ...props.work.palette])].slice(0, 5))
+const transform = computed(() => `translate(${x.value}px, ${y.value}px) scale(${zoom.value})`)
+let gesture
+let extraction = 0
+let previousOverflow = ''
+
+onMounted(() => {
+  previousOverflow = document.body.style.overflow
+  dialog.value?.showModal()
+  document.body.style.overflow = 'hidden'
+})
+onBeforeUnmount(() => {
+  extraction++
+  dialog.value?.close()
+  document.body.style.overflow = previousOverflow
+})
+watch(() => props.work.id, async () => {
+  const job = ++extraction
+  zoom.value = 1
+  comparison.value = 50
+  x.value = y.value = 0
+  copyStatus.value = ''
+  extracted.value = []
+  await nextTick()
+  const svg = art.value?.querySelector('svg')
+  if (!svg) return
+  const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const image = new Image()
+  image.onload = () => {
+    try {
+      if (job !== extraction) return
+      const canvas = document.createElement('canvas')
+      canvas.width = 120
+      canvas.height = 96
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      if (!ctx) return
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+      extracted.value = extractPalette(ctx.getImageData(0, 0, canvas.width, canvas.height).data)
+    } catch {
+      // The SVG source palette remains available when raster sampling is unsupported.
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+  image.onerror = () => URL.revokeObjectURL(url)
+  image.src = url
+}, { immediate: true })
+
+function pan(nextX, nextY) {
+  if (!viewport.value) return
+  x.value = clampPan(nextX, viewport.value.clientWidth, zoom.value)
+  y.value = clampPan(nextY, viewport.value.clientHeight, zoom.value)
+}
+function setZoom(value) {
+  zoom.value = Math.max(1, Math.min(4, Number(value)))
+  pan(x.value, y.value)
+}
+function startPan(event) {
+  if (zoom.value <= 1 || event.button !== 0 || gesture) return
+  event.currentTarget.setPointerCapture(event.pointerId)
+  gesture = { id: event.pointerId, offsetX: event.clientX - x.value, offsetY: event.clientY - y.value }
+}
+function movePan(event) {
+  if (event.pointerId === gesture?.id) pan(event.clientX - gesture.offsetX, event.clientY - gesture.offsetY)
+}
+function endPan(event) {
+  if (event.pointerId === gesture?.id) gesture = undefined
+}
+const keys = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }
+function keyboardPan(event) {
+  const delta = keys[event.key]
+  if (!delta || zoom.value <= 1) return
+  event.preventDefault()
+  pan(x.value + delta[0], y.value + delta[1])
+}
+async function copy(hex) {
+  try {
+    await navigator.clipboard.writeText(hex)
+    copyStatus.value = tr(`已复制 ${hex}`, `Copied ${hex}`, `${hex} をコピーしました`)
+  } catch {
+    copyStatus.value = tr(`请手动复制 ${hex}`, `Copy manually: ${hex}`, `手動でコピー: ${hex}`)
+  }
+}
+</script>
+
+<template>
+  <dialog ref="dialog" class="lightbox" aria-labelledby="lightbox-title" data-testid="work-lightbox" @cancel.prevent="emit('close')" @click.self="emit('close')">
+    <div class="lightbox-body">
+      <header class="lightbox-header">
+        <div>
+          <p class="lightbox-kicker">{{ tr('作品档案', 'From the archive', '作品アーカイブ') }} · {{ work.date }}</p>
+          <h2 id="lightbox-title">{{ workText.title }}</h2>
+        </div>
+        <button class="close-button" :aria-label="tr('关闭详情', 'Close work details', '作品の詳細を閉じる')" autofocus @click="emit('close')">×</button>
+      </header>
+
+      <div class="lightbox-grid">
+        <div class="art-column">
+          <div ref="viewport" class="preview" :class="{ 'can-pan': zoom > 1 }" tabindex="0"
+               role="group" :aria-label="tr('插画预览，放大后可拖动或用方向键移动', 'Artwork preview. Zoom in to pan with the arrow keys or drag.', '作品プレビュー。拡大後はドラッグまたは矢印キーで移動できます。')"
+               @pointerdown="startPan" @pointermove="movePan" @pointerup="endPan" @pointercancel="endPan" @lostpointercapture="endPan" @keydown="keyboardPan"
+          >
+            <div class="preview-layer" :style="{ transform }">
+              <div ref="art" class="art"><WorkArt :work-id="work.id" :palette="work.palette" /></div>
+              <div class="art" :style="{ clipPath: `inset(0 ${100 - comparison}% 0 0)` }"><WorkArt :work-id="work.id" :palette="work.palette" sketch /></div>
+            </div>
+            <span class="divider" :style="{ left: `${comparison}%` }" aria-hidden="true"><span>↔</span></span>
+          </div>
+          <div class="control compare-control">
+            <label for="compare-art">{{ tr('线稿', 'Sketch', '線画') }}</label>
+            <input id="compare-art" type="range" min="0" max="100" :value="comparison" data-testid="compare-slider"
+                   :aria-label="tr('线稿与成稿对比', 'Compare sketch and finished art', '線画と完成画を比較')" @input="comparison = clampComparison($event.target.value)"
+            />
+            <span>{{ tr('成稿', 'Finished', '完成画') }}</span>
+          </div>
+          <div class="control zoom-control">
+            <label for="zoom-art">{{ tr('缩放', 'Zoom', '拡大') }}</label>
+            <input id="zoom-art" type="range" min="1" max="4" step=".25" :value="zoom" data-testid="work-zoom" @input="setZoom($event.target.value)" />
+            <output for="zoom-art">{{ Math.round(zoom * 100) }}%</output>
+          </div>
+        </div>
+
+        <div class="lightbox-details">
+          <p>{{ workText.desc }}</p>
+          <dl>
+            <dt>{{ tr('创作工具', 'Tools', '制作ツール') }}</dt>
+            <dd>{{ workText.tools }}</dd>
+          </dl>
+          <h3>{{ tr('作品调色盘', 'Artwork palette', '作品のパレット') }}</h3>
+          <div class="swatches">
+            <button v-for="color in palette" :key="color" class="swatch" type="button"
+                    :aria-label="`${tr('复制', 'Copy', 'コピー')} ${color}`" @click="copy(color)"
+            >
+              <span :style="{ backgroundColor: color }"></span>{{ color }}
+            </button>
+          </div>
+          <p class="copy-status" role="status">{{ copyStatus }}</p>
+        </div>
+      </div>
+
+      <section class="related">
+        <h3>{{ tr('还可以看看', 'You might also like', 'こちらもおすすめ') }}</h3>
+        <div class="related-grid">
+          <button v-for="item in related" :key="item.id" type="button" @click="emit('select', item.id)">
+            <span class="related-art"><WorkArt :work-id="item.id" :palette="item.palette" /></span>
+            {{ item.title }}
+          </button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+</template>
+
+<style scoped>
+.lightbox {
+  margin: auto;
+  max-height: min(92dvh, 950px);
+  width: min(calc(100% - 24px), 1040px);
+  border: 0;
+  border-radius: 26px;
+  padding: 0;
+  color: var(--c-text);
+  background: var(--c-card);
+  box-shadow: var(--shadow-clay-hover);
+}
+.lightbox::backdrop { background: #2b2440bc; backdrop-filter: blur(5px); }
+.lightbox-body { padding: clamp(14px, 3vw, 34px); }
+.lightbox-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.lightbox-kicker { color: var(--c-muted); font-size: .82rem; }
+.close-button { border-radius: 50%; background: var(--c-bg-soft); width: 44px; height: 44px; font-size: 1.6rem; flex: none; }
+.lightbox-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
+.preview { position: relative; aspect-ratio: 5 / 4; border-radius: 14px; overflow: hidden; background: var(--c-bg-soft); }
+.preview.can-pan { cursor: grab; touch-action: none; }
+.preview.can-pan:active { cursor: grabbing; }
+.preview-layer, .art { position: absolute; inset: 0; pointer-events: none; }
+.divider { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 3px #4a4458; pointer-events: none; }
+.divider span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff; color: #4a4458; border-radius: 50%; box-shadow: 0 2px 12px #4a445850; padding: 2px 7px; }
+.control { display: flex; gap: 9px; align-items: center; min-height: 40px; font-size: .85rem; }
+.control input { flex: 1; min-width: 0; width: 100%; accent-color: var(--c-primary-deep); }
+.control output { min-width: 40px; text-align: end; }
+.lightbox-details dl { padding: 13px 0; }
+.lightbox-details dt, .lightbox-details h3 { font-weight: bold; }
+.lightbox-details dd { margin: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+.swatch { background: var(--c-bg-soft); border-radius: 10px; padding: 4px; font-size: .72rem; }
+.swatch span { display: block; width: 100%; min-width: 51px; height: 27px; border-radius: 7px; border: 1px solid #4a445826; }
+.copy-status { min-height: 1.4em; font-size: .8rem; }
+.related { margin-top: 10px; }
+.related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.related-grid button { border-radius: 14px; background: var(--c-bg-soft); padding: 5px 5px 8px; font-size: .85rem; overflow-wrap: anywhere; }
+.related-art { display: block; overflow: hidden; aspect-ratio: 5 / 4; max-height: 100px; margin-bottom: 4px; border-radius: 10px; }
+.related-art :deep(svg) { width: 100%; height: 100%; }
+@media (max-width: 690px) {
+  .lightbox-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+</style>

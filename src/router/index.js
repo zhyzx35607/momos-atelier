@@ -1,32 +1,31 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { watchEffect } from 'vue'
+import { createRouter, createWebHashHistory } from 'vue-router'
+import { tr } from '../i18n.js'
 
-const routes = [
-  { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { title: '首页', desc: '饿饿 Momo 的云端画室 —— 二次元插画师的个人博客与作品集' } },
-  { path: '/works', name: 'works', component: () => import('../views/WorksView.vue'), meta: { title: '作品集', desc: '饿饿的插画作品集：樱花梦境、展会复制原画与近期练习' } },
-  { path: '/blog', name: 'blog', component: () => import('../views/BlogView.vue'), meta: { title: '手帐博客', desc: '饿饿的手帐博客：绘画日常、工具开箱与展会记录' } },
-  { path: '/blog/:id', name: 'blog-detail', component: () => import('../views/BlogDetailView.vue'), meta: { title: '博客正文' } },
-  { path: '/about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: '关于饿饿', desc: '关于二次元插画师饿饿 Momo：创作理念与联系方式' } },
-  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { title: '页面走丢了' } },
+export const routes = [
+  { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { labels: ['首页', 'Home', 'ホーム'] } },
+  { path: '/works', name: 'works', component: () => import('../views/WorksView.vue'), meta: { labels: ['作品集', 'Works', '作品集'] } },
+  { path: '/blog', name: 'blog', component: () => import('../views/BlogView.vue'), meta: { labels: ['手帐', 'Journal', '日記'] } },
+  { path: '/blog/:id', name: 'blog-detail', component: () => import('../views/BlogDetailView.vue'), meta: { labels: ['手帐文章', 'Journal entry', '日記の記事'] } },
+  { path: '/journal-editor/:id?', name: 'journal-editor', component: () => import('../views/JournalEditorView.vue'), meta: { labels: ['手帐编辑器', 'Journal editor', '日記エディター'] } },
+  { path: '/sketchbook', name: 'sketchbook', component: () => import('../views/SketchbookView.vue'), meta: { labels: ['画板', 'Sketchbook', 'お絵描き'] } },
+  { path: '/about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { labels: ['关于饿饿', 'About Momo', 'モモについて'] } },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { labels: ['页面走丢了', 'Page not found', 'ページが見つかりません'] } },
 ]
-
-const router = createRouter({
-  history: createWebHistory(),
-  routes,
-  scrollBehavior(to, from, savedPosition) {
-    if (savedPosition) return savedPosition
-    return { top: 0 }
-  },
+export function guardRoute(to) {
+  if (to.name === 'journal-editor' && to.params.id && !/^local-[a-z0-9-]+$/.test(to.params.id)) return { name: 'journal-editor', replace: true }
+}
+export function scrollBehavior(to, from, saved) {
+  if (saved) return saved
+  if (to.path === from.path && to.name === 'works') return false
+  return { top: 0 }
+}
+const router = createRouter({ history: createWebHashHistory(import.meta.env.BASE_URL), routes, scrollBehavior })
+router.beforeEach(guardRoute)
+watchEffect(() => {
+  const label = router.currentRoute.value.meta.labels
+  const brand = tr('饿饿的云端画室', 'Momo’s Atelier', 'モモのアトリエ')
+  document.title = label ? tr(...label) + ' | ' + brand : brand
+  document.querySelector('meta[name="description"]')?.setAttribute('content', tr('虚构插画师饿饿的画室、作品集与手帐。', 'The studio, gallery, and journal of fictional illustrator Momo.', '架空のイラストレーター、モモのアトリエ、作品集と日記。'))
 })
-
-const DEFAULT_DESC = '饿饿 Momo 的云端画室 —— 二次元插画师的个人博客与作品集'
-
-router.afterEach((to) => {
-  document.title = to.meta.title
-    ? `${to.meta.title} | 饿饿的云端画室`
-    : '饿饿的云端画室 | Momo\'s Atelier'
-  // 按路由更新 meta description
-  const meta = document.querySelector('meta[name="description"]')
-  if (meta) meta.setAttribute('content', to.meta.desc || DEFAULT_DESC)
-})
-
 export default router

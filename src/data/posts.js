@@ -70,3 +70,29 @@ export const posts = [
 export function getPost(id) {
   return posts.find((p) => p.id === id)
 }
+
+const translations = {
+  'new-brush': [
+    ['Unboxing a brush as soft as marshmallow', 'My new brush makes every stroke feel like drawing on clouds.', 'The new brush finally arrived after two weeks. I could hardly wait to open it!', 'The first stroke felt **like writing with a marshmallow**. Pressure builds naturally, and drawing strands of hair feels effortless.', 'I painted a sakura girl in two hours. **A good tool helps an idea move faster**.', 'Tomorrow I’ll try a thicker painting style. Wish me luck!', 'Clear', 'Delighted', 'Studio life', 'Tools'],
+    ['新しい筆、マシュマロみたいな描き心地', '待ちに待った筆の最初の一筆は、雲の上に描くみたい。', '二週間待った新しい筆が届いた！箱を開けるのが待ちきれなかった。', '最初の一筆は**マシュマロで文字を書くみたい**。筆圧が自然に変わり、髪の毛もすっと描ける。', '桜の少女が二時間で完成。**手になじむ道具はひらめきを加速させる**。', '明日は厚塗りに挑戦！', '晴れ', 'うれしい', '制作日記', '道具'],
+  ],
+  'comiket-vlog': [
+    ['My first artist alley table', 'I counted the postcards three times the night before my first event.', 'My first table! I counted the postcards three times and sorted the pins by color five times.', 'A visitor picked up a Sakura Dream postcard and said the colors were gentle. **Every late night felt worth it**.', 'A young artist bought a print with her pocket money. I slipped a signed sketch into her bag.', 'I could barely stand at closing time, but I went home full of energy. **I’ll bring more work next time**!', 'Cloudy', 'Nervous and excited', 'Events', 'Milestones'],
+    ['初出展、会場にアトリエを運ぶ', '初めての出展の前夜、ポストカードを三回も数えた。', '初めての小さなブース。前夜はポストカードを三回数え、缶バッジを五回並べ直した。', 'お客さんが桜の夢のカードを手に取り、優しい色だと言ってくれた。**夜更かしが全部報われた気がした**。', '絵を学んでいる子がお小遣いで複製画を買ってくれた。袋にサイン入りの絵を忍ばせた。', '閉場には足が棒だったけど、心は元気いっぱい。**次はもっと作品を持っていこう**！', '曇り', '緊張とわくわく', 'イベント', '節目'],
+  ],
+  'color-study': [
+    ['Color study: painting gentleness', 'Here’s how I make my palette feel soft.', 'People often ask how I make my colors look soft. Here are three things I try.', '**Mix your colors.** Add violet to pink and yellow to white so the palette can breathe.', '**Try tinted shadows.** A little blue-gray in the shaded areas makes a rosy painting feel clearer.', '**Keep a bright highlight.** A tiny star of light can guide the eye across an otherwise soft painting.', 'Pick five colors from a favorite photo and make a thumbnail. Try it every day for a month.', 'Snow', 'Calm', 'Tutorial', 'Palette'],
+    ['配色練習：やさしさを描くには', 'ふんわりした色を作る、小さなコツを書きました。', 'どうしてそんなに柔らかい色なの？とよく聞かれる。私の三つのコツを紹介。', '**色を混ぜる。** ピンクに紫、白に黄色を少し足すと、色が息をする。', '**影にも色を入れる。** ピンクの絵の影に青灰色を入れると透明感が増す。', '**一番明るい光を残す。** 小さな星の光が柔らかい画面の中で目を引く。', '好きな写真から五色選んで小さな絵を描く。一か月続けてみよう。', '雪', '穏やか', 'チュートリアル', '配色'],
+  ],
+  'all-nighter': [
+    ['An all-nighter, with a cat', 'Coffee, a cat, and the last stroke that never quite seems final.', 'The deadline eve: two coffees, one cat, and a last stroke that wasn’t the last.', 'At three, Mochi sat on the tablet. **That’s his way of saying it’s bedtime**. I moved him to my lap.', 'I don’t recommend all-nighters. But when the studio is quiet, **ideas light up like little stars**.', 'I sent the piece at seven and slept until afternoon. Mochi fell asleep on the sketch, so I forgave him.', 'Overcast', 'Sleepy and happy', 'Studio life', 'Cats'],
+    ['徹夜の原稿と、そばにいる猫', 'コーヒーと猫、そしていつまでも終わらない最後の一筆。', '締切前夜。コーヒー二杯、猫一匹、そして終わらない最後の一筆。', '午前三時、モチが液タブに座った。**そろそろ寝よう、の合図**。膝に移ってもらった。', '徹夜はおすすめしない。でも静かなアトリエでは、**ひらめきが星のように灯る**。', '七時に納品し、午後まで寝た。モチも下描きの上で寝ていたので、許してあげた。', '曇り', '眠いけど幸せ', '制作日記', '猫'],
+  ],
+}
+export function localizedPost(post, locale) {
+  const fields = translations[post.id]?.[locale === 'en-US' ? 0 : locale === 'ja-JP' ? 1 : -1]
+  if (!fields) return post
+  const [title, excerpt, ...rest] = fields
+  const [weather, mood, ...tags] = rest.slice(-4)
+  return { ...post, title, excerpt, paragraphs: rest.slice(0, -4), weather, mood, tags }
+}

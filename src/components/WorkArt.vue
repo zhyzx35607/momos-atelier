@@ -1,66 +1,58 @@
 <script setup>
-// 程序化占位插画：根据 palette 生成柔和渐变 + 泡泡 + 大星星的抽象小画
-// 后续替换真实作品时，直接给 <img> 即可，本组件仅作占位
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
+import { artScenes } from '../data/artScenes.js'
 
 const props = defineProps({
   palette: { type: Array, required: true },
+  workId: { type: String, default: '' },
   seed: { type: Number, default: 1 },
+  sketch: { type: Boolean, default: false },
 })
 
-// 用 seed 做确定性伪随机，保证每次渲染一致
-const rnd = (i) => {
-  const x = Math.sin(props.seed * 127.1 + i * 311.7) * 43758.5453
-  return x - Math.floor(x)
+const gid = `paper-${useId()}`
+const scene = computed(() => artScenes[props.workId] ?? artScenes['sakura-dream'])
+const colors = computed(() => props.sketch
+  ? ['#faf5e7', '#7c7186', '#fcf9f0', '#f3eaf0', '#eeeaf5']
+  : props.palette)
+const dust = computed(() => Array.from({ length: 34 }, (_, i) => ({
+  cx: 9 + ((i * 67 + props.seed * 37) % 284 + 284) % 284,
+  cy: 8 + ((i * 83 + props.seed * 17) % 224 + 224) % 224,
+  r: .65 + (i % 4) * .53,
+})))
+function ink(index) {
+  return typeof index === 'number' ? colors.value[index] ?? colors.value[0] : index
 }
-
-const bubbles = computed(() =>
-  Array.from({ length: 6 }, (_, i) => ({
-    cx: 20 + rnd(i) * 260,
-    cy: 20 + rnd(i + 10) * 200,
-    r: 12 + rnd(i + 20) * 34,
-    color: props.palette[(i + 1) % props.palette.length],
-    opacity: 0.45 + rnd(i + 30) * 0.35,
-  }))
-)
-const star = computed(() => ({
-  cx: 60 + rnd(99) * 180,
-  cy: 50 + rnd(88) * 120,
-}))
-const gid = `g${props.seed}${Math.round(rnd(7) * 1e4)}`
+function paint(shape) {
+  const { strokeInk = 1, ...attrs } = shape.attrs
+  const subtleInk = typeof shape.ink === 'number' && shape.ink !== 1 && shape.ink !== 0
+  return {
+    ...attrs,
+    fill: ink(shape.ink),
+    stroke: attrs.stroke ?? (props.sketch ? colors.value[1] : ink(strokeInk)),
+    'stroke-width': attrs['stroke-width'] ?? (props.sketch ? 1.1 : subtleInk ? 1.6 : 1.9),
+    'stroke-opacity': props.sketch ? .84 : subtleInk ? .62 : .88,
+  }
+}
 </script>
 
 <template>
-  <svg viewBox="0 0 300 240" class="work-art" aria-hidden="true">
+  <svg xmlns="http://www.w3.org/2000/svg" width="300" height="240" viewBox="0 0 300 240" class="work-art" aria-hidden="true">
     <defs>
-      <linearGradient :id="gid" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" :stop-color="palette[0]" />
-        <stop offset="1" :stop-color="palette[2] || palette[1]" />
+      <linearGradient :id="gid" x1="0%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0%" :stop-color="colors[0]" />
+        <stop offset="100%" :stop-color="colors[2] || colors[0]" />
       </linearGradient>
     </defs>
     <rect width="300" height="240" :fill="`url(#${gid})`" />
-    <circle
-      v-for="(b, i) in bubbles"
-      :key="i"
-      :cx="b.cx"
-      :cy="b.cy"
-      :r="b.r"
-      :fill="b.color"
-      :opacity="b.opacity"
-    />
-    <!-- 云朵 -->
-    <g fill="#ffffff" opacity="0.85">
-      <ellipse :cx="star.cx - 70" :cy="star.cy + 60" rx="34" ry="16" />
-      <ellipse :cx="star.cx - 46" :cy="star.cy + 52" rx="22" ry="14" />
+    <path v-if="sketch" d="M20 120H280M150 14V226M22 20L278 220M278 20L22 220" fill="none" stroke="#aa9dbe" stroke-width=".8" stroke-dasharray="5 6" opacity=".62" />
+    <g v-else :fill="colors[2]" opacity=".8">
+      <circle v-for="(particle, i) in dust" :key="i" v-bind="particle" />
     </g>
-    <!-- 主星星 -->
-    <path
-      :transform="`translate(${star.cx} ${star.cy})`"
-      :fill="palette[3] || '#fff'"
-      d="M0 -34 C3.5 -12 12 -3.5 34 0 C12 3.5 3.5 12 0 34 C-3.5 12 -12 3.5 -34 0 C-12 -3.5 -3.5 -12 0 -34z"
-    />
-    <circle :cx="star.cx + 52" :cy="star.cy - 34" r="5" fill="#fff" opacity="0.9" />
-    <circle :cx="star.cx - 46" :cy="star.cy - 20" r="3.5" fill="#fff" opacity="0.8" />
+    <g stroke-linejoin="round" stroke-linecap="round">
+      <component :is="shape.tag" v-for="(shape, i) in scene" :key="i" v-bind="paint(shape)" />
+    </g>
+    <rect x="7" y="7" width="286" height="226" rx="15" fill="none" :stroke="colors[2]" stroke-width="1" opacity=".76" />
+    <path d="M17 15h15M17 15v15M283 225h-15M283 225v-15" fill="none" :stroke="colors[1]" opacity=".45" stroke-linecap="round" />
   </svg>
 </template>
 

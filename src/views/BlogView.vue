@@ -1,21 +1,27 @@
 <script setup>
 // 手帐博客列表：横线笔记本纸 + 胶带 + 天气/心情印章
 import { RouterLink } from 'vue-router'
-import { posts } from '../data/posts'
+import { computed } from 'vue'
+import { posts, localizedPost } from '../data/posts.js'
+import { locale, tr } from '../i18n.js'
+import { entries, journalPost } from '../journal/store.js'
+const allPosts = computed(() => [...entries.map(journalPost), ...posts.map(post => localizedPost(post, locale.value))])
+const orderedPosts = computed(() => [...allPosts.value].sort((a, b) => b.date.localeCompare(a.date)))
 </script>
 
 <template>
   <div class="blog-page container">
     <div class="section-head" v-reveal>
       <span class="jp">てちょう</span>
-      <h2>饿饿的手帐</h2>
+      <h2>{{ tr('饿饿的手帐', 'Momo’s journal', 'モモの日記') }}</h2>
       <svg class="squiggle" viewBox="0 0 120 12"><path d="M2 8 Q12 2 22 8 T42 8 T62 8 T82 8 T102 8 T118 8"/></svg>
-      <p class="lead">画画之外的日子，也值得被认真记下来。</p>
+      <p class="lead">{{ tr('画画之外的日子，也值得被认真记下来。', 'The days between drawings are worth remembering, too.', '絵を描かない日も、大切に書き留めよう。') }}</p>
     </div>
 
     <div class="journal">
+      <RouterLink to="/journal-editor" class="btn-pill" style="align-self:start">{{ tr('写一篇手帐', 'Write an entry', '日記を書く') }}</RouterLink>
       <RouterLink
-        v-for="(p, i) in posts"
+        v-for="(p, i) in orderedPosts"
         :key="p.id"
         :to="`/blog/${p.id}`"
         class="entry clay-card"
@@ -31,14 +37,14 @@ import { posts } from '../data/posts'
         <div class="entry-body">
           <div class="entry-meta">
             <time>{{ p.date }}</time>
-            <span class="stamp weather">{{ p.weather }}</span>
-            <span class="stamp mood">{{ p.mood }}</span>
+            <span v-if="p.weather" class="stamp weather">{{ p.weather }}</span>
+            <span v-if="p.mood" class="stamp mood">{{ p.mood }}</span>
           </div>
           <h3>{{ p.title }}</h3>
           <p>{{ p.excerpt }}</p>
           <div class="entry-tags">
             <span v-for="t in p.tags" :key="t" class="chip">{{ t }}</span>
-            <span class="read-more">继续读 →</span>
+            <span class="read-more">{{ tr('继续读', 'Keep reading', '続きを読む') }} →</span>
           </div>
         </div>
       </RouterLink>

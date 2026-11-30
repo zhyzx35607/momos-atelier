@@ -1,125 +1,94 @@
 <script setup>
-// 作品集：分类过滤 + 散落拍立得墙
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PolaroidCard from '../components/PolaroidCard.vue'
-import { works } from '../data/works'
+import WorkLightbox from '../components/WorkLightbox.vue'
+import { works, workCategories, localizedWork } from '../data/works.js'
+import { filterWorks } from '../lib/gallery.js'
+import { tr, locale as activeLocale } from '../i18n.js'
 
-const filters = ['全部', '原创', '同人', '场景', '少女', '猫咪']
-const active = ref('全部')
-
-const filtered = computed(() =>
-  active.value === '全部' ? works : works.filter((w) => w.tags.includes(active.value))
-)
-
+const route = useRoute()
+const router = useRouter()
+const filters = Object.keys(workCategories)
+const active = ref('all')
+const selectedId = ref(null)
+const locale = computed(() => activeLocale.value)
+const filtered = computed(() => filterWorks(works, active.value))
+const selected = computed(() => works.find((work) => work.id === selectedId.value) ?? null)
 const TAPES = ['#ffd1dc', '#c8b6e2', '#b8e6c8', '#a8d8ea', '#fdbcb4']
 const rotation = (i) => [-3, 2.5, -1.5, 3.5, -2.5, 2][i % 6]
+
+function syncFromRoute() {
+  const id = typeof route.query.work === 'string' ? route.query.work : null
+  selectedId.value = works.some((work) => work.id === id) ? id : null
+}
+function openWork(id) {
+  router.replace({ query: { ...route.query, work: id } })
+}
+function closeWork() {
+  const query = { ...route.query }
+  delete query.work
+  router.replace({ query })
+}
+function selectRelated(id) {
+  selectedId.value = id
+  router.replace({ query: { ...route.query, work: id } })
+}
+
+watch(() => route.query.work, syncFromRoute, { immediate: true })
 </script>
 
 <template>
   <div class="works-page container">
     <div class="section-head" v-reveal>
       <span class="jp">さくひん</span>
-      <h2>作品集</h2>
+      <h2>{{ tr('作品集', 'Illustrated stories', '作品集') }}</h2>
       <svg class="squiggle" viewBox="0 0 120 12"><path d="M2 8 Q12 2 22 8 T42 8 T62 8 T82 8 T102 8 T118 8"/></svg>
-      <p class="lead">每一张都是某个下午、某杯汽水、某场梦留下来的证据。</p>
+      <p class="lead">{{ tr('每一张都是某个下午、某杯汽水、某场梦留下来的证据。', 'Each piece is a little proof of an afternoon, a soda, or a dream.', '一枚ずつが、午後やソーダや夢のかけら。') }}</p>
     </div>
 
-    <div class="filter-bar" v-reveal>
-      <button
-        v-for="f in filters"
-        :key="f"
-        class="filter-chip"
-        :class="{ active: active === f }"
-        @click="active = f"
+    <div class="filter-bar" v-reveal :aria-label="tr('作品分类', 'Work categories', '作品カテゴリー')" role="group">
+      <button v-for="filter in filters" :key="filter" class="filter-chip"
+              :class="{ active: active === filter }" :aria-pressed="active === filter"
+              @click="active = filter"
       >
-        {{ f }}
+        {{ workCategories[filter][({ 'en-US': 1, 'ja-JP': 2 }[locale] ?? 0)] }}
       </button>
     </div>
 
     <TransitionGroup name="wall" tag="div" class="wall">
-      <div v-for="(w, i) in filtered" :key="w.id" class="wall-item" v-reveal="(i % 3) * 100">
-        <PolaroidCard :work="w" :rotate="rotation(i)" :tape-color="TAPES[i % TAPES.length]" />
+      <div v-for="(work, index) in filtered" :key="work.id" :data-testid="'work-card-' + work.id" class="wall-item" v-reveal="(index % 3) * 100">
+        <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
+                      :tape-color="TAPES[index % TAPES.length]" @select="openWork"
+        />
       </div>
     </TransitionGroup>
 
-    <p class="tip" v-reveal>把鼠标放到画上试试，它们会看你哦</p>
+    <p class="tip" v-reveal>{{ tr('点开一幅画，看看它的颜色和小小的创作秘密。', 'Open a piece to explore its palette and little making secrets.', '作品を開いて、色と小さな制作の秘密をのぞいてみてください。') }}</p>
+    <WorkLightbox v-if="selected" :key="selected.id" :work="selected" @close="closeWork" @select="selectRelated" />
   </div>
 </template>
 
 <style scoped>
-.works-page {
-  padding-top: 56px;
-}
-.lead {
-  margin-top: 14px;
-  color: var(--c-muted);
-}
-.filter-bar {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 44px;
-}
-.filter-chip {
-  padding: 8px 20px;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.9rem;
-  background: var(--c-card);
-  color: var(--c-muted);
-  box-shadow: var(--shadow-flat);
-  cursor: pointer;
-  transition: all 0.25s var(--spring);
-}
-.filter-chip:hover {
-  transform: translateY(-2px);
-  color: var(--c-primary-deep);
-}
-.filter-chip.active {
-  background: var(--c-primary);
-  color: #fff;
-  transform: scale(1.06);
-  box-shadow: 0 8px 18px rgba(229, 98, 140, 0.35);
-}
-.wall {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 40px 32px;
-  padding-top: 12px;
-}
-.wall-item:nth-child(even) {
-  transform: translateY(18px);
-}
-.tip {
-  text-align: center;
-  margin-top: 48px;
-  font-size: 0.8rem;
-  letter-spacing: 0.2em;
-  color: var(--c-muted);
-}
-/* 过滤切换动画 */
-.wall-enter-active {
-  transition: all 0.45s var(--spring);
-}
-.wall-leave-active {
-  transition: all 0.2s ease;
-  position: absolute;
-}
-.wall-enter-from {
-  opacity: 0;
-  transform: translateY(30px) scale(0.9);
-}
-.wall-leave-to {
-  opacity: 0;
-  transform: scale(0.9);
-}
-.wall-move {
-  transition: transform 0.45s var(--spring);
-}
+.works-page { padding-top: 56px; }
+.lead { margin-top: 14px; color: var(--c-muted); }
+.filter-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 44px; }
+.filter-chip { padding: 8px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; background: var(--c-card); color: var(--c-muted); box-shadow: var(--shadow-flat); cursor: pointer; transition: all .25s var(--spring); }
+.filter-chip:hover { transform: translateY(-2px); color: var(--c-primary-deep); }
+.filter-chip.active { background: var(--c-primary); color: #fff; transform: scale(1.06); box-shadow: 0 8px 18px #e5628c59; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 40px 32px; padding-top: 12px; }
+.wall-item:nth-child(even) { transform: translateY(18px); }
+.tip { text-align: center; margin-top: 48px; font-size: .9rem; color: var(--c-muted); }
+.wall-enter-active { transition: all .45s var(--spring); }
+.wall-leave-active { transition: all .2s ease; position: absolute; }
+.wall-enter-from { opacity: 0; transform: translateY(30px) scale(.9); }
+.wall-leave-to { opacity: 0; transform: scale(.9); }
+.wall-move { transition: transform .45s var(--spring); }
 @media (max-width: 640px) {
-  .wall-item:nth-child(even) {
-    transform: none;
-  }
+  .wall-item:nth-child(even) { transform: none; }
+  .wall { gap: 30px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-chip, .wall-enter-active, .wall-leave-active, .wall-move { transition-duration: .01ms; }
 }
 </style>
