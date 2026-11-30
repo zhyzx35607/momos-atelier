@@ -247,9 +247,6 @@ onBeforeUnmount(() => {
   .burger {
     display: flex;
   }
-  .logo-jp {
-    display: none;
-  }
 }
 @media (max-width: 430px) {
   .nav { padding: 8px 10px; gap: 5px; }
