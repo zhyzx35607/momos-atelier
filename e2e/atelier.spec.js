@@ -71,18 +71,25 @@ test('artist pricing flows into a saved client brief, download, and owner inbox'
   await page.getByTestId('commission-references').fill('https://example.test/moodboard')
   await expect(page.getByTestId('commission-estimate')).toContainText('3,640')
 
+  await page.getByTestId('submit-commission').click()
+  await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
+
   const downloadEvent = page.waitForEvent('download')
   await page.getByTestId('download-brief').click()
   const download = await downloadEvent
   expect(download.suggestedFilename()).toBe('Demo-Client.md')
   const contents = await readFile(await download.path(), 'utf8')
+  expect(contents).toContain('Demo Client')
+  expect(contents).toContain('demo@example.test')
+  expect(contents).toContain('Character illustration')
+  expect(contents).toContain('Medium')
+  expect(contents).toContain('Commercial use')
+  expect(contents).toContain('Rush')
   expect(contents).toContain('A moonlit traveler beneath pink cherry blossoms.')
   expect(contents).toContain('https://example.test/moodboard')
   expect(contents).toContain('3,640')
   expect(contents).toContain('Indicative estimate only')
 
-  await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
   await page.goto('/#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const brief = page.getByTestId('commission-inbox-item')
