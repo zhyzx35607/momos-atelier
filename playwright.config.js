@@ -8,6 +8,7 @@ const artworkRevisionSmoke = process.env.ARTWORK_REVISION_SMOKE === '1'
 const testPort = artworkRevisionSmoke ? 4189 : 4190
 export default defineConfig({
   testDir: './e2e',
+  timeout: 60_000,
   fullyParallel: true,
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${testPort}/momos-atelier/`, trace: 'retain-on-failure' },

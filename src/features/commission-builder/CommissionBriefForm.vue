@@ -1,0 +1,278 @@
+<script setup>
+import { computed, reactive, ref } from 'vue'
+import { locale, tr } from '../../i18n.js'
+import { defaultPricing, estimateCommission } from './pricing.js'
+
+const props = defineProps({
+  pricing: { type: Object, default: () => defaultPricing },
+})
+const emit = defineEmits(['submit'])
+
+const form = reactive({
+  artworkType: props.pricing.artworkTypes[0]?.id ?? '',
+  size: props.pricing.sizes[0]?.id ?? '',
+  usage: props.pricing.usages[0]?.id ?? '',
+  deadline: props.pricing.deadlines[0]?.id ?? '',
+  clientName: '',
+  email: '',
+  idea: '',
+})
+const referenceText = ref('')
+const submitted = ref(false)
+const referenceError = ref(false)
+const activeEstimate = computed(() => estimateCommission(form, props.pricing))
+const references = computed(() => referenceText.value.split('\n').map((item) => item.trim()).filter(Boolean))
+const activeBrief = computed(() => ({
+  ...form,
+  references: references.value,
+  estimate: activeEstimate.value,
+}))
+
+function money(amount, currency = activeEstimate.value.currency) {
+  try {
+    return new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(amount)
+  } catch {
+    return `${currency} ${amount}`
+  }
+}
+
+function markdownFor(brief) {
+  const estimate = brief.estimate
+  const references = brief.references.length
+    ? brief.references.map((link) => `- ${link}`).join('\n')
+    : `- ${tr('暂无', 'None provided', 'なし')}`
+  return [
+    `# ${tr('委托需求简报', 'Commission brief', 'ご依頼ブリーフ')}`,
+    '',
+    `- ${tr('客户', 'Client', 'お名前')}: ${brief.clientName}`,
+    `- ${tr('邮箱', 'Email', 'メール')}: ${brief.email}`,
+    `- ${tr('画作类型', 'Artwork type', '作品タイプ')}: ${optionLabel(props.pricing.artworkTypes, brief.artworkType)}`,
+    `- ${tr('尺寸', 'Size', 'サイズ')}: ${optionLabel(props.pricing.sizes, brief.size)}`,
+    `- ${tr('用途', 'Usage', '用途')}: ${optionLabel(props.pricing.usages, brief.usage)}`,
+    `- ${tr('期望时间', 'Deadline', '希望納期')}: ${optionLabel(props.pricing.deadlines, brief.deadline)}`,
+    '',
+    `## ${tr('创意说明', 'Idea', 'イメージ')}`,
+    brief.idea,
+    '',
+    `## ${tr('参考链接', 'Reference links', '参考リンク')}`,
+    references,
+    '',
+    `## ${tr('预估明细', 'Indicative estimate', '概算の内訳')}`,
+    ...estimate.lineItems.map((item) => `- ${item.label}: ${money(item.amount, estimate.currency)}`),
+    `- **${tr('预估合计', 'Estimated total', '概算合計')}: ${money(estimate.total, estimate.currency)}**`,
+    '',
+    `_${estimate.note}_`,
+    '',
+  ].join('\n')
+}
+
+function optionLabel(options, id) {
+  return options.find((option) => option.id === id)?.label ?? id
+}
+
+function downloadBrief() {
+  const brief = activeBrief.value
+  const safeName = (brief.clientName || 'commission-brief').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60)
+  const blobUrl = URL.createObjectURL(new Blob([markdownFor(brief)], { type: 'text/markdown;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `${safeName || 'commission-brief'}.md`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+}
+
+function submitBrief() {
+  referenceError.value = references.value.some((reference) => {
+    try {
+      return !['http:', 'https:'].includes(new URL(reference).protocol)
+    } catch {
+      return true
+    }
+  })
+  if (referenceError.value) return
+  const brief = activeBrief.value
+  emit('submit', brief)
+  submitted.value = true
+}
+</script>
+
+<template>
+  <section class="commission-page container">
+    <header class="commission-intro">
+      <span class="commission-kicker">✦ {{ tr('一起把灵感变成画', 'LET’S MAKE YOUR IDEA REAL', 'アイデアを絵にしよう') }}</span>
+      <h1>{{ tr('定制一幅属于你的画', 'Build your commission brief', 'あなただけの一枚を') }}</h1>
+      <p>{{ tr('告诉我你想画什么，几步整理好需求，并即时查看参考估价。', 'Share what you have in mind, shape a clear request, and see an indicative estimate as you go.', '描いてほしいものを教えてください。内容をまとめながら概算を確認できます。') }}</p>
+    </header>
+
+    <form class="commission-layout" @submit.prevent="submitBrief">
+      <div class="brief-fields">
+        <section class="form-card clay-card" aria-labelledby="artwork-heading">
+          <div class="form-section-heading">
+            <span class="step-mark">01</span>
+            <div>
+              <h2 id="artwork-heading">{{ tr('这幅画是什么？', 'What are we making?', 'どんな作品にしますか？') }}</h2>
+              <p>{{ tr('选择最接近你构想的类型、尺寸与用途。', 'Choose the closest fit for your idea, format, and usage.', 'イメージに近いタイプ、サイズ、用途を選んでください。') }}</p>
+            </div>
+          </div>
+
+          <fieldset class="option-fieldset">
+            <legend>{{ tr('画作类型', 'Artwork type', '作品タイプ') }}</legend>
+            <div class="choice-grid">
+              <label v-for="option in pricing.artworkTypes" :key="option.id" class="choice-card" :class="{ selected: form.artworkType === option.id }">
+                <input v-model="form.artworkType" type="radio" name="artworkType" :value="option.id" :disabled="submitted" required />
+                <span class="choice-icon" aria-hidden="true">{{ option.icon || '✦' }}</span>
+                <span class="choice-copy"><strong>{{ option.label }}</strong><small v-if="option.description">{{ option.description }}</small></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="select-grid">
+            <label class="field-label">
+              {{ tr('画布尺寸', 'Canvas size', 'サイズ') }}
+              <select v-model="form.size" data-testid="commission-size" :disabled="submitted" required>
+                <option v-for="option in pricing.sizes" :key="option.id" :value="option.id">{{ option.label }}</option>
+              </select>
+            </label>
+            <label class="field-label">
+              {{ tr('使用方式', 'Usage', '使用目的') }}
+              <select v-model="form.usage" data-testid="commission-usage" :disabled="submitted" required>
+                <option v-for="option in pricing.usages" :key="option.id" :value="option.id">{{ option.label }}</option>
+              </select>
+            </label>
+            <label class="field-label">
+              {{ tr('期望交付时间', 'Preferred deadline', '希望納期') }}
+              <select v-model="form.deadline" data-testid="commission-deadline" :disabled="submitted" required>
+                <option v-for="option in pricing.deadlines" :key="option.id" :value="option.id">{{ option.label }}</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="form-card clay-card" aria-labelledby="idea-heading">
+          <div class="form-section-heading">
+            <span class="step-mark">02</span>
+            <div>
+              <h2 id="idea-heading">{{ tr('描述你的灵感', 'Tell me about your idea', 'イメージを教えてください') }}</h2>
+              <p>{{ tr('人物、氛围、颜色或任何细节都很有帮助。', 'Characters, mood, colors, and little details are all helpful.', '人物、雰囲気、色、細かなことも参考になります。') }}</p>
+            </div>
+          </div>
+          <label class="field-label">
+            {{ tr('创意说明', 'A few words about the artwork', '作品のイメージ') }}
+            <textarea v-model="form.idea" data-testid="commission-idea" :disabled="submitted" required minlength="10" maxlength="2000" rows="6" :placeholder="tr('比如：想画一位在樱花雨中读书的旅人，整体温柔、带一点梦幻感……', 'For example: a traveler reading beneath falling cherry blossoms, soft and a little dreamy…', '例：桜吹雪の中で本を読む旅人。柔らかく、少し夢のような雰囲気…')"></textarea>
+            <small class="field-hint">{{ form.idea.length }}/2000</small>
+          </label>
+          <label class="field-label references-field">
+            {{ tr('参考链接（选填）', 'Reference links (optional)', '参考リンク（任意）') }}
+            <textarea v-model="referenceText" data-testid="commission-references" :disabled="submitted" rows="3" maxlength="1200" :placeholder="tr('每行粘贴一个链接', 'Paste one link per line', 'リンクを1行に1つずつ')"></textarea>
+            <small v-if="referenceError" class="reference-error" role="alert">{{ tr('请使用以 http:// 或 https:// 开头的链接。', 'Use links that start with http:// or https://.', 'http:// または https:// で始まるリンクを入力してください。') }}</small>
+          </label>
+        </section>
+
+        <section class="form-card clay-card" aria-labelledby="contact-heading">
+          <div class="form-section-heading">
+            <span class="step-mark">03</span>
+            <div>
+              <h2 id="contact-heading">{{ tr('留下联系方式', 'Where can I reach you?', '連絡先を教えてください') }}</h2>
+              <p>{{ tr('提交后会先进入讨论，不会自动成为正式报价。', 'Your request starts a conversation; it is not an accepted quote.', '送信後は相談から始まり、この時点では正式なお見積もりではありません。') }}</p>
+            </div>
+          </div>
+          <div class="contact-grid">
+            <label class="field-label">
+              {{ tr('称呼', 'Your name', 'お名前') }}
+              <input v-model="form.clientName" data-testid="commission-name" autocomplete="name" :disabled="submitted" required maxlength="100" />
+            </label>
+            <label class="field-label">
+              {{ tr('邮箱', 'Email address', 'メールアドレス') }}
+              <input v-model="form.email" data-testid="commission-email" type="email" autocomplete="email" :disabled="submitted" required maxlength="254" />
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <aside class="estimate-card clay-card" aria-labelledby="estimate-heading">
+        <div class="estimate-sticker" aria-hidden="true">✦</div>
+        <p class="estimate-eyebrow">{{ tr('实时预估', 'LIVE ESTIMATE', 'リアルタイム概算') }}</p>
+        <h2 id="estimate-heading">{{ tr('费用参考', 'Your estimate', '概算') }}</h2>
+        <p class="estimate-caption">{{ tr('根据当前所选项目即时计算', 'Calculated from your current selections', '現在の選択内容から計算しています') }}</p>
+        <div class="estimate-lines" aria-live="polite">
+          <div v-for="(item, index) in activeEstimate.lineItems" :key="`${item.label}-${index}`" class="estimate-line">
+            <span>{{ item.label }}</span><strong>{{ money(item.amount) }}</strong>
+          </div>
+        </div>
+        <div class="estimate-total">
+          <span>{{ tr('预估总额', 'Estimated total', '概算合計') }}</span>
+          <strong data-testid="commission-estimate">{{ money(activeEstimate.total) }}</strong>
+        </div>
+        <div class="estimate-note">
+          <span aria-hidden="true">♡</span>
+          <p>{{ activeEstimate.note }} {{ tr('这是沟通前的参考估价，艺术家确认需求并接受后才会提供正式报价。', 'This is an indicative estimate. The artist will confirm the scope and send a quote for acceptance.', 'これは参考概算です。内容を確認した後、アーティストが正式なお見積もりをお送りします。') }}</p>
+        </div>
+        <button type="submit" class="btn-pill submit-button" :disabled="submitted" data-testid="submit-commission">
+          {{ submitted ? tr('需求已提交', 'Brief submitted', '送信しました') : tr('提交委托需求', 'Send my brief', '依頼内容を送信') }}
+          <span aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="download-button" data-testid="download-brief" @click="downloadBrief">
+          <span aria-hidden="true">↓</span> {{ tr('下载需求简报 .md', 'Download brief .md', 'ブリーフをダウンロード .md') }}
+        </button>
+        <p v-if="submitted" role="status" class="submit-status">{{ tr('已保存到画室收件箱。艺术家回复前，这只是需求简报与参考估价。', 'Saved to the studio inbox. This is a brief and estimate until the artist replies with a quote.', 'アトリエの受信箱に保存しました。アーティストから正式な見積もりが届くまでは、依頼内容と概算です。') }}</p>
+      </aside>
+    </form>
+  </section>
+</template>
+
+<style scoped>
+.commission-page { padding: clamp(2rem, 6vw, 4.5rem) 0 5rem; }
+.commission-intro { max-width: 780px; margin: 0 auto 2.4rem; text-align: center; }
+.commission-kicker { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .9rem; border-radius: 99px; color: var(--c-primary-deep); background: var(--c-primary-soft); font-size: .75rem; font-weight: 900; letter-spacing: .12em; }
+.commission-intro h1 { margin: .85rem 0 .75rem; font-size: clamp(2.1rem, 5vw, 3.35rem); }
+.commission-intro p { max-width: 650px; margin: 0 auto; color: var(--c-muted); font-size: 1.05rem; }
+.commission-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .8fr); align-items: start; gap: 1.35rem; }
+.brief-fields { display: grid; gap: 1.1rem; min-width: 0; }
+.form-card { padding: clamp(1.1rem, 3vw, 1.8rem); }
+.form-section-heading { display: flex; align-items: flex-start; gap: .9rem; margin-bottom: 1.35rem; }
+.form-section-heading h2 { font-size: 1.28rem; }
+.form-section-heading p { margin-top: .25rem; color: var(--c-muted); font-size: .9rem; }
+.step-mark { flex: 0 0 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; color: var(--c-primary-deep); background: var(--c-primary-soft); font-weight: 900; font-size: .8rem; }
+.option-fieldset { border: 0; min-width: 0; }
+.option-fieldset legend, .field-label { font-weight: 800; font-size: .92rem; }
+.choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-top: .55rem; }
+.choice-card { position: relative; display: flex; align-items: center; gap: .6rem; min-height: 4.4rem; padding: .65rem .75rem; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-bg); cursor: pointer; transition: border-color .2s ease, transform .2s ease, background .2s ease; }
+.choice-card:hover { transform: translateY(-2px); }
+.choice-card.selected { border-color: var(--c-primary); background: color-mix(in srgb, var(--c-primary-soft) 48%, var(--c-card)); box-shadow: inset 0 0 0 1px var(--c-primary); }
+.choice-card input { accent-color: var(--c-primary-deep); }
+.choice-icon { color: var(--c-primary-deep); font-size: 1.25rem; }
+.choice-copy { display: grid; line-height: 1.3; }
+.choice-copy strong { font-size: .88rem; }
+.choice-copy small { margin-top: .18rem; color: var(--c-muted); font-size: .72rem; }
+.select-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-top: 1.3rem; }
+.field-label { display: grid; gap: .4rem; min-width: 0; }
+.field-label input, .field-label select, .field-label textarea { width: 100%; min-width: 0; padding: .72rem .8rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg); color: var(--c-text); font: inherit; font-weight: 500; }
+.field-label input, .field-label select { min-height: 46px; }
+.field-label textarea { resize: vertical; line-height: 1.55; }
+.field-label input:focus, .field-label select:focus, .field-label textarea:focus { border-color: var(--c-primary); outline: 2px solid color-mix(in srgb, var(--c-primary) 30%, transparent); }
+.field-label textarea::placeholder { color: var(--c-muted); opacity: .8; }
+.field-hint { display: block; justify-self: end; color: var(--c-muted); font-size: .75rem; font-weight: 500; }
+.reference-error { color: var(--c-primary-deep); font-weight: 800; }
+.references-field { margin-top: 1rem; }
+.contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.estimate-card { position: sticky; top: 6rem; overflow: hidden; padding: 1.6rem; border: 1px solid color-mix(in srgb, var(--c-primary) 24%, transparent); }
+.estimate-sticker { position: absolute; top: -14px; right: 16px; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--c-primary); color: #fff; font-size: 1.5rem; transform: rotate(12deg); box-shadow: var(--shadow-flat); }
+.estimate-eyebrow { color: var(--c-primary-deep); font-size: .72rem; font-weight: 900; letter-spacing: .15em; }
+.estimate-card h2 { margin-top: .2rem; font-size: 1.65rem; }
+.estimate-caption { color: var(--c-muted); font-size: .85rem; }
+.estimate-lines { display: grid; gap: .75rem; margin: 1.5rem 0 1rem; }
+.estimate-line { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; font-size: .87rem; }
+.estimate-line span { color: var(--c-muted); }
+.estimate-line strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.estimate-total { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; padding: 1rem 0; border-top: 1px dashed var(--c-line); border-bottom: 1px dashed var(--c-line); font-weight: 800; }
+.estimate-total strong { color: var(--c-primary-deep); font-family: var(--font-heading); font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+.estimate-note { display: flex; gap: .7rem; margin: 1rem 0 1.2rem; padding: .85rem; border-radius: 14px; background: var(--c-bg-soft); color: var(--c-muted); font-size: .82rem; line-height: 1.5; }
+.estimate-note span { color: var(--c-primary-deep); font-size: 1.15rem; }
+.submit-button { display: flex; width: 100%; justify-content: center; margin-top: .3rem; }
+.submit-button:disabled { opacity: .72; cursor: default; transform: none; }
+.download-button { display: flex; justify-content: center; align-items: center; gap: .5rem; width: 100%; padding: .8rem .5rem; margin-top: .8rem; border-radius: 12px; color: var(--c-primary-deep); background: var(--c-primary-soft); font-weight: 800; }
+.download-button:hover { filter: brightness(.97); }
+.submit-status { margin-top: .9rem; color: var(--c-muted); font-size: .82rem; text-align: center; }
+@media (max-width: 850px) { .commission-layout { grid-template-columns: minmax(0, 1fr); } .estimate-card { position: static; grid-row: 1; } }
+@media (max-width: 620px) { .choice-grid { grid-template-columns: minmax(0, 1fr); } .choice-card { min-height: 3.7rem; } .select-grid, .contact-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>

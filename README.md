@@ -60,6 +60,14 @@ npm run preview
 npm run smoke:artwork-revisions
 ```
 
+## 🖌️ 委托需求与估价 / Commission briefs and estimates
+
+- Choose **Commission** to build a brief, see the live estimate, and download a Markdown copy.
+- Follow the **Artist workspace · Commission inbox** link to edit public prices and review submissions as New, Discussing, or Accepted.
+- Prices, settings, and briefs stay in the current browser's local storage. An estimate is a discussion aid; it becomes a quote only after the artist reviews the request and sends one.
+
+Pricing setup → client submission → owner review works as a complete local demo without a payment provider or server account.
+
 ---
 
 ## 📁 目录结构 / Project Structure

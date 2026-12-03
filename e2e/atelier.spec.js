@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 test('the illustrated long-scroll home page loads without browser errors', async ({ page }) => {
   const errors = []
@@ -48,6 +49,60 @@ test('canvas supports drawing, export, and journal markdown stays escaped', asyn
   await page.getByTestId('save-journal').click()
   await expect(page.getByRole('status')).toContainText(/保存在|Saved|保存/)
   await expect(page.getByRole('link', { name: /阅读文章|Read entry|記事を読む/ })).toBeVisible()
+})
+
+test('artist pricing flows into a saved client brief, download, and owner inbox', async ({ page }) => {
+  await page.goto('/#/commission-inbox')
+  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByTestId('pricing-artwork-portrait').fill('800')
+  await page.getByTestId('pricing-artwork-character').fill('1400')
+  await page.getByTestId('pricing-save').click()
+  await expect(page.getByRole('status')).toContainText('saved in this browser')
+
+  await page.goto('/#/commission')
+  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.locator('input[name="artworkType"][value="character"]').check()
+  await page.getByTestId('commission-size').selectOption('medium')
+  await page.getByTestId('commission-usage').selectOption('commercial')
+  await page.getByTestId('commission-deadline').selectOption('rush')
+  await page.getByTestId('commission-name').fill('Demo Client')
+  await page.getByTestId('commission-email').fill('demo@example.test')
+  await page.getByTestId('commission-idea').fill('A moonlit traveler beneath pink cherry blossoms.')
+  await page.getByTestId('commission-references').fill('https://example.test/moodboard')
+  await expect(page.getByTestId('commission-estimate')).toContainText('3,640')
+
+  await page.getByTestId('submit-commission').click()
+  await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
+
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByTestId('download-brief').click()
+  const download = await downloadEvent
+  expect(download.suggestedFilename()).toBe('Demo-Client.md')
+  const contents = await readFile(await download.path(), 'utf8')
+  expect(contents).toContain('Demo Client')
+  expect(contents).toContain('demo@example.test')
+  expect(contents).toContain('Character illustration')
+  expect(contents).toContain('Medium')
+  expect(contents).toContain('Commercial use')
+  expect(contents).toContain('Rush')
+  expect(contents).toContain('A moonlit traveler beneath pink cherry blossoms.')
+  expect(contents).toContain('https://example.test/moodboard')
+  expect(contents).toContain('3,640')
+  expect(contents).toContain('Indicative estimate only')
+
+  await page.goto('/#/commission-inbox')
+  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  const brief = page.getByTestId('commission-inbox-item')
+  await expect(brief).toContainText('Demo Client')
+  await expect(brief).toContainText('demo@example.test')
+  await expect(brief).toContainText('3,640')
+  const status = page.getByTestId(/inbox-status-commission-/)
+  await status.selectOption('discussing')
+  await page.getByTestId('inbox-filter-discussing').click()
+  await expect(brief).toContainText('Discussing')
+  await status.selectOption('accepted')
+  await page.getByTestId('inbox-filter-accepted').click()
+  await expect(brief).toContainText('Accepted')
 })
 
 test('375px layout has no horizontal overflow', async ({ page }) => {
