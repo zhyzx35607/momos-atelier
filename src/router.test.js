@@ -4,6 +4,7 @@ import { guardRoute, routes, scrollBehavior } from './router/index.js'
 describe('routes and navigation safety', () => {
   it('includes the editor and sketchbook in the route table', () => {
     expect(routes.map(route => route.path)).toContain('/sketchbook')
+    expect(routes.map(route => route.path)).toContain('/artwork-review')
     expect(routes.map(route => route.path)).toContain('/journal-editor/:id?')
   })
   it('accepts local journal ids and redirects unknown storage ids', () => {

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { addRequest, createBoard, exportBundle, exportReviewSheet, importBundle, loadBoard, saveBoard, updateRequest } from './board.js'
+
+function storage() {
+  const values = new Map()
+  return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+}
+
+describe('artwork review board', () => {
+  it('clamps pin coordinates and retains them through resizing and local persistence', () => {
+    const store = storage()
+    const board = addRequest(createBoard(), 1.4, -0.2)
+    board.image = { name: 'sketch.png', type: 'image/png', dataUrl: 'data:image/png;base64,aGVsbG8=' }
+    expect(board.requests[0]).toMatchObject({ x: 1, y: 0, status: 'open' })
+    saveBoard(board, store)
+    expect(loadBoard(store)).toEqual(board)
+  })
+
+  it('round trips an embedded image and editable request in a portable bundle', () => {
+    const board = addRequest(createBoard(), 0.24, 0.73)
+    board.image = { name: 'momo.png', type: 'image/png', dataUrl: 'data:image/png;base64,aGVsbG8=' }
+    const edited = updateRequest(board, board.requests[0].id, { note: 'Soften this edge', status: 'addressed' })
+    expect(importBundle(exportBundle(edited))).toEqual(edited)
+  })
+
+  it('exports a printable pin sheet and escapes note text', () => {
+    const board = addRequest(createBoard(), 0.2, 0.3)
+    board.image = { name: 'review.png', type: 'image/png', dataUrl: 'data:image/png;base64,aGVsbG8=' }
+    const edited = updateRequest(board, board.requests[0].id, { note: '<script>alert(1)</script>' })
+    const html = exportReviewSheet(edited)
+    expect(html).toContain('left:20%;top:30%')
+    expect(html).toContain('data:image/png;base64,aGVsbG8=')
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).not.toContain('<script>alert')
+  })
+})

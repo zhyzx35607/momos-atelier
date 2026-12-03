@@ -10,6 +10,7 @@
 ### 中文
 - **长卷滚动叙事首页**：天空 → 穿过云层 → 空中画廊 → 梦境之海 → 海底画室，伴随 **3D 翻页穿越转场** 与随滚动绘制的 **描线画笔**。
 - **可交互梦境之海（`SeaRipple.vue`）**：基于高度场的水波模拟，支持鼠标划过泛起涟漪、静置自动落雨滴与离屏休眠。
+- **Artwork Review**：上传 WIP 图像，在准确位置放置可编辑批注，标记已处理，并导出/导入包含图像的便携审阅包与可打印审阅单。数据保存在当前设备；分享需要手动传送导出的文件，不会生成托管的公开链接。
 - **颜料泼洒昼夜主题切换**：白昼（Sakura Pastel）与梦境夜（Dreamy Night）双主题，切换时通过 Web Animations + `clip-path` 从按钮处泼墨扩散，`localStorage` 持久化记忆。
 - **拍立得作品画廊（`WorksView.vue`）**：多标签过滤（原创 / 同人 / 场景 / 少女 / 猫咪）、3D 视差倾斜卡片与程序化 SVG 插画占位引擎（`WorkArt.vue`）。
 - **全站微交互与无障碍**：Canvas 樱花飘落、光标星尘轨迹、逐字弹簧弹入（`StaggerText.vue`），全面遵守 `prefers-reduced-motion` 并响应式适配至 `375px`。
@@ -17,6 +18,7 @@
 ### English
 - **Scroll-Driven Long-Scroll Narrative**: Sky → Cloud Layers → Floating Gallery → Dream Sea → Underwater Atelier with 3D page-turn transitions and a scroll-synced pen trail.
 - **Interactive Dream Sea**: Real-time height-field water ripple simulation responding to pointer movement, idle raindrops, and offscreen sleep optimization.
+- **Artwork Review**: Upload a work in progress, pin editable notes to exact image areas, track addressed requests, and export/import a portable bundle or printable review sheet. Boards stay on this device; sharing means manually sending the exported file, with no hosted public link.
 - **Paint-Splash Theme Switcher**: Seamless Day (Sakura Pastel) / Night (Dreamy Indigo) toggle using Web Animations & `clip-path`, persisted in `localStorage`.
 - **Polaroid Gallery & Journal Blog**: Tag-based portfolio filtering, 3D tilt cards, procedural SVG artwork placeholders, and a notebook-lined blog with timeline & gear inventory.
 - **Accessible Motion**: All animations respect `prefers-reduced-motion` and scale cleanly down to `375px` viewports.
@@ -53,6 +55,9 @@ npm run lint
 # 生产构建 / Build for production (dist/)
 npm run build
 npm run preview
+
+# Focused artwork review checks
+npm run smoke:artwork-revisions
 ```
 
 ---

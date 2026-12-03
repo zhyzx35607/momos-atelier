@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint src",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "smoke:artwork-revisions": "ARTWORK_REVISION_SMOKE=1 playwright test e2e/artwork-revisions.spec.js --project=desktop-chromium"
   },
   "dependencies": {
     "vue": "^3.5.39",

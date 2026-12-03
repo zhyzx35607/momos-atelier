@@ -15,6 +15,7 @@ const active = ref(0)
 const router = useRouter()
 let returnFocus
 const actions = computed(() => [
+  { title: tr('打开作品审阅', 'Open artwork review', '作品レビューを開く'), route: '/artwork-review' },
   { title: tr('前往画板', 'Open sketchbook', 'お絵描きへ'), route: '/sketchbook' },
   { title: tr('前往手帐编辑器', 'Open journal editor', '日記エディターへ'), route: '/journal-editor' },
   { title: tr('切换昼夜主题', 'Toggle day/night theme', '昼夜テーマを切り替え'), run: () => toggleTheme() },

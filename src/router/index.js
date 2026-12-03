@@ -9,6 +9,7 @@ export const routes = [
   { path: '/blog/:id', name: 'blog-detail', component: () => import('../views/BlogDetailView.vue'), meta: { labels: ['手帐文章', 'Journal entry', '日記の記事'] } },
   { path: '/journal-editor/:id?', name: 'journal-editor', component: () => import('../views/JournalEditorView.vue'), meta: { labels: ['手帐编辑器', 'Journal editor', '日記エディター'] } },
   { path: '/sketchbook', name: 'sketchbook', component: () => import('../views/SketchbookView.vue'), meta: { labels: ['画板', 'Sketchbook', 'お絵描き'] } },
+  { path: '/artwork-review', name: 'artwork-review', component: () => import('../features/artwork-revisions/ArtworkReviewView.vue'), meta: { labels: ['作品审阅', 'Artwork Review', '作品レビュー'] } },
   { path: '/about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { labels: ['关于饿饿', 'About Momo', 'モモについて'] } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { labels: ['页面走丢了', 'Page not found', 'ページが見つかりません'] } },
 ]
