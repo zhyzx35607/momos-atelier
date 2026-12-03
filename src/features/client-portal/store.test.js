@@ -63,7 +63,7 @@ describe('client quote and milestone store', () => {
       milestones: [{ id: 'deposit', status: 'paid', clientNote: 'Received' }],
     })
     expect(stored[0].activity.map((event) => event.type)).toEqual([
-      'quote-sent', 'quote-change-requested', 'quote-approved', 'milestone-updated', 'milestone-updated',
+      'quote-sent', 'quote-change-requested', 'quote-sent', 'quote-approved', 'milestone-updated', 'milestone-updated',
     ])
 
     const receipt = JSON.parse(exportReceipt(brief.id))
