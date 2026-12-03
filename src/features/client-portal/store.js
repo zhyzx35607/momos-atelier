@@ -133,7 +133,7 @@ export function sendQuote(brief, quote) {
 export function decideQuote(briefId, decision, note = '') {
   if (!['approved', 'change-requested'].includes(decision)) return false
   const existing = getPortal(briefId)
-  if (!existing?.quote) return false
+  if (existing?.quote?.status !== 'sent') return false
   const timestamp = now()
   const changeRequest = decision === 'change-requested' ? String(note).trim() : ''
   const record = {
@@ -163,6 +163,13 @@ export function saveMilestones(briefId, milestones) {
     const previous = previousById.get(milestone.id)
     if (previous && ['name', 'amount', 'currency', 'dueDate', 'status', 'clientNote'].every((field) => previous[field] === milestone[field])) continue
     addActivity(record, 'milestone-updated', `${milestone.name || 'Milestone'} updated`, milestone.clientNote, milestone.id)
+  }
+
+  const nextIds = new Set(nextMilestones.map((milestone) => milestone.id))
+  for (const milestone of existing.milestones) {
+    if (!nextIds.has(milestone.id)) {
+      addActivity(record, 'milestone-removed', `${milestone.name || 'Milestone'} removed`, '', milestone.id)
+    }
   }
 
   persist(portals.map((portal) => portal.briefId === briefId ? record : portal))

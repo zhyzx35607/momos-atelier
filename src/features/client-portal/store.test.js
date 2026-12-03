@@ -42,6 +42,15 @@ describe('client quote and milestone store', () => {
 
     decideQuote(brief.id, 'change-requested', 'Please include a blue cloak.')
     expect(getPortal(brief.id).quote).toMatchObject({ status: 'change-requested', changeRequest: 'Please include a blue cloak.' })
+    expect(decideQuote(brief.id, 'approved')).toBe(false)
+    sendQuote(brief, {
+      title: 'Character illustration update',
+      scope: 'One character with a soft floral background and blue cloak',
+      estimate: 840,
+      currency: 'USD',
+      deadline: '2027-04-30',
+      revisions: 2,
+    })
     decideQuote(brief.id, 'approved')
     saveMilestones(brief.id, [{ id: 'deposit', name: 'Deposit', amount: 420, currency: 'USD', dueDate: '2027-04-04', status: 'pending', clientNote: 'Due to begin sketching' }])
     saveMilestones(brief.id, [{ id: 'deposit', name: 'Deposit', amount: 420, currency: 'USD', dueDate: '2027-04-04', status: 'paid', clientNote: 'Received' }])

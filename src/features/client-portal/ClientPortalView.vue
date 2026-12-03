@@ -12,12 +12,15 @@ const board = ref({ image: { name: '' }, requests: [] })
 const changeNote = ref('')
 const notice = ref('')
 
-const brief = computed(() => briefs.find((item) => item.id === route.params.id))
+const brief = computed(() => briefs.find((item) => item.id === route.params.id) ?? portal.value?.brief ?? null)
 const quote = computed(() => portal.value?.quote ?? null)
 
 function refresh() {
-  portal.value = brief.value ? getPortal(brief.value.id) : null
-  board.value = loadBoard()
+  portal.value = getPortal(String(route.params.id ?? ''))
+  const linkedBoard = loadBoard()
+  board.value = linkedBoard.briefId === route.params.id
+    ? linkedBoard
+    : { briefId: String(route.params.id ?? ''), image: { name: '' }, requests: [] }
 }
 
 watch(() => route.params.id, refresh, { immediate: true })
@@ -57,9 +60,9 @@ function statusLabel(status) {
 function activityLabel(event) {
   if (event.type === 'quote-sent') return tr('报价已发送', 'Quote sent', '見積もりを送信')
   if (event.type === 'quote-approved' || event.type === 'approved') return tr('客户已批准报价', 'Quote approved by client', '見積もりが承認されました')
-  if (event.type === 'change-requested') return tr('客户请求修改报价', 'Client requested a quote change', '見積もりの変更依頼')
-  if (event.type === 'milestone-updated') return tr('付款或交付里程碑已更新', 'Payment or delivery milestone updated', '支払い・納品マイルストーンを更新')
-  return event.title || event.label || tr('工作流更新', 'Workflow update', '進行状況を更新')
+  if (event.type === 'quote-change-requested' || event.type === 'change-requested') return tr('客户请求修改报价', 'Client requested a quote change', '見積もりの変更依頼')
+  if (event.type === 'milestone-updated' || event.type === 'milestone-removed') return event.summary || tr('付款或交付里程碑已更新', 'Payment or delivery milestone updated', '支払い・納品マイルストーンを更新')
+  return event.summary || event.title || event.label || tr('工作流更新', 'Workflow update', '進行状況を更新')
 }
 
 const activity = computed(() => {
@@ -151,7 +154,7 @@ function downloadReceipt() {
 
         <p v-if="quote.changeRequest" class="change-summary"><strong>{{ tr('最近的修改请求', 'Latest change request', '最新の変更依頼') }}</strong><br />{{ quote.changeRequest }}</p>
 
-        <div class="decision-area">
+        <div v-if="quote.status === 'sent'" class="decision-area">
           <button class="btn-pill" type="button" data-testid="client-approve" @click="decide('approved')">{{ tr('批准报价', 'Approve quote', '見積もりを承認') }}</button>
           <form class="change-form" @submit.prevent="requestChange">
             <label for="client-change-note">{{ tr('想要调整什么？', 'What would you like changed?', '変更したい内容') }}</label>
@@ -159,6 +162,9 @@ function downloadReceipt() {
             <button class="secondary-button" type="submit" data-testid="client-request-change">{{ tr('请求修改', 'Request a change', '変更を依頼') }}</button>
           </form>
         </div>
+        <p v-else-if="quote.status === 'approved'" class="portal-notice">{{ tr('你已批准这份报价。', 'You approved this quote.', 'この見積もりを承認しました。') }}</p>
+        <p v-else-if="quote.status === 'change-requested'" class="portal-notice">{{ tr('修改请求已发送。艺术家更新报价后，你可以再次审核。', 'Your change request was sent. You can review the quote again after the artist updates it.', '変更依頼を送信しました。アーティストが見積もりを更新したら再度確認できます。') }}</p>
+        <p v-else class="portal-notice">{{ tr('报价正在准备中。', 'The quote is being prepared.', '見積もりを準備中です。') }}</p>
         <p v-if="notice" class="portal-notice" role="status">{{ notice }}</p>
       </section>
       <section v-else class="portal-card empty-card" aria-labelledby="quote-title">
@@ -204,7 +210,7 @@ function downloadReceipt() {
         <ol v-if="activity.length" class="activity-list">
           <li v-for="event in activity" :key="event.id">
             <span class="activity-dot" aria-hidden="true"></span>
-            <div><strong>{{ event.label }}</strong><p v-if="event.detail">{{ event.detail }}</p><time v-if="event.date" :datetime="event.date">{{ dateLabel(event.date) }}</time></div>
+          <div><strong>{{ event.label }}</strong><p v-if="event.detail">{{ event.detail }}</p><time v-if="event.date" :datetime="event.date">{{ dateLabel(event.date) }}</time></div>
           </li>
         </ol>
         <p v-else class="muted-copy">{{ tr('报价、客户决定和里程碑更新会记录在这里。', 'Quote decisions and milestone updates will be recorded here.', '見積もりの決定やマイルストーンの更新がここに記録されます。') }}</p>
