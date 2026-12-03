@@ -4,10 +4,19 @@ import { RouterLink } from 'vue-router'
 import CommissionInbox from '../features/commission-builder/CommissionInbox.vue'
 import { loadPricing, savePricing } from '../features/commission-builder/pricing.js'
 import { briefs, updateBriefStatus } from '../features/commission-builder/store.js'
+import { saveMilestones, sendQuote } from '../features/client-portal/store.js'
 import { tr } from '../i18n.js'
 
 const pricing = reactive(loadPricing())
 const saved = ref(false)
+
+function sendQuoteToClient({ brief, quote }) {
+  sendQuote(brief, quote)
+}
+
+function saveBriefMilestones({ briefId, milestones }) {
+  saveMilestones(briefId, milestones)
+}
 
 function saveSettings() {
   Object.assign(pricing, savePricing(pricing))
@@ -58,7 +67,13 @@ function saveSettings() {
       <p v-if="saved" class="saved-message" role="status">{{ tr('价格已保存在此浏览器。', 'Pricing is saved in this browser.', '価格をこのブラウザーに保存しました。') }}</p>
     </section>
 
-    <CommissionInbox :briefs="briefs" :pricing="pricing" @status-change="updateBriefStatus($event.id, $event.status)" />
+    <CommissionInbox
+      :briefs="briefs"
+      :pricing="pricing"
+      @status-change="updateBriefStatus($event.id, $event.status)"
+      @send-quote="sendQuoteToClient"
+      @save-milestones="saveBriefMilestones"
+    />
   </section>
 </template>
 

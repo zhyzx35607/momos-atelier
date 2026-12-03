@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { tr } from '../../i18n.js'
+import { briefs } from '../commission-builder/store.js'
 import {
   addRequest,
   createBoard,
@@ -48,6 +49,10 @@ function commit(next) {
   } catch {
     notice.value = tr('无法保存到此浏览器。请导出审阅包以保留更大的图片。', 'This board could not be saved in this browser. Export a review bundle to keep the image.', 'このブラウザーに保存できません。大きな画像はレビュー用バンドルを書き出してください。')
   }
+}
+
+function linkBrief(event) {
+  commit({ ...board.value, briefId: event.target.value })
 }
 
 function syncStageSize() {
@@ -200,6 +205,13 @@ onBeforeUnmount(() => {
         <input ref="imageInput" data-testid="artwork-upload-input" type="file" accept="image/*" @change="onImageSelected" />
       </label>
       <button type="button" class="tool-button" data-testid="load-example" @click="loadExample">{{ tr('加载示例', 'Load example', 'サンプルを読み込む') }}</button>
+      <label class="brief-link-control">
+        <span>{{ tr('关联委托', 'Link to brief', '依頼にリンク') }}</span>
+        <select data-testid="review-brief-link" :value="board.briefId" @change="linkBrief">
+          <option value="">{{ tr('未关联', 'No brief', '未設定') }}</option>
+          <option v-for="brief in briefs" :key="brief.id" :value="brief.id">{{ brief.clientName }} · {{ brief.id.slice(-8) }}</option>
+        </select>
+      </label>
       <label class="zoom-control" :aria-label="tr('缩放', 'Zoom', 'ズーム')">
         <span>{{ tr('缩放', 'Zoom', 'ズーム') }}</span>
         <input v-model.number="zoom" data-testid="artwork-zoom" type="range" min="1" max="3" step="0.1" :disabled="!board.image?.dataUrl" />
@@ -318,6 +330,8 @@ onBeforeUnmount(() => {
 .file-control:focus-within { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 .file-control:hover, .tool-button:not(:disabled):hover { background: var(--c-primary-soft); transform: translateY(-1px); }
 .file-control input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.brief-link-control { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 8px; color: var(--c-text); font-size: .84rem; font-weight: 800; }
+.brief-link-control select { max-width: 220px; min-height: 36px; padding: 5px 9px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-bg); color: var(--c-text); font: inherit; }
 .tool-button:disabled { opacity: .45; cursor: not-allowed; }
 .zoom-control { display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: .86rem; font-weight: 800; }
 .zoom-control input { width: 90px; accent-color: var(--c-primary-deep); }

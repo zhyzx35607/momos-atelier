@@ -37,13 +37,14 @@ function normalizeRequest(request = {}, index = 0) {
 
 function normalizeBoard(board = {}) {
   return {
+    briefId: String(board.briefId || ''),
     image: normalizeImage(board.image),
     requests: Array.isArray(board.requests) ? board.requests.map(normalizeRequest) : [],
   }
 }
 
 export function createBoard() {
-  return { image: normalizeImage(), requests: [] }
+  return { briefId: '', image: normalizeImage(), requests: [] }
 }
 
 export function loadBoard(storage = defaultStorage()) {

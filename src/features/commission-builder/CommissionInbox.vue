@@ -1,12 +1,15 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { tr } from '../../i18n.js'
+import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
+import { getPortal } from '../client-portal/store.js'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
   pricing: { type: Object, default: null },
 })
-const emit = defineEmits(['status-change'])
+const emit = defineEmits(['status-change', 'send-quote', 'save-milestones'])
+const portalRefresh = ref(0)
 
 const filters = [
   { id: 'new', label: ['新请求', 'New', '新規'] },
@@ -66,6 +69,21 @@ function optionLabel(group, value) {
 
 function updateStatus(brief, status) {
   if (brief.status !== status) emit('status-change', { id: brief.id, status })
+}
+
+function portalFor(briefId) {
+  portalRefresh.value
+  return getPortal(briefId)
+}
+
+function sendQuote(brief, quote) {
+  emit('send-quote', { brief, quote })
+  portalRefresh.value += 1
+}
+
+function saveMilestones(briefId, milestones) {
+  emit('save-milestones', { briefId, milestones })
+  portalRefresh.value += 1
 }
 </script>
 
@@ -155,6 +173,12 @@ function updateStatus(brief, status) {
           </label>
         </div>
         <time v-if="brief.createdAt" class="brief-date" :datetime="brief.createdAt">{{ tr('收到', 'Received', '受信') }} · {{ dateLabel(brief.createdAt) }}</time>
+        <ArtistQuoteControls
+          :brief="brief"
+          :portal="portalFor(brief.id)"
+          @send-quote="sendQuote(brief, $event)"
+          @save-milestones="saveMilestones(brief.id, $event)"
+        />
       </article>
     </div>
     <div v-else class="inbox-empty clay-card" data-testid="commission-inbox-empty">

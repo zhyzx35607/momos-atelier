@@ -9,7 +9,7 @@ function storage() {
 describe('artwork review board', () => {
   it('clamps pin coordinates and retains them through resizing and local persistence', () => {
     const store = storage()
-    const board = addRequest(createBoard(), 1.4, -0.2)
+    const board = addRequest({ ...createBoard(), briefId: 'commission-demo' }, 1.4, -0.2)
     board.image = { name: 'sketch.png', type: 'image/png', dataUrl: 'data:image/png;base64,aGVsbG8=' }
     expect(board.requests[0]).toMatchObject({ x: 1, y: 0, status: 'open' })
     saveBoard(board, store)
