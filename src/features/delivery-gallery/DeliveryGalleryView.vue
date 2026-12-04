@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { createZip, getDelivery } from './store.js'
+import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
@@ -87,6 +88,13 @@ function downloadAll() {
         </div>
       </article>
     </div>
+    <section v-if="project" class="gallery-revision-review" data-testid="client-revision-review" aria-label="Artwork revision review">
+      <RevisionPinBoard
+        :brief-id="project.id"
+        :author="project.clientName || tr('客户', 'Client', 'クライアント')"
+        :project-label="project.clientName || project.name || project.id"
+      />
+    </section>
     <p v-if="notice" class="gallery-notice" role="status">{{ notice }}</p>
     <footer class="gallery-footer"><span>{{ tr('由 Momo’s Atelier 交付', 'Delivered with Momo’s Atelier', 'Momo’s Atelier よりお届け') }}</span></footer>
   </section>
@@ -114,6 +122,7 @@ function downloadAll() {
 .gallery-download-all button:hover, .original-download:hover { filter: brightness(.97); transform: translateY(-1px); }
 .gallery-download-all span { color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .gallery-items { display: grid; gap: 1.1rem; }
+.gallery-revision-review { margin-top: 2rem; }
 .gallery-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); overflow: hidden; }
 .gallery-artwork { display: grid; min-width: 0; min-height: 300px; place-items: center; padding: clamp(.7rem, 2vw, 1.2rem); background: var(--c-bg-soft); }
 .gallery-artwork img { display: block; max-width: 100%; max-height: min(64vh, 660px); border-radius: 9px; object-fit: contain; }

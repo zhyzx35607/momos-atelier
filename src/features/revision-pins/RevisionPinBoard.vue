@@ -28,6 +28,7 @@ const notice = ref('')
 const imageInput = ref(null)
 const stage = ref(null)
 const imageElement = ref(null)
+const commentInput = ref(null)
 const stageSize = ref({ width: 0, height: 0 })
 let resizeObserver
 
@@ -67,8 +68,10 @@ function commit(next) {
 }
 
 function syncStageSize() {
-  const rect = stage.value?.getBoundingClientRect()
-  if (rect) stageSize.value = { width: rect.width, height: rect.height }
+  if (!stage.value) return
+  const style = window.getComputedStyle(stage.value)
+  const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
+  stageSize.value = { width: Math.max(0, stage.value.clientWidth - horizontalPadding), height: stage.value.clientHeight }
 }
 
 function readImage(file) {
@@ -112,7 +115,7 @@ function chooseVersion(event) {
 }
 
 function placePin(event) {
-  if (props.artistView || !selectedVersion.value || !imageElement.value) return
+  if (!selectedVersion.value || !imageElement.value) return
   const rect = imageElement.value.getBoundingClientRect()
   if (!rect.width || !rect.height) return
   pendingPosition.value = {
@@ -121,7 +124,7 @@ function placePin(event) {
   }
   selectedRequestId.value = ''
   commentText.value = ''
-  nextTick(() => document.querySelector('[data-testid="revision-comment-input"]')?.focus())
+  nextTick(() => commentInput.value?.focus())
 }
 
 function submitComment() {
@@ -230,7 +233,7 @@ onBeforeUnmount(() => {
     <template v-else-if="selectedVersion">
       <div class="revision-layout">
         <div class="revision-viewer">
-          <div ref="stage" class="revision-artwork-stage" data-testid="revision-artwork-stage" :class="{ 'client-placement': !artistView }">
+          <div ref="stage" class="revision-artwork-stage pin-placement" data-testid="revision-artwork-stage">
             <div class="revision-image-frame" :style="{ width: `${fitSize.width}px`, height: `${fitSize.height}px` }">
               <img
                 ref="imageElement"
@@ -251,7 +254,7 @@ onBeforeUnmount(() => {
                 type="button"
                 :class="{ selected: selectedRequestId === request.id, resolved: request.status === 'resolved' }"
                 :style="{ left: `${request.x * 100}%`, top: `${request.y * 100}%` }"
-                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${index + 1}, ${request.status}`"
+                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${index + 1}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}`"
                 :aria-pressed="selectedRequestId === request.id"
                 :tabindex="selectedRequestId === request.id ? 0 : -1"
                 @click.stop="selectRequest(request)"
@@ -293,7 +296,7 @@ onBeforeUnmount(() => {
                 <span class="revision-list-number">{{ index + 1 }}</span>
                 <span class="revision-list-copy">
                   <strong>{{ request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし') }}</strong>
-                  <small>{{ request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応') }}</small>
+                  <small>{{ request.comments?.[0]?.author || tr('未知作者', 'Unknown author', '不明な作成者') }} · {{ request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応') }}</small>
                 </span>
               </button>
             </li>
@@ -311,7 +314,7 @@ onBeforeUnmount(() => {
             <p v-else-if="selectedRequest" class="revision-empty small">{{ tr('还没有评论。', 'No comments yet.', 'まだコメントはありません。') }}</p>
             <form v-if="pendingPosition || selectedRequest?.status === 'open'" class="revision-comment-form" @submit.prevent="submitComment">
               <label :for="`revision-comment-${briefId}`">{{ pendingPosition ? tr('说明需要修改的地方', 'Describe this revision request', '修正したい内容を記入') : tr('回复', 'Add a comment', 'コメントを追加') }}</label>
-              <textarea :id="`revision-comment-${briefId}`" v-model="commentText" data-testid="revision-comment-input" rows="3" maxlength="1000" required></textarea>
+              <textarea ref="commentInput" :id="`revision-comment-${briefId}`" v-model="commentText" data-testid="revision-comment-input" rows="3" maxlength="1000" required></textarea>
               <button class="revision-action primary" data-testid="revision-comment-submit" type="submit">
                 {{ pendingPosition ? tr('发送请求', 'Send request', 'リクエストを送信') : tr('发送回复', 'Send reply', '返信を送信') }}
               </button>
@@ -327,7 +330,7 @@ onBeforeUnmount(() => {
           <p v-else class="revision-empty small">{{ artistView ? tr('选择一个请求，查看讨论或更新状态。', 'Select a request to read its thread or update its status.', 'リクエストを選択してスレッドや状態を確認できます。') : tr('选择画面上的编号，查看相关讨论。', 'Select a numbered pin to read its thread.', '番号付きピンを選択してスレッドを確認できます。') }}</p>
         </aside>
       </div>
-      <p v-if="!artistView" class="stage-hint">{{ tr('点击作品上的位置来添加修改请求。', 'Click a point on the artwork to leave a revision request.', '作品上の場所をクリックして修正リクエストを追加してください。') }}</p>
+      <p class="stage-hint">{{ tr('点击作品上的位置来添加修改请求。', 'Click a point on the artwork to leave a revision request.', '作品上の場所をクリックして修正リクエストを追加してください。') }}</p>
     </template>
   </section>
 </template>
@@ -348,7 +351,7 @@ onBeforeUnmount(() => {
 .revision-viewer, .revision-requests { min-width: 0; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-card); }
 .revision-viewer { overflow: hidden; }
 .revision-artwork-stage { display: grid; place-items: center; min-height: 270px; padding: .6rem; background: var(--c-bg); }
-.revision-artwork-stage.client-placement { cursor: crosshair; }
+.revision-artwork-stage.pin-placement { cursor: crosshair; }
 .revision-image-frame { position: relative; flex: none; max-width: 100%; }
 .revision-artwork-image { display: block; width: 100%; height: 100%; object-fit: fill; user-select: none; }
 .revision-pin { position: absolute; z-index: 1; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; transform: translate(-50%, -50%); border: 2px solid #fff; border-radius: 50%; background: var(--c-primary); box-shadow: 0 2px 8px #28203375; color: #fff; font: inherit; font-size: .8rem; font-weight: 900; cursor: pointer; }

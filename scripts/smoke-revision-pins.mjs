@@ -11,6 +11,7 @@ const origin = `http://127.0.0.1:${port}`
 const appUrl = `${origin}/momos-atelier/`
 const clientName = 'Revision Pin Smoke Client'
 const comment = 'Move the highlight slightly left of the flower.'
+const secondComment = 'Soften the shadow near the edge.'
 const clickPoint = { x: 0.36, y: 0.43 }
 const artwork = await readFile(fileURLToPath(new URL('../public/artwork-review-example.svg', import.meta.url)))
 
@@ -124,7 +125,7 @@ try {
   await brief.getByTestId('quote-deadline').fill('2027-04-30')
   await brief.getByTestId('quote-revisions').fill('2')
   await brief.getByTestId('quote-send').click()
-  const shareLink = await brief.getByTestId('share-link').inputValue()
+  const projectShareLink = await brief.getByTestId('share-link').inputValue()
 
   const artistBoard = brief.getByTestId('revision-pin-board')
   const versionUpload = artistBoard.getByTestId('revision-version-upload')
@@ -138,10 +139,22 @@ try {
   const [versionOneId, versionTwoId] = versionIds
   await artistVersionSelect.selectOption(versionTwoId)
 
+  await brief.getByTestId(/^delivery-editor-/).click()
+  await page.waitForURL(/#\/delivery-editor\/[^/?]+$/)
+  const deliveryEditor = page.getByTestId('delivery-editor')
+  await deliveryEditor.getByTestId('delivery-load-example').click()
+  await expect(deliveryEditor.getByTestId('delivery-file-title')).toHaveValue('momo-cloud-garden.svg')
+  await deliveryEditor.getByTestId('delivery-publish').click()
+  await expect(deliveryEditor.getByRole('status')).toContainText('ready to share')
+  const deliveryShareLink = await deliveryEditor.getByTestId('delivery-share-link').inputValue()
+
   const clientPage = await context.newPage()
-  await clientPage.goto(shareLink)
+  await clientPage.goto(deliveryShareLink)
   await selectEnglish(clientPage)
-  const clientBoard = clientPage.getByTestId('revision-pin-board')
+  const clientGallery = clientPage.getByTestId('delivery-gallery')
+  const clientReview = clientGallery.getByTestId('client-revision-review')
+  await expect(clientReview).toBeVisible()
+  const clientBoard = clientReview.getByTestId('revision-pin-board')
   const clientImage = clientBoard.getByTestId('revision-artwork-image')
   await expect(clientImage).toBeVisible()
   await clientImage.evaluate((image) => image.decode())
@@ -153,6 +166,24 @@ try {
   await expect(clientThread).toBeVisible()
   await expect(clientThread).toContainText(clientName)
   await expect(clientBoard.getByTestId('revision-open-count')).toContainText('1')
+
+  const secondPoint = { x: 0.68, y: 0.65 }
+  await clientImage.click({ position: { x: imageBox.width * secondPoint.x, y: imageBox.height * secondPoint.y } })
+  await clientBoard.getByTestId('revision-comment-input').fill(secondComment)
+  await clientBoard.getByTestId('revision-comment-submit').click()
+  await expect(clientBoard.getByTestId('revision-thread')).toContainText(secondComment)
+  await expect(clientBoard.getByTestId('revision-open-count')).toContainText('2')
+
+  const listItems = clientBoard.getByTestId('revision-list-item')
+  await expect(listItems).toHaveCount(2)
+  const firstItem = listItems.filter({ hasText: comment })
+  const secondItem = listItems.filter({ hasText: secondComment })
+  await expect(secondItem).toHaveAttribute('aria-current', 'true')
+  await secondItem.focus()
+  await secondItem.press('ArrowUp')
+  await expect(firstItem).toHaveAttribute('aria-current', 'true')
+  await expect(clientBoard.getByTestId('revision-thread')).toContainText(comment)
+  await expect(clientBoard.getByTestId('revision-pin').first()).toHaveAttribute('aria-pressed', 'true')
 
   await clientPage.reload()
   await selectEnglish(clientPage)
@@ -181,8 +212,10 @@ try {
   assertNear(mobilePosition.y, storedRequest.y, 'Mobile pin y')
 
   await clientPage.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${appUrl}#/commission-inbox`)
   await page.reload()
   await selectEnglish(page)
+  await page.getByTestId('inbox-filter-new').click()
   const artistBrief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   const reviewBoard = artistBrief.getByTestId('revision-pin-board')
   const versionSelect = reviewBoard.getByTestId('revision-version-select')
@@ -190,7 +223,7 @@ try {
   await versionSelect.selectOption(versionOneId)
   await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(0)
   await versionSelect.selectOption(versionTwoId)
-  await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(1)
+  await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(2)
   const artistThread = reviewBoard.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(artistThread).toBeVisible()
   const [printPage] = await Promise.all([
@@ -201,15 +234,21 @@ try {
   await printPage.close()
   await artistThread.getByTestId('revision-status-toggle').click()
   await expect(artistThread).toContainText(/resolved/i)
-  await expect(reviewBoard.getByTestId('revision-open-count')).toContainText('0')
+  await expect(reviewBoard.getByTestId('revision-open-count')).toContainText('1')
 
   await clientPage.reload()
   await selectEnglish(clientPage)
   const resolvedThread = clientPage.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(resolvedThread).toBeVisible()
   await expect(resolvedThread).toContainText(/resolved/i)
+  await expect(clientPage.getByTestId('revision-open-count')).toContainText('1')
 
-  console.log('Revision pin smoke passed: client feedback persisted on version 2, stayed aligned at desktop and mobile sizes, and remained visible as resolved.')
+  await clientPage.goto(projectShareLink)
+  await selectEnglish(clientPage)
+  const portalThread = clientPage.getByTestId('revision-thread').filter({ hasText: comment })
+  await expect(portalThread).toContainText(/resolved/i)
+
+  console.log('Revision pin smoke passed: client feedback through the published gallery persisted on version 2, stayed aligned at desktop and mobile sizes, supported keyboard navigation, and remained visible as resolved in both project views.')
   await clientPage.close()
   await context.close()
 } finally {
