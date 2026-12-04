@@ -15,6 +15,7 @@ export const routes = [
   { path: '/delivery/:id', name: 'delivery-gallery', component: () => import('../features/delivery-gallery/DeliveryGalleryView.vue'), meta: { labels: ['作品交付画廊', 'Artwork delivery', '作品納品ギャラリー'] } },
   { path: '/sketchbook', name: 'sketchbook', component: () => import('../views/SketchbookView.vue'), meta: { labels: ['画板', 'Sketchbook', 'お絵描き'] } },
   { path: '/artwork-review', name: 'artwork-review', component: () => import('../features/artwork-revisions/ArtworkReviewView.vue'), meta: { labels: ['作品审阅', 'Artwork Review', '作品レビュー'] } },
+  { path: '/artwork-export', name: 'artwork-export', component: () => import('../features/artwork-export/ArtworkExportView.vue'), meta: { labels: ['作品预览导出', 'Artwork preview export', '作品プレビュー書き出し'] } },
   { path: '/about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { labels: ['关于饿饿', 'About Momo', 'モモについて'] } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { labels: ['页面走丢了', 'Page not found', 'ページが見つかりません'] } },
 ]

@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint src",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "smoke:artwork-revisions": "ARTWORK_REVISION_SMOKE=1 playwright test e2e/artwork-revisions.spec.js --project=desktop-chromium"
@@ -23,7 +24,9 @@
     "eslint": "^9.39.2",
     "eslint-plugin-vue": "^10.6.2",
     "jsdom": "^31.0.1",
+    "typescript": "^6.0.3",
     "vite": "^8.1.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
   }
 }

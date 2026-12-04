@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import { briefs } from '../commission-builder/store.js'
 import {
@@ -204,6 +205,7 @@ onBeforeUnmount(() => {
         <span>{{ tr('上传作品', 'Upload artwork', '作品をアップロード') }}</span>
         <input ref="imageInput" data-testid="artwork-upload-input" type="file" accept="image/*" @change="onImageSelected" />
       </label>
+      <RouterLink class="tool-button create-preview-link" data-testid="create-preview" to="/artwork-export">{{ tr('创建水印预览', 'Create preview', 'プレビューを作成') }}</RouterLink>
       <button type="button" class="tool-button" data-testid="load-example" @click="loadExample">{{ tr('加载示例', 'Load example', 'サンプルを読み込む') }}</button>
       <label class="brief-link-control">
         <span>{{ tr('关联委托', 'Link to brief', '依頼にリンク') }}</span>
@@ -327,6 +329,7 @@ onBeforeUnmount(() => {
 .review-heading p { max-width: 680px; margin: 10px auto 0; }
 .review-toolbar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 13px; margin-bottom: 13px; }
 .file-control, .tool-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; gap: 7px; border-radius: 999px; padding: 8px 14px; color: var(--c-text); background: var(--c-bg-soft); font: inherit; font-size: .88rem; font-weight: 800; cursor: pointer; transition: background .2s ease, transform .2s ease; }
+.create-preview-link { text-decoration: none; }
 .file-control:focus-within { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 .file-control:hover, .tool-button:not(:disabled):hover { background: var(--c-primary-soft); transform: translateY(-1px); }
 .file-control input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

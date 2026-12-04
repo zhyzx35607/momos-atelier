@@ -14,6 +14,10 @@ function makeId() {
   return globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+function makeAssetId() {
+  return globalThis.crypto?.randomUUID?.() ?? `asset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
 function normalizeImage(image = {}) {
   return {
     name: String(image.name ?? ''),
@@ -35,16 +39,34 @@ function normalizeRequest(request = {}, index = 0) {
   }
 }
 
+function normalizeAsset(asset = {}, index = 0) {
+  const sizeBytes = Number(asset.sizeBytes)
+  const width = Number(asset.width)
+  const height = Number(asset.height)
+  return {
+    id: String(asset.id || `asset-${index + 1}`),
+    name: String(asset.name ?? ''),
+    type: String(asset.type ?? ''),
+    dataUrl: String(asset.dataUrl ?? ''),
+    width: Number.isFinite(width) && width > 0 ? Math.round(width) : 0,
+    height: Number.isFinite(height) && height > 0 ? Math.round(height) : 0,
+    sizeBytes: Number.isFinite(sizeBytes) && sizeBytes >= 0 ? Math.round(sizeBytes) : 0,
+    selectedForDelivery: asset.selectedForDelivery !== false,
+    createdAt: String(asset.createdAt || new Date().toISOString()),
+  }
+}
+
 function normalizeBoard(board = {}) {
   return {
     briefId: String(board.briefId || ''),
     image: normalizeImage(board.image),
     requests: Array.isArray(board.requests) ? board.requests.map(normalizeRequest) : [],
+    assets: Array.isArray(board.assets) ? board.assets.map(normalizeAsset) : [],
   }
 }
 
 export function createBoard() {
-  return { briefId: '', image: normalizeImage(), requests: [] }
+  return { briefId: '', image: normalizeImage(), requests: [], assets: [] }
 }
 
 export function loadBoard(storage = defaultStorage()) {
@@ -73,6 +95,20 @@ export function updateRequest(board, id, patch) {
   next.requests = next.requests.map((request) => request.id === id
     ? normalizeRequest({ ...request, ...patch, updatedAt: new Date().toISOString() })
     : request)
+  return next
+}
+
+export function addProjectAsset(board, asset) {
+  const next = normalizeBoard(board)
+  next.assets.push(normalizeAsset({ ...asset, id: makeAssetId(), selectedForDelivery: true }, next.assets.length))
+  return next
+}
+
+export function setAssetDeliverySelection(board, id, selected) {
+  const next = normalizeBoard(board)
+  next.assets = next.assets.map((asset) => asset.id === id
+    ? { ...asset, selectedForDelivery: Boolean(selected) }
+    : asset)
   return next
 }
 
