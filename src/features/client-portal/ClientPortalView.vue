@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
+import { loadBoard } from '../artwork-revisions/board.js'
 import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
 import { decideQuote, exportReceipt, getPortal } from './store.js'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
 const portal = ref(null)
+const board = ref({ briefId: '', image: { name: '' }, requests: [], assets: [] })
 const changeNote = ref('')
 const notice = ref('')
 
@@ -17,6 +19,10 @@ const deliveryAssets = computed(() => (board.value.assets || []).filter((asset) 
 
 function refresh() {
   portal.value = getPortal(String(route.params.id ?? ''))
+  const linkedBoard = loadBoard()
+  board.value = linkedBoard.briefId === route.params.id
+    ? linkedBoard
+    : { briefId: String(route.params.id ?? ''), image: { name: '' }, requests: [], assets: [] }
 }
 
 watch(() => route.params.id, refresh, { immediate: true })
