@@ -1,0 +1,337 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { briefs } from '../commission-builder/store.js'
+import { addProjectFiles, getDelivery, getProjectFiles, saveDelivery } from './store.js'
+import { tr } from '../../i18n.js'
+
+const route = useRoute()
+const router = useRouter()
+const projectId = String(route.params.id ?? '')
+const project = computed(() => briefs.find((brief) => brief.id === projectId) ?? null)
+const availableFiles = ref(getProjectFiles(projectId))
+const savedDelivery = getDelivery(projectId)
+const delivery = ref(savedDelivery || {
+  projectId,
+  title: project.value ? `${project.value.clientName}’s artwork` : '',
+  note: '',
+  deliverables: [],
+  published: false,
+})
+const notice = ref('')
+
+const shareLink = computed(() => `${window.location.origin}${window.location.pathname}#/delivery/${encodeURIComponent(projectId)}`)
+const selectedFileIds = computed(() => new Set(delivery.value.deliverables.map((file) => file.id)))
+
+function saveDraft() {
+  delivery.value = saveDelivery({ ...delivery.value, projectId })
+}
+
+function formatBytes(value) {
+  const size = Number(value) || 0
+  if (size < 1024) return `${size} B`
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function toggleFile(file, event) {
+  const selected = event.target.checked
+  const deliverables = selected
+    ? [...delivery.value.deliverables, { ...file, title: file.name, note: '' }]
+    : delivery.value.deliverables.filter((item) => item.id !== file.id)
+  delivery.value = { ...delivery.value, deliverables }
+  saveDraft()
+}
+
+function moveFile(index, offset) {
+  const next = [...delivery.value.deliverables]
+  const target = index + offset
+  if (target < 0 || target >= next.length) return
+  const moved = next[index]
+  next[index] = next[target]
+  next[target] = moved
+  delivery.value = { ...delivery.value, deliverables: next }
+  saveDraft()
+}
+
+function removeFile(id) {
+  delivery.value = {
+    ...delivery.value,
+    deliverables: delivery.value.deliverables.filter((file) => file.id !== id),
+  }
+  saveDraft()
+}
+
+function readAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error || new Error('Could not read file'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+function selectFiles(files) {
+  availableFiles.value = addProjectFiles(projectId, files)
+  const existingIds = selectedFileIds.value
+  const additions = availableFiles.value
+    .filter((file) => files.some((candidate) => candidate.id === file.id) && !existingIds.has(file.id))
+    .map((file) => ({ ...file, title: file.name, note: '' }))
+  delivery.value = { ...delivery.value, deliverables: [...delivery.value.deliverables, ...additions] }
+  saveDraft()
+  notice.value = ''
+}
+
+async function loadExample() {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}artwork-delivery-example.svg`)
+    if (!response.ok) throw new Error('Example artwork is unavailable')
+    const blob = await response.blob()
+    selectFiles([{
+      id: `delivery-example-${projectId}`,
+      name: 'momo-cloud-garden.svg',
+      type: 'image/svg+xml',
+      size: blob.size,
+      dataUrl: await readAsDataUrl(blob),
+      source: 'example',
+    }])
+  } catch {
+    notice.value = tr('示例插画无法加载。', 'The example artwork could not be loaded.', 'サンプル作品を読み込めませんでした。')
+  }
+}
+
+async function uploadFiles(event) {
+  const files = [...(event.target.files || [])]
+  event.target.value = ''
+  if (!files.length) return
+  try {
+    const records = await Promise.all(files.map(async (file) => ({
+      id: globalThis.crypto?.randomUUID?.() ?? `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name: file.name,
+      type: file.type || 'application/octet-stream',
+      size: file.size,
+      dataUrl: await readAsDataUrl(file),
+    })))
+    selectFiles(records)
+  } catch {
+    notice.value = tr('有文件无法读取。', 'A file could not be read.', '読み込めないファイルがありました。')
+  }
+}
+
+function openPreview() {
+  saveDraft()
+  router.push({ name: 'delivery-gallery', params: { id: projectId }, query: { preview: '1' } })
+}
+
+function publish() {
+  if (!delivery.value.deliverables.length) {
+    notice.value = tr('请先选择要交付的文件。', 'Select at least one file to deliver.', '納品するファイルを選んでください。')
+    return
+  }
+  delivery.value = saveDelivery({ ...delivery.value, projectId, published: true })
+  notice.value = tr('作品交付链接已准备好。', 'Your delivery gallery is ready to share.', '納品ギャラリーのリンクを共有できます。')
+}
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(shareLink.value)
+    notice.value = tr('链接已复制。', 'Gallery link copied.', 'リンクをコピーしました。')
+  } catch {
+    notice.value = tr('选择并复制链接，再发送给客户。', 'Select and copy the link, then send it to your client.', 'リンクを選択してコピーし、クライアントに共有してください。')
+  }
+}
+</script>
+
+<template>
+  <section v-if="project" class="delivery-editor container" data-testid="delivery-editor">
+    <header class="delivery-heading">
+      <div>
+        <span class="delivery-kicker">{{ tr('作品交付', 'ARTWORK DELIVERY', '作品納品') }}</span>
+        <h1>{{ tr('准备客户画廊', 'Prepare a delivery gallery', '納品ギャラリーを準備') }}</h1>
+        <p>{{ tr(`为 ${project.clientName} 的委托选择文件并添加说明。`, `Choose files and add notes for ${project.clientName}’s project.`, `${project.clientName} の依頼にファイルとメモを追加します。`) }}</p>
+      </div>
+      <RouterLink class="delivery-back" to="/commission-inbox">{{ tr('返回工作台', 'Back to workspace', 'ワークスペースに戻る') }} →</RouterLink>
+    </header>
+
+    <section class="delivery-project clay-card" aria-labelledby="delivery-project-heading">
+      <div>
+        <span class="delivery-kicker">{{ tr('当前委托', 'PROJECT', '依頼') }}</span>
+        <h2 id="delivery-project-heading">{{ project.clientName }} · {{ project.artworkType || tr('插画委托', 'Illustration', 'イラスト') }}</h2>
+      </div>
+      <label class="delivery-title-field">
+        <span>{{ tr('画廊标题', 'Gallery title', 'ギャラリーのタイトル') }}</span>
+        <input v-model="delivery.title" data-testid="delivery-title" maxlength="100" @input="saveDraft" />
+      </label>
+      <label class="delivery-note-field">
+        <span>{{ tr('给客户的交付说明', 'Delivery note for the client', 'クライアントへの納品メモ') }}</span>
+        <textarea v-model="delivery.note" data-testid="delivery-note" rows="3" maxlength="1200" :placeholder="tr('添加使用范围、致谢或文件提示。', 'Add usage terms, a thank-you, or file guidance.', '用途、感謝の言葉、ファイルの説明を追加します。')" @input="saveDraft"></textarea>
+      </label>
+    </section>
+
+    <div class="delivery-layout">
+      <section class="delivery-files clay-card" aria-labelledby="available-files-heading">
+        <div class="delivery-section-heading">
+          <div>
+            <span class="delivery-kicker">{{ tr('项目文件', 'PROJECT FILES', 'プロジェクトファイル') }}</span>
+            <h2 id="available-files-heading">{{ tr('选择要交付的文件', 'Choose files to deliver', '納品するファイルを選択') }}</h2>
+          </div>
+          <label class="delivery-upload">
+            <span>{{ tr('上传文件', 'Upload files', 'ファイルをアップロード') }}</span>
+            <input data-testid="delivery-upload-input" type="file" multiple @change="uploadFiles" />
+          </label>
+        </div>
+        <p class="delivery-help">{{ tr('已上传的作品审阅图和此委托的文件会显示在这里。', 'Artwork already uploaded for this project appears here.', 'この依頼にアップロード済みの作品がここに表示されます。') }}</p>
+        <button class="example-button" data-testid="delivery-load-example" type="button" @click="loadExample">{{ tr('添加示例作品', 'Add example artwork', 'サンプル作品を追加') }}</button>
+
+        <div v-if="availableFiles.length" class="available-file-list">
+          <label v-for="file in availableFiles" :key="file.id" class="available-file">
+            <input
+              data-testid="delivery-file-select"
+              type="checkbox"
+              :checked="selectedFileIds.has(file.id)"
+              @change="toggleFile(file, $event)"
+            />
+            <img v-if="file.type.startsWith('image/')" :src="file.dataUrl" :alt="''" />
+            <span class="file-icon" aria-hidden="true">{{ file.type.startsWith('image/') ? '✿' : '↧' }}</span>
+            <span class="available-file-name"><strong>{{ file.name }}</strong><small>{{ formatBytes(file.size) }}</small></span>
+          </label>
+        </div>
+        <p v-else class="delivery-empty-files">{{ tr('还没有文件。上传作品，或添加一张示例插画开始。', 'No project files yet. Upload artwork or add the sample illustration to begin.', 'ファイルはまだありません。作品をアップロードするかサンプルを追加してください。') }}</p>
+      </section>
+
+      <section class="selected-deliverables clay-card" aria-labelledby="selected-deliverables-heading">
+        <div class="delivery-section-heading">
+          <div>
+            <span class="delivery-kicker">{{ tr('客户预览', 'CLIENT PREVIEW', 'クライアントプレビュー') }}</span>
+            <h2 id="selected-deliverables-heading">{{ tr('交付顺序与说明', 'Order and describe files', 'ファイルの順序と説明') }}</h2>
+          </div>
+          <button class="preview-button" data-testid="delivery-preview" type="button" :disabled="!delivery.deliverables.length" @click="openPreview">{{ tr('预览客户画廊', 'Preview client gallery', 'クライアント画廊をプレビュー') }} ↗</button>
+        </div>
+
+        <p v-if="!delivery.deliverables.length" class="delivery-empty-files">{{ tr('从项目文件中选择作品，它们会按此顺序显示给客户。', 'Select files from the project library. Their order here is the order clients see.', 'プロジェクトファイルを選ぶと、この順序でクライアントに表示されます。') }}</p>
+        <article v-for="(file, index) in delivery.deliverables" :key="file.id" class="deliverable-edit-card">
+          <img v-if="file.type.startsWith('image/')" class="deliverable-thumb" :src="file.dataUrl" :alt="file.title || file.name" />
+          <div class="deliverable-edit-content">
+            <div class="deliverable-file-heading">
+              <div><strong>{{ file.name }}</strong><small>{{ formatBytes(file.size) }}</small></div>
+              <div class="deliverable-order-actions">
+                <button type="button" :aria-label="tr('上移', 'Move up', '上へ移動')" :disabled="index === 0" @click="moveFile(index, -1)">↑</button>
+                <button type="button" :aria-label="tr('下移', 'Move down', '下へ移動')" :disabled="index === delivery.deliverables.length - 1" @click="moveFile(index, 1)">↓</button>
+                <button type="button" :aria-label="tr('移除文件', 'Remove file', 'ファイルを削除')" @click="removeFile(file.id)">×</button>
+              </div>
+            </div>
+            <label>
+              <span>{{ tr('显示标题', 'Display title', '表示タイトル') }}</span>
+              <input v-model="file.title" data-testid="delivery-file-title" maxlength="100" @input="saveDraft" />
+            </label>
+            <label>
+              <span>{{ tr('使用说明', 'Usage note', '使用メモ') }}</span>
+              <textarea v-model="file.note" data-testid="delivery-file-note" rows="2" maxlength="600" :placeholder="tr('例如：个人社交媒体使用，需标注作者。', 'For example: Personal social use with artist credit.', '例：個人のSNSで使用できます。作者名を表記してください。')" @input="saveDraft"></textarea>
+            </label>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <section class="delivery-share clay-card" aria-labelledby="delivery-share-heading">
+      <div class="delivery-share-copy">
+        <span class="delivery-kicker">{{ tr('分享交付', 'SHARE DELIVERY', '納品を共有') }}</span>
+        <h2 id="delivery-share-heading">{{ tr('准备好后发送给客户', 'Share when the gallery is ready', '準備ができたらクライアントに共有') }}</h2>
+        <p>{{ tr('客户可以预览每个作品、下载原文件，或一次下载全部文件。', 'Clients can preview each item, download the original file, or download everything together.', 'クライアントは作品をプレビューし、個別またはまとめてダウンロードできます。') }}</p>
+      </div>
+      <div class="delivery-share-controls">
+        <label>
+          <span>{{ tr('客户画廊链接', 'Client gallery link', 'クライアント画廊リンク') }}</span>
+          <input data-testid="delivery-share-link" :value="shareLink" readonly @focus="$event.target.select()" />
+        </label>
+        <button type="button" class="share-copy" @click="copyLink">{{ tr('复制链接', 'Copy link', 'リンクをコピー') }}</button>
+        <button data-testid="delivery-publish" type="button" class="publish-button" :disabled="!delivery.deliverables.length" @click="publish">{{ delivery.published ? tr('更新交付画廊', 'Update delivery gallery', '納品画廊を更新') : tr('发布交付画廊', 'Publish delivery gallery', '納品画廊を公開') }} →</button>
+        <RouterLink v-if="delivery.published" data-testid="delivery-client-view" class="client-view-link" :to="{ name: 'delivery-gallery', params: { id: projectId } }">{{ tr('打开客户画廊', 'Open client gallery', 'クライアント画廊を開く') }} ↗</RouterLink>
+      </div>
+      <p v-if="notice" class="delivery-notice" role="status">{{ notice }}</p>
+    </section>
+  </section>
+
+  <section v-else class="delivery-missing container" role="status">
+    <h1>{{ tr('找不到这个委托', 'Project not found', '依頼が見つかりません') }}</h1>
+    <p>{{ tr('请从画室工作台打开交付编辑器。', 'Open the delivery editor from the artist workspace.', 'アトリエのワークスペースから納品エディターを開いてください。') }}</p>
+    <RouterLink to="/commission-inbox">{{ tr('返回工作台', 'Back to workspace', 'ワークスペースに戻る') }} →</RouterLink>
+  </section>
+</template>
+
+<style scoped>
+.delivery-editor { display: grid; gap: 1.2rem; padding: clamp(1.6rem, 4vw, 3.8rem) 0 5rem; }
+.delivery-heading, .delivery-section-heading, .delivery-share { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.delivery-heading { align-items: end; margin-bottom: .35rem; }
+.delivery-kicker { color: var(--c-primary-deep); font-size: .68rem; font-weight: 900; letter-spacing: .15em; }
+.delivery-heading h1 { margin: .35rem 0; font-size: clamp(2rem, 5vw, 3.15rem); }
+.delivery-heading p, .delivery-help, .delivery-share-copy p { margin: .2rem 0 0; color: var(--c-muted); }
+.delivery-back, .client-view-link { color: var(--c-primary-deep); font-weight: 850; white-space: nowrap; }
+.delivery-project, .delivery-files, .selected-deliverables, .delivery-share { padding: clamp(1rem, 2.8vw, 1.55rem); }
+.delivery-project { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .75fr); gap: 1rem; align-items: end; }
+.delivery-project h2 { margin: .32rem 0 0; font-size: 1.15rem; }
+.delivery-note-field { grid-column: 1 / -1; }
+.delivery-title-field, .delivery-note-field, .deliverable-edit-content label, .delivery-share-controls label { display: grid; gap: .35rem; color: var(--c-muted); font-size: .79rem; font-weight: 850; }
+.delivery-editor input:not([type="checkbox"]), .delivery-editor textarea { width: 100%; min-width: 0; padding: .65rem .75rem; border: 1px solid var(--c-line); border-radius: 11px; outline-color: var(--c-primary); background: var(--c-bg); color: var(--c-text); font: inherit; font-weight: 600; }
+.delivery-editor textarea { resize: vertical; }
+.delivery-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; }
+.delivery-files, .selected-deliverables { min-width: 0; }
+.delivery-section-heading { align-items: flex-start; }
+.delivery-section-heading h2, .delivery-share h2 { margin: .3rem 0 0; font-size: 1.25rem; }
+.delivery-upload, .example-button, .preview-button, .share-copy, .publish-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: .55rem .85rem; border: 0; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-deep); font: inherit; font-size: .78rem; font-weight: 900; cursor: pointer; transition: transform .18s ease, filter .18s ease; }
+.delivery-upload:hover, .example-button:hover, .preview-button:not(:disabled):hover, .share-copy:hover, .publish-button:not(:disabled):hover { filter: brightness(.97); transform: translateY(-1px); }
+.delivery-upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.delivery-upload:focus-within { outline: 3px solid var(--c-primary); outline-offset: 3px; }
+.delivery-help { font-size: .82rem; line-height: 1.5; }
+.example-button { margin-top: .8rem; background: var(--c-bg-soft); color: var(--c-text); }
+.available-file-list { display: grid; gap: .55rem; margin-top: .8rem; }
+.available-file { display: grid; grid-template-columns: 20px 48px minmax(0, 1fr); gap: .6rem; align-items: center; min-width: 0; padding: .55rem; border: 1px solid var(--c-line); border-radius: 13px; cursor: pointer; }
+.available-file input { width: 18px; height: 18px; accent-color: var(--c-primary-deep); }
+.available-file img, .file-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 9px; background: var(--c-bg-soft); object-fit: cover; color: var(--c-primary-deep); font-size: 1.25rem; }
+.available-file-name, .available-file-name strong, .available-file-name small { display: block; min-width: 0; overflow-wrap: anywhere; }
+.available-file-name strong { font-size: .8rem; }
+.available-file-name small, .deliverable-file-heading small { margin-top: .2rem; color: var(--c-muted); font-size: .72rem; }
+.delivery-empty-files { display: grid; min-height: 124px; place-items: center; padding: 1rem; margin: .8rem 0 0; border: 1px dashed var(--c-line); border-radius: 13px; color: var(--c-muted); font-size: .86rem; text-align: center; }
+.preview-button { flex: 0 0 auto; background: var(--c-secondary-soft, var(--c-bg-soft)); scroll-margin-top: 140px; }
+.preview-button:disabled, .publish-button:disabled { cursor: not-allowed; opacity: .55; }
+.deliverable-edit-card { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: .8rem; padding: .75rem 0; border-bottom: 1px solid var(--c-line); }
+.deliverable-edit-card:first-of-type { margin-top: .3rem; }
+.deliverable-edit-card:last-child { padding-bottom: 0; border-bottom: 0; }
+.deliverable-thumb { width: 96px; height: 100%; max-height: 210px; min-height: 102px; border-radius: 11px; background: var(--c-bg-soft); object-fit: cover; }
+.deliverable-edit-content { display: grid; min-width: 0; gap: .55rem; }
+.deliverable-file-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; min-width: 0; }
+.deliverable-file-heading > div:first-child { display: grid; min-width: 0; overflow-wrap: anywhere; font-size: .78rem; }
+.deliverable-order-actions { display: flex; flex: 0 0 auto; gap: .22rem; }
+.deliverable-order-actions button { width: 28px; height: 28px; border: 1px solid var(--c-line); border-radius: 50%; background: var(--c-bg); color: var(--c-text); font: inherit; font-weight: 900; cursor: pointer; }
+.deliverable-order-actions button:disabled { opacity: .4; cursor: default; }
+.deliverable-edit-content label { font-size: .72rem; }
+.deliverable-edit-content input, .deliverable-edit-content textarea { padding: .5rem .6rem; font-size: .82rem; }
+.delivery-share { align-items: flex-start; flex-wrap: wrap; }
+.delivery-share-copy { flex: 1 1 260px; }
+.delivery-share-copy p { max-width: 480px; font-size: .85rem; line-height: 1.5; }
+.delivery-share-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; flex: 1 1 380px; }
+.delivery-share-controls label { grid-column: 1 / -1; }
+.delivery-share-controls input { font-size: .8rem; }
+.publish-button { background: var(--c-primary); color: #fff; }
+.client-view-link { align-self: center; font-size: .82rem; }
+.delivery-notice { flex: 1 1 100%; margin: 0; color: var(--c-primary-deep); font-size: .83rem; font-weight: 850; }
+.delivery-missing { padding: 4rem 0; }
+.delivery-missing p { color: var(--c-muted); }
+@media (max-width: 760px) {
+  .delivery-heading { align-items: flex-start; flex-direction: column; }
+  .delivery-layout { grid-template-columns: minmax(0, 1fr); }
+  .delivery-share { display: grid; }
+  .delivery-share-controls { width: 100%; grid-template-columns: minmax(0, 1fr); }
+  .delivery-share-controls label { grid-column: auto; }
+  .client-view-link { justify-self: start; }
+}
+@media (max-width: 480px) {
+  .delivery-project { grid-template-columns: minmax(0, 1fr); }
+  .delivery-note-field { grid-column: auto; }
+  .delivery-section-heading { flex-direction: column; }
+  .delivery-section-heading .preview-button { align-self: start; }
+  .deliverable-edit-card { grid-template-columns: 68px minmax(0, 1fr); gap: .55rem; }
+  .deliverable-thumb { width: 68px; min-height: 90px; }
+  .deliverable-order-actions button { width: 25px; height: 25px; }
+}
+</style>

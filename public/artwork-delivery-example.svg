@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" role="img" aria-labelledby="title">
+  <title id="title">Moonlit studio window</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#75699c"/>
+      <stop offset="1" stop-color="#df9db5"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#a6afd5"/>
+      <stop offset="1" stop-color="#f5c2bf"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="720" fill="#f6d9d4"/>
+  <rect x="102" y="68" width="756" height="570" rx="24" fill="#514765"/>
+  <rect x="126" y="92" width="708" height="522" rx="10" fill="url(#sky)"/>
+  <path d="M126 466q132-112 257-8t234-4q106-92 217 10v150H126z" fill="#85739d"/>
+  <path d="M126 520q133-92 252-4t252-2q109-69 204 12v88H126z" fill="#5e557b"/>
+  <circle cx="663" cy="222" r="77" fill="#ffefcc"/>
+  <path d="M698 151a78 78 0 1 0 38 125 68 68 0 0 1-38-125" fill="#df9db5"/>
+  <g fill="#fff1d2">
+    <path d="m278 174 8 21 22 1-17 14 6 22-19-13-19 13 7-22-18-14 23-1z"/>
+    <path d="m479 278 6 15 16 1-12 10 4 16-14-9-13 9 5-16-13-10 16-1z"/>
+    <circle cx="761" cy="341" r="5"/><circle cx="365" cy="348" r="4"/><circle cx="568" cy="134" r="4"/>
+  </g>
+  <path d="M102 638h756" stroke="#514765" stroke-width="18" stroke-linecap="round"/>
+  <path d="M480 92v522" stroke="#514765" stroke-width="16"/>
+  <path d="M126 376h708" stroke="#514765" stroke-width="16"/>
+  <path d="M150 665h660" stroke="#c97991" stroke-width="12" stroke-linecap="round"/>
+</svg>

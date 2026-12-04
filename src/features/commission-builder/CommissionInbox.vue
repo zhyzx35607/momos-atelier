@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import { getPortal } from '../client-portal/store.js'
@@ -172,6 +173,9 @@ function saveMilestones(briefId, milestones) {
               <option v-for="filter in filters" :key="filter.id" :value="filter.id">{{ tr(...filter.label) }}</option>
             </select>
           </label>
+          <RouterLink class="delivery-link" :to="`/delivery-editor/${encodeURIComponent(brief.id)}`" :data-testid="`delivery-editor-${brief.id}`">
+            {{ tr('准备交付', 'Prepare delivery', '納品を準備') }} →
+          </RouterLink>
         </div>
         <time v-if="brief.createdAt" class="brief-date" :datetime="brief.createdAt">{{ tr('收到', 'Received', '受信') }} · {{ dateLabel(brief.createdAt) }}</time>
         <ArtistQuoteControls
@@ -234,6 +238,9 @@ function saveMilestones(briefId, milestones) {
 .estimate-lines li span:first-child { overflow-wrap: anywhere; }
 .status-control { display: grid; gap: .3rem; }
 .status-control select { min-width: 10rem; padding: .55rem .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-card); color: var(--c-text); font: inherit; font-weight: 800; }
+.delivery-link { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: .55rem .85rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-primary-soft); color: var(--c-primary-deep); font-weight: 900; text-decoration: none; white-space: nowrap; }
+.delivery-link:hover { filter: brightness(.97); }
+.delivery-link:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 .brief-date { display: block; margin-top: .75rem; color: var(--c-muted); font-size: .75rem; }
 .inbox-empty { display: grid; justify-items: center; gap: .4rem; padding: 3rem 1rem; text-align: center; }
 .inbox-empty > span { color: var(--c-primary); font-size: 2rem; }

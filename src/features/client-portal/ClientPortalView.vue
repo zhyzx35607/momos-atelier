@@ -13,6 +13,7 @@ const notice = ref('')
 
 const brief = computed(() => briefs.find((item) => item.id === route.params.id) ?? portal.value?.brief ?? null)
 const quote = computed(() => portal.value?.quote ?? null)
+const deliveryAssets = computed(() => (board.value.assets || []).filter((asset) => asset.selectedForDelivery))
 
 function refresh() {
   portal.value = getPortal(String(route.params.id ?? ''))
@@ -99,6 +100,14 @@ function downloadReceipt() {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+function downloadDeliveryAsset(asset) {
+  if (!/^data:image\/[\w.+-]+;base64,[a-z\d+/]+=*$/i.test(asset.dataUrl)) return
+  const link = document.createElement('a')
+  link.href = asset.dataUrl
+  link.download = asset.name || 'artwork-preview'
+  link.click()
+}
 </script>
 
 <template>
@@ -178,6 +187,22 @@ function downloadReceipt() {
         </ol>
       </section>
 
+      <section class="portal-card" data-testid="delivery-gallery" aria-labelledby="delivery-gallery-title">
+        <div class="section-title">
+          <div><span class="eyebrow">{{ tr('项目文件', 'PROJECT FILES', 'プロジェクトファイル') }}</span><h2 id="delivery-gallery-title">{{ tr('交付作品', 'Delivery gallery', '納品ギャラリー') }}</h2></div>
+        </div>
+        <div v-if="deliveryAssets.length" class="delivery-grid">
+          <article v-for="asset in deliveryAssets" :key="asset.id" class="delivery-asset" data-testid="delivery-asset">
+            <img :src="asset.dataUrl" :alt="asset.name || tr('交付作品预览', 'Delivery artwork preview', '納品作品のプレビュー')" loading="lazy" />
+            <div class="delivery-asset-copy">
+              <div><strong>{{ asset.name }}</strong><span>{{ asset.width }} × {{ asset.height }} px<span v-if="asset.sizeBytes"> · {{ (asset.sizeBytes / 1024).toFixed(1) }} KB</span></span></div>
+              <button class="secondary-button" type="button" @click="downloadDeliveryAsset(asset)">{{ tr('下载', 'Download', 'ダウンロード') }}</button>
+            </div>
+          </article>
+        </div>
+        <p v-else class="muted-copy">{{ tr('艺术家选择用于交付的文件后，会显示在这里。', 'Artwork previews selected for delivery will appear here.', '納品用に選択した作品プレビューがここに表示されます。') }}</p>
+      </section>
+
       <section class="portal-card" data-testid="client-revision-history" aria-labelledby="revision-title">
         <div class="section-title">
           <div><span class="eyebrow">{{ tr('项目作品审阅', 'PROJECT ARTWORK REVIEW', 'プロジェクト作品レビュー') }}</span><h2 id="revision-title">{{ tr('作品修改请求', 'Artwork revisions', '作品修正リクエスト') }}</h2></div>
@@ -224,6 +249,14 @@ function downloadReceipt() {
 .brief-meta div, .quote-meta div { min-width: 0; padding: .75rem; border-radius: 14px; background: var(--c-bg-soft); }
 .brief-meta dt, .quote-meta dt { color: var(--c-muted); font-size: .72rem; font-weight: 800; }
 .brief-meta dd, .quote-meta dd { margin-top: .2rem; font-weight: 850; overflow-wrap: anywhere; }
+.delivery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .9rem; margin-top: 1rem; }
+.delivery-asset { min-width: 0; overflow: hidden; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-bg-soft); }
+.delivery-asset > img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background-color: #f4f2f5; background-image: linear-gradient(45deg, #e8e4eb 25%, transparent 25%), linear-gradient(-45deg, #e8e4eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e8e4eb 75%), linear-gradient(-45deg, transparent 75%, #e8e4eb 75%); background-position: 0 0, 0 8px, 8px -8px, -8px 0; background-size: 16px 16px; }
+.delivery-asset-copy { display: flex; justify-content: space-between; align-items: center; gap: .7rem; padding: .8rem; }
+.delivery-asset-copy > div { display: grid; min-width: 0; gap: .2rem; }
+.delivery-asset-copy strong { overflow-wrap: anywhere; font-size: .86rem; }
+.delivery-asset-copy span { color: var(--c-muted); font-size: .72rem; }
+.delivery-asset-copy .secondary-button { flex: 0 0 auto; }
 .quote-amount { color: var(--c-primary-deep); font-family: var(--font-heading); font-size: 1.25rem; }
 .change-summary { padding: .8rem 1rem; border-left: 3px solid var(--c-primary); border-radius: 0 12px 12px 0; background: var(--c-bg-soft); white-space: pre-wrap; }
 .decision-area { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1rem; margin-top: 1.2rem; }
