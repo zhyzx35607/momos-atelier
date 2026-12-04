@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import { getPortal } from '../client-portal/store.js'
+import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
@@ -178,6 +179,12 @@ function saveMilestones(briefId, milestones) {
           :portal="portalFor(brief.id)"
           @send-quote="sendQuote(brief, $event)"
           @save-milestones="saveMilestones(brief.id, $event)"
+        />
+        <RevisionPinBoard
+          :brief-id="brief.id"
+          :author="tr('艺术家', 'Artist', 'アーティスト')"
+          :project-label="brief.clientName || brief.name || brief.id"
+          artist-view
         />
       </article>
     </div>

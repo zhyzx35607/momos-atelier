@@ -2,13 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
-import { loadBoard } from '../artwork-revisions/board.js'
+import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
 import { decideQuote, exportReceipt, getPortal } from './store.js'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
 const portal = ref(null)
-const board = ref({ image: { name: '' }, requests: [] })
 const changeNote = ref('')
 const notice = ref('')
 
@@ -17,10 +16,6 @@ const quote = computed(() => portal.value?.quote ?? null)
 
 function refresh() {
   portal.value = getPortal(String(route.params.id ?? ''))
-  const linkedBoard = loadBoard()
-  board.value = linkedBoard.briefId === route.params.id
-    ? linkedBoard
-    : { briefId: String(route.params.id ?? ''), image: { name: '' }, requests: [] }
 }
 
 watch(() => route.params.id, refresh, { immediate: true })
@@ -73,13 +68,7 @@ const activity = computed(() => {
     detail: event.detail || event.note || event.clientNote || '',
     date: event.at || event.createdAt || event.updatedAt || '',
   }))
-  const revisions = (board.value.requests || []).map((request) => ({
-    id: `revision-${request.id}`,
-    label: tr('作品修改请求', 'Artwork revision request', '作品修正リクエスト'),
-    detail: `${board.value.image?.name ? `${board.value.image.name} · ` : ''}${request.note || tr('尚未添加说明', 'No note added', 'メモなし')} · ${statusLabel(request.status)}`,
-    date: request.updatedAt || request.createdAt || '',
-  }))
-  return [...portalItems, ...revisions].sort((left, right) => {
+  return [...portalItems].sort((left, right) => {
     const leftTime = Date.parse(left.date) || 0
     const rightTime = Date.parse(right.date) || 0
     return leftTime - rightTime
@@ -191,15 +180,9 @@ function downloadReceipt() {
 
       <section class="portal-card" data-testid="client-revision-history" aria-labelledby="revision-title">
         <div class="section-title">
-          <div><span class="eyebrow">{{ tr('关联的作品审阅板', 'LINKED ARTWORK REVIEW', '作品レビューと連携') }}</span><h2 id="revision-title">{{ tr('修改历史', 'Revision history', '修正履歴') }}</h2></div>
+          <div><span class="eyebrow">{{ tr('项目作品审阅', 'PROJECT ARTWORK REVIEW', 'プロジェクト作品レビュー') }}</span><h2 id="revision-title">{{ tr('作品修改请求', 'Artwork revisions', '作品修正リクエスト') }}</h2></div>
         </div>
-        <ol v-if="board.requests?.length" class="revision-list">
-          <li v-for="(request, index) in board.requests" :key="request.id">
-            <span class="revision-number">{{ index + 1 }}</span>
-            <div><strong>{{ board.image?.name || tr('作品审阅', 'Artwork review', '作品レビュー') }}</strong><p>{{ request.note || tr('尚未添加说明', 'No note added', 'メモなし') }}</p><time :datetime="request.updatedAt || request.createdAt">{{ dateLabel(request.updatedAt || request.createdAt) }} · {{ statusLabel(request.status) }}</time></div>
-          </li>
-        </ol>
-        <p v-else class="muted-copy">{{ tr('作品修改请求会在审阅板中添加后显示在这里。', 'Revision requests will appear here when they are added to the artwork review board.', '作品レビューに修正リクエストを追加すると、ここに表示されます。') }}</p>
+        <RevisionPinBoard :brief-id="brief.id" :author="brief.clientName" :project-label="brief.clientName" />
       </section>
 
       <section class="portal-card" data-testid="client-activity" aria-labelledby="activity-title">
@@ -210,7 +193,7 @@ function downloadReceipt() {
         <ol v-if="activity.length" class="activity-list">
           <li v-for="event in activity" :key="event.id">
             <span class="activity-dot" aria-hidden="true"></span>
-          <div><strong>{{ event.label }}</strong><p v-if="event.detail">{{ event.detail }}</p><time v-if="event.date" :datetime="event.date">{{ dateLabel(event.date) }}</time></div>
+            <div><strong>{{ event.label }}</strong><p v-if="event.detail">{{ event.detail }}</p><time v-if="event.date" :datetime="event.date">{{ dateLabel(event.date) }}</time></div>
           </li>
         </ol>
         <p v-else class="muted-copy">{{ tr('报价、客户决定和里程碑更新会记录在这里。', 'Quote decisions and milestone updates will be recorded here.', '見積もりの決定やマイルストーンの更新がここに記録されます。') }}</p>

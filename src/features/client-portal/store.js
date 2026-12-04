@@ -77,6 +77,7 @@ function normalizePortal(portal = {}) {
     quote: normalizeQuote(portal.quote),
     milestones: Array.isArray(portal.milestones) ? portal.milestones.map(normalizeMilestone) : [],
     activity: Array.isArray(portal.activity) ? portal.activity.map(normalizeActivity) : [],
+    revisionReview: portal.revisionReview ?? null,
     createdAt: String(portal.createdAt || ''),
     updatedAt: String(portal.updatedAt || ''),
   }
@@ -106,6 +107,27 @@ function addActivity(portal, type, summary, note = '', milestoneId = '') {
 
 export function getPortal(briefId) {
   return portals.find((portal) => portal.briefId === briefId) ?? null
+}
+
+export function updatePortal(briefId, patch) {
+  const id = String(briefId || '')
+  if (!id) return false
+  const existing = getPortal(id)
+  const timestamp = now()
+  const record = existing
+    ? { ...existing, ...patch, updatedAt: timestamp }
+    : {
+      briefId: id,
+      brief: normalizeBrief({ id }),
+      quote: normalizeQuote(),
+      milestones: [],
+      activity: [],
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      ...patch,
+    }
+  persist([record, ...portals.filter((portal) => portal.briefId !== id)])
+  return record
 }
 
 export function sendQuote(brief, quote) {

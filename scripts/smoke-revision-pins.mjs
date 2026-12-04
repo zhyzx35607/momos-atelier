@@ -112,7 +112,8 @@ try {
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
 
-  await page.goto(`${appUrl}#/commission-inbox`)
+  await page.getByRole('link', { name: /Artist workspace/ }).click()
+  await page.waitForURL(/#\/commission-inbox$/)
   await selectEnglish(page)
   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   await expect(brief).toBeVisible()
@@ -137,30 +138,26 @@ try {
   const [versionOneId, versionTwoId] = versionIds
   await artistVersionSelect.selectOption(versionTwoId)
 
-  await page.goto(shareLink)
-  const clientBoard = page.getByTestId('revision-pin-board')
+  const clientPage = await context.newPage()
+  await clientPage.goto(shareLink)
+  await selectEnglish(clientPage)
+  const clientBoard = clientPage.getByTestId('revision-pin-board')
   const clientImage = clientBoard.getByTestId('revision-artwork-image')
-  const clientStage = clientBoard.getByTestId('revision-artwork-stage')
   await expect(clientImage).toBeVisible()
   await clientImage.evaluate((image) => image.decode())
-  const clickOffset = await page.evaluate(({ point }) => {
-    const stage = document.querySelector('[data-testid="revision-artwork-stage"]').getBoundingClientRect()
-    const image = document.querySelector('[data-testid="revision-artwork-image"]').getBoundingClientRect()
-    return {
-      x: image.left - stage.left + image.width * point.x,
-      y: image.top - stage.top + image.height * point.y,
-    }
-  }, { point: clickPoint })
-  await clientStage.click({ position: clickOffset })
+  const imageBox = await clientImage.boundingBox()
+  await clientImage.click({ position: { x: imageBox.width * clickPoint.x, y: imageBox.height * clickPoint.y } })
   await clientBoard.getByTestId('revision-comment-input').fill(comment)
   await clientBoard.getByTestId('revision-comment-submit').click()
   const clientThread = clientBoard.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(clientThread).toBeVisible()
   await expect(clientThread).toContainText(clientName)
+  await expect(clientBoard.getByTestId('revision-open-count')).toContainText('1')
 
-  await page.reload()
+  await clientPage.reload()
+  await selectEnglish(clientPage)
   await expect(clientThread).toBeVisible()
-  const storage = await page.evaluate(() => Object.fromEntries(
+  const storage = await clientPage.evaluate(() => Object.fromEntries(
     Array.from({ length: localStorage.length }, (_, index) => {
       const key = localStorage.key(index)
       return [key, localStorage.getItem(key)]
@@ -177,14 +174,14 @@ try {
   const desktopPosition = await capturePinPosition(clientBoard)
   assertNear(desktopPosition.x, storedRequest.x, 'Desktop pin x')
   assertNear(desktopPosition.y, storedRequest.y, 'Desktop pin y')
-  await page.setViewportSize({ width: 375, height: 812 })
+  await clientPage.setViewportSize({ width: 375, height: 812 })
   await expect(clientImage).toBeVisible()
   const mobilePosition = await capturePinPosition(clientBoard)
   assertNear(mobilePosition.x, storedRequest.x, 'Mobile pin x')
   assertNear(mobilePosition.y, storedRequest.y, 'Mobile pin y')
 
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto(`${appUrl}#/commission-inbox`)
+  await clientPage.setViewportSize({ width: 1280, height: 900 })
+  await page.reload()
   await selectEnglish(page)
   const artistBrief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   const reviewBoard = artistBrief.getByTestId('revision-pin-board')
@@ -196,15 +193,24 @@ try {
   await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(1)
   const artistThread = reviewBoard.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(artistThread).toBeVisible()
+  const [printPage] = await Promise.all([
+    context.waitForEvent('page'),
+    reviewBoard.getByTestId('revision-print').click(),
+  ])
+  await expect(printPage.locator('body')).toContainText(comment)
+  await printPage.close()
   await artistThread.getByTestId('revision-status-toggle').click()
   await expect(artistThread).toContainText(/resolved/i)
+  await expect(reviewBoard.getByTestId('revision-open-count')).toContainText('0')
 
-  await page.goto(shareLink)
-  const resolvedThread = page.getByTestId('revision-thread').filter({ hasText: comment })
+  await clientPage.reload()
+  await selectEnglish(clientPage)
+  const resolvedThread = clientPage.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(resolvedThread).toBeVisible()
   await expect(resolvedThread).toContainText(/resolved/i)
 
   console.log('Revision pin smoke passed: client feedback persisted on version 2, stayed aligned at desktop and mobile sizes, and remained visible as resolved.')
+  await clientPage.close()
   await context.close()
 } finally {
   await browser?.close()

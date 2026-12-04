@@ -10,6 +10,7 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   fullyParallel: true,
+  workers: 2,
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${testPort}/momos-atelier/`, trace: 'retain-on-failure' },
   projects: [
