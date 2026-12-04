@@ -4,15 +4,15 @@ import { readFile } from 'node:fs/promises'
 test('the illustrated long-scroll home page loads without browser errors', async ({ page }) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/')
-  await expect(page.locator('.sky-title')).toBeVisible()
+  await page.goto('./#/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.locator('.scene')).toHaveCount(4)
   await expect(page.getByRole('link', { name: /作品|Works/ }).first()).toBeVisible()
   expect(errors).toEqual([])
 })
 
 test('theme and locale preferences persist', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./#/')
   await page.getByTestId('theme-toggle').click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'night')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
@@ -23,7 +23,7 @@ test('theme and locale preferences persist', async ({ page }) => {
 })
 
 test('gallery opens comparison lightbox from a work deep link', async ({ page }) => {
-  await page.goto('/#/works?work=sakura-dream')
+  await page.goto('./#/works?work=sakura-dream')
   await expect(page.getByTestId('work-lightbox')).toBeVisible()
   await expect(page.getByTestId('compare-slider')).toBeVisible()
   await page.getByTestId('compare-slider').fill('72')
@@ -33,7 +33,7 @@ test('gallery opens comparison lightbox from a work deep link', async ({ page })
 })
 
 test('canvas supports drawing, export, and journal markdown stays escaped', async ({ page }) => {
-  await page.goto('/#/sketchbook')
+  await page.goto('./#/sketchbook')
   const canvas = page.getByTestId('drawing-canvas')
   await expect(canvas).toBeVisible()
   const box = await canvas.boundingBox()
@@ -42,7 +42,7 @@ test('canvas supports drawing, export, and journal markdown stays escaped', asyn
   const download = page.waitForEvent('download')
   await page.getByTestId('export-transparent').click()
   expect((await download).suggestedFilename()).toMatch(/\.png$/)
-  await page.goto('/#/journal-editor')
+  await page.goto('./#/journal-editor')
   await page.getByTestId('journal-title').fill('Safe test')
   await page.getByTestId('journal-markdown').fill('**Safe preview**')
   await expect(page.locator('.markdown-body strong')).toHaveText('Safe preview')
@@ -52,14 +52,14 @@ test('canvas supports drawing, export, and journal markdown stays escaped', asyn
 })
 
 test('artist pricing flows into a saved client brief, download, and owner inbox', async ({ page }) => {
-  await page.goto('/#/commission-inbox')
+  await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   await page.getByTestId('pricing-artwork-portrait').fill('800')
   await page.getByTestId('pricing-artwork-character').fill('1400')
   await page.getByTestId('pricing-save').click()
   await expect(page.getByRole('status')).toContainText('saved in this browser')
 
-  await page.goto('/#/commission')
+  await page.goto('./#/commission')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   await page.locator('input[name="artworkType"][value="character"]').check()
   await page.getByTestId('commission-size').selectOption('medium')
@@ -90,7 +90,7 @@ test('artist pricing flows into a saved client brief, download, and owner inbox'
   expect(contents).toContain('3,640')
   expect(contents).toContain('Indicative estimate only')
 
-  await page.goto('/#/commission-inbox')
+  await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const brief = page.getByTestId('commission-inbox-item')
   await expect(brief).toContainText('Demo Client')
@@ -107,7 +107,7 @@ test('artist pricing flows into a saved client brief, download, and owner inbox'
 
 test('375px layout has no horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.goto('/')
+  await page.goto('./#/')
   const sizes = await page.evaluate(() => ({ body: document.body.scrollWidth, viewport: window.innerWidth }))
   expect(sizes.body).toBeLessThanOrEqual(sizes.viewport)
   await page.getByRole('button', { name: /打开菜单|Open menu/ }).click()

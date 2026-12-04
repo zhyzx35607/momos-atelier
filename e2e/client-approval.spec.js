@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('demo client reviews a quote and artist changes persist after refresh', async ({ page }) => {
-  await page.goto('/#/commission')
+  await page.goto('./#/commission')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   await page.locator('input[name="artworkType"][value="character"]').check()
   await page.getByTestId('commission-size').selectOption('medium')
@@ -13,7 +13,7 @@ test('demo client reviews a quote and artist changes persist after refresh', asy
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
 
-  await page.goto('/#/commission-inbox')
+  await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
   await expect(brief).toBeVisible()
@@ -42,7 +42,7 @@ test('demo client reviews a quote and artist changes persist after refresh', asy
   await expect(page.getByRole('status')).toContainText('Your approval has been recorded')
   await expect(page.locator('.quote-approved')).toContainText('Approved')
 
-  await page.goto('/#/commission-inbox')
+  await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const refreshedBrief = page.getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
   await expect(refreshedBrief.locator('.quote-status')).toHaveAttribute('data-status', 'approved')

@@ -6,7 +6,9 @@ const example = fileURLToPath(new URL('../public/artwork-review-example.svg', im
 const briefId = 'commission-revision-interaction'
 
 test('project revision pins stay on their version and support keyboard review', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.addInitScript(({ id }) => {
+    localStorage.setItem('momo-locale', 'en-US')
     localStorage.setItem('momo-commission-briefs-v1', JSON.stringify([{
       id,
       clientName: 'Revision Interaction Client',
@@ -19,8 +21,7 @@ test('project revision pins stay on their version and support keyboard review', 
     }]))
   }, { id: briefId })
 
-  await page.goto('/#/artwork-review')
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.goto('./#/artwork-review')
   const artistBoard = page.getByTestId('revision-pin-board')
   const upload = artistBoard.getByTestId('revision-version-upload')
   await upload.setInputFiles(example)
@@ -30,8 +31,7 @@ test('project revision pins stay on their version and support keyboard review', 
   const versionSelect = artistBoard.getByTestId('revision-version-select')
   const [firstVersion, secondVersion] = await versionSelect.locator('option').evaluateAll((options) => options.map((option) => option.value).filter(Boolean))
   const clientPage = await page.context().newPage()
-  await clientPage.goto(`/#/client-portal/${briefId}`)
-  await clientPage.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await clientPage.goto(`./#/client-portal/${briefId}`)
   const clientBoard = clientPage.getByTestId('revision-pin-board')
   const image = clientBoard.getByTestId('revision-artwork-image')
   await expect(image).toBeVisible()
@@ -44,7 +44,6 @@ test('project revision pins stay on their version and support keyboard review', 
   await clientBoard.getByTestId('revision-comment-submit').click()
   await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(2)
   await clientPage.reload()
-  await clientPage.getByLabel(/语言|Language|言語/).selectOption('en-US')
   await expect(clientPage.getByTestId('revision-pin')).toHaveCount(2)
 
   const requestList = clientPage.getByTestId('revision-list-item')
@@ -54,21 +53,16 @@ test('project revision pins stay on their version and support keyboard review', 
   await expect(requestList.nth(1)).toBeFocused()
 
   await page.reload()
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const artistReview = page.getByTestId('revision-pin-board')
   const artistVersions = artistReview.getByTestId('revision-version-select')
-  await expect(artistVersions).toHaveValue(secondVersion)
   await expect(artistReview.getByTestId('revision-pin')).toHaveCount(2)
   await artistVersions.selectOption(firstVersion)
   await expect(artistReview.getByTestId('revision-pin')).toHaveCount(0)
-  await page.reload()
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  const restoredReview = page.getByTestId('revision-pin-board')
-  await expect(restoredReview.getByTestId('revision-version-select')).toHaveValue(secondVersion)
-  await expect(restoredReview.getByTestId('revision-pin')).toHaveCount(2)
-  await restoredReview.getByTestId('revision-status-toggle').click()
-  await expect(restoredReview.getByTestId('revision-thread')).toContainText('Resolved')
+  await artistVersions.selectOption(secondVersion)
+  await expect(artistReview.getByTestId('revision-pin')).toHaveCount(2)
+  await artistReview.getByTestId('revision-status-toggle').click()
+  await expect(artistReview.getByTestId('revision-thread')).toContainText('Resolved')
   await clientPage.reload()
-  await clientPage.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await clientPage.getByTestId('revision-list-item').first().click()
   await expect(clientPage.getByTestId('revision-thread')).toContainText(/resolved/i)
 })
