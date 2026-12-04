@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium, expect } from '@playwright/test'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const port = Number(process.env.REVISION_PINS_PORT || 4191)
+const origin = `http://127.0.0.1:${port}`
+const appUrl = `${origin}/momos-atelier/`
+const clientName = 'Revision Pin Smoke Client'
+const comment = 'Move the highlight slightly left of the flower.'
+const clickPoint = { x: 0.36, y: 0.43 }
+const artwork = await readFile(fileURLToPath(new URL('../public/artwork-review-example.svg', import.meta.url)))
+
+function startApp() {
+  const server = spawn(process.execPath, [
+    'node_modules/vite/bin/vite.js',
+    '--host', '127.0.0.1',
+    '--port', String(port),
+    '--strictPort',
+  ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+  let output = ''
+  server.stdout.setEncoding('utf8').on('data', (chunk) => { output += chunk })
+  server.stderr.setEncoding('utf8').on('data', (chunk) => { output += chunk })
+  return { server, getOutput: () => output }
+}
+
+async function waitForApp(server, getOutput) {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`Vite stopped before starting.\n${getOutput()}`)
+    try {
+      const response = await fetch(appUrl)
+      if (response.ok) return
+    } catch {
+      // Vite is still starting.
+    }
+    await delay(250)
+  }
+  throw new Error(`Vite did not start at ${appUrl}.\n${getOutput()}`)
+}
+
+async function selectEnglish(page) {
+  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+}
+
+async function capturePinPosition(board) {
+  const image = board.getByTestId('revision-artwork-image')
+  const pin = board.getByTestId('revision-pin').first()
+  return image.evaluate((imageElement, pinElement) => {
+    const imageRect = imageElement.getBoundingClientRect()
+    const pinRect = pinElement.getBoundingClientRect()
+    return {
+      x: (pinRect.left + pinRect.width / 2 - imageRect.left) / imageRect.width,
+      y: (pinRect.top + pinRect.height / 2 - imageRect.top) / imageRect.height,
+    }
+  }, await pin.elementHandle())
+}
+
+function findStoredRequest(storage, requestText) {
+  const candidates = []
+  const visit = (value) => {
+    if (!value || typeof value !== 'object') return
+    if (Array.isArray(value)) {
+      value.forEach(visit)
+      return
+    }
+    const x = typeof value.x === 'number' ? value.x : value.position?.x
+    const y = typeof value.y === 'number' ? value.y : value.position?.y
+    if (value.versionId && Number.isFinite(x) && Number.isFinite(y) && JSON.stringify(value).includes(requestText)) {
+      candidates.push({ ...value, x, y })
+    }
+    Object.values(value).forEach(visit)
+  }
+
+  for (const serialized of Object.values(storage)) {
+    try { visit(JSON.parse(serialized)) } catch { /* Ignore non-JSON local storage values. */ }
+  }
+  return candidates.find((candidate) => candidate.versionId)
+}
+
+function assertNear(actual, expected, label) {
+  assert.ok(Math.abs(actual - expected) <= 0.025, `${label}: expected ${expected}, got ${actual}`)
+}
+
+let browser
+let serverProcess
+
+try {
+  const app = startApp()
+  serverProcess = app.server
+  await waitForApp(app.server, app.getOutput)
+
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--no-sandbox'],
+  })
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  const page = await context.newPage()
+
+  await page.goto(`${appUrl}#/commission`)
+  await selectEnglish(page)
+  await page.locator('input[name="artworkType"][value="character"]').check()
+  await page.getByTestId('commission-size').selectOption('medium')
+  await page.getByTestId('commission-usage').selectOption('personal')
+  await page.getByTestId('commission-deadline').selectOption('standard')
+  await page.getByTestId('commission-name').fill(clientName)
+  await page.getByTestId('commission-email').fill('revision-pin-smoke@example.test')
+  await page.getByTestId('commission-idea').fill('A flower in a quiet garden with one soft highlight.')
+  await page.getByTestId('submit-commission').click()
+  await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
+
+  await page.goto(`${appUrl}#/commission-inbox`)
+  await selectEnglish(page)
+  const brief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
+  await expect(brief).toBeVisible()
+  await brief.getByTestId('quote-title').fill('Garden character illustration')
+  await brief.getByTestId('quote-scope').fill('One character illustration with a flower garden.')
+  await brief.getByTestId('quote-estimate').fill('300')
+  await brief.getByTestId('quote-currency').fill('USD')
+  await brief.getByTestId('quote-deadline').fill('2027-04-30')
+  await brief.getByTestId('quote-revisions').fill('2')
+  await brief.getByTestId('quote-send').click()
+  const shareLink = await brief.getByTestId('share-link').inputValue()
+
+  const artistBoard = brief.getByTestId('revision-pin-board')
+  const versionUpload = artistBoard.getByTestId('revision-version-upload')
+  await versionUpload.setInputFiles({ name: 'smoke-version-1.svg', mimeType: 'image/svg+xml', buffer: artwork })
+  await expect(artistBoard.getByTestId('revision-artwork-image')).toBeVisible()
+  await versionUpload.setInputFiles({ name: 'smoke-version-2.svg', mimeType: 'image/svg+xml', buffer: artwork })
+  const artistVersionSelect = artistBoard.getByTestId('revision-version-select')
+  await expect(artistVersionSelect.locator('option')).toHaveCount(2)
+  const versionIds = await artistVersionSelect.locator('option').evaluateAll((options) => options.map((option) => option.value).filter(Boolean))
+  assert.equal(versionIds.length, 2, 'The project should have two uploaded artwork versions.')
+  const [versionOneId, versionTwoId] = versionIds
+  await artistVersionSelect.selectOption(versionTwoId)
+
+  await page.goto(shareLink)
+  const clientBoard = page.getByTestId('revision-pin-board')
+  const clientImage = clientBoard.getByTestId('revision-artwork-image')
+  const clientStage = clientBoard.getByTestId('revision-artwork-stage')
+  await expect(clientImage).toBeVisible()
+  await clientImage.evaluate((image) => image.decode())
+  const clickOffset = await page.evaluate(({ point }) => {
+    const stage = document.querySelector('[data-testid="revision-artwork-stage"]').getBoundingClientRect()
+    const image = document.querySelector('[data-testid="revision-artwork-image"]').getBoundingClientRect()
+    return {
+      x: image.left - stage.left + image.width * point.x,
+      y: image.top - stage.top + image.height * point.y,
+    }
+  }, { point: clickPoint })
+  await clientStage.click({ position: clickOffset })
+  await clientBoard.getByTestId('revision-comment-input').fill(comment)
+  await clientBoard.getByTestId('revision-comment-submit').click()
+  const clientThread = clientBoard.getByTestId('revision-thread').filter({ hasText: comment })
+  await expect(clientThread).toBeVisible()
+  await expect(clientThread).toContainText(clientName)
+
+  await page.reload()
+  await expect(clientThread).toBeVisible()
+  const storage = await page.evaluate(() => Object.fromEntries(
+    Array.from({ length: localStorage.length }, (_, index) => {
+      const key = localStorage.key(index)
+      return [key, localStorage.getItem(key)]
+    }),
+  ))
+  const storedRequest = findStoredRequest(storage, comment)
+  assert.ok(storedRequest, 'Expected a stored revision request containing the client comment.')
+  assert.equal(storedRequest.versionId, versionTwoId, 'The client request should remain associated with version 2.')
+  assert.ok(storedRequest.x >= 0 && storedRequest.x <= 1, 'Stored x must be normalized.')
+  assert.ok(storedRequest.y >= 0 && storedRequest.y <= 1, 'Stored y must be normalized.')
+  assertNear(storedRequest.x, clickPoint.x, 'Stored normalized x')
+  assertNear(storedRequest.y, clickPoint.y, 'Stored normalized y')
+
+  const desktopPosition = await capturePinPosition(clientBoard)
+  assertNear(desktopPosition.x, storedRequest.x, 'Desktop pin x')
+  assertNear(desktopPosition.y, storedRequest.y, 'Desktop pin y')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(clientImage).toBeVisible()
+  const mobilePosition = await capturePinPosition(clientBoard)
+  assertNear(mobilePosition.x, storedRequest.x, 'Mobile pin x')
+  assertNear(mobilePosition.y, storedRequest.y, 'Mobile pin y')
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${appUrl}#/commission-inbox`)
+  await selectEnglish(page)
+  const artistBrief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
+  const reviewBoard = artistBrief.getByTestId('revision-pin-board')
+  const versionSelect = reviewBoard.getByTestId('revision-version-select')
+  await expect(versionSelect).toBeVisible()
+  await versionSelect.selectOption(versionOneId)
+  await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(0)
+  await versionSelect.selectOption(versionTwoId)
+  await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(1)
+  const artistThread = reviewBoard.getByTestId('revision-thread').filter({ hasText: comment })
+  await expect(artistThread).toBeVisible()
+  await artistThread.getByTestId('revision-status-toggle').click()
+  await expect(artistThread).toContainText(/resolved/i)
+
+  await page.goto(shareLink)
+  const resolvedThread = page.getByTestId('revision-thread').filter({ hasText: comment })
+  await expect(resolvedThread).toBeVisible()
+  await expect(resolvedThread).toContainText(/resolved/i)
+
+  console.log('Revision pin smoke passed: client feedback persisted on version 2, stayed aligned at desktop and mobile sizes, and remained visible as resolved.')
+  await context.close()
+} finally {
+  await browser?.close()
+  if (serverProcess && serverProcess.exitCode === null) {
+    serverProcess.kill('SIGTERM')
+    await Promise.race([
+      new Promise((resolve) => serverProcess.once('exit', resolve)),
+      delay(5_000),
+    ])
+    if (serverProcess.exitCode === null) serverProcess.kill('SIGKILL')
+  }
+}
