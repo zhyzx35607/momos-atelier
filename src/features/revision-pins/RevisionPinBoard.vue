@@ -165,9 +165,11 @@ function moveSelection(event, index) {
   if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key) || !requests.value.length) return
   event.preventDefault()
   const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1
-  const next = (index + direction + requests.value.length) % requests.value.length
-  selectedRequestId.value = requests.value[next].id
-  nextTick(() => document.getElementById(`revision-request-${requests.value[next].id}`)?.focus())
+  const nextRequest = requests.value[(index + direction + requests.value.length) % requests.value.length]
+  const isPin = event.currentTarget.dataset.testid === 'revision-pin'
+  selectedRequestId.value = nextRequest.id
+  const targetId = isPin ? `revision-pin-button-${nextRequest.id}` : `revision-request-${nextRequest.id}`
+  nextTick(() => document.getElementById(targetId)?.focus())
 }
 
 function printChecklist() {
@@ -254,7 +256,7 @@ onBeforeUnmount(() => {
                 type="button"
                 :class="{ selected: selectedRequestId === request.id, resolved: request.status === 'resolved' }"
                 :style="{ left: `${request.x * 100}%`, top: `${request.y * 100}%` }"
-                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${index + 1}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}`"
+                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${index + 1}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}: ${request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし')}`"
                 :aria-pressed="selectedRequestId === request.id"
                 :tabindex="selectedRequestId === request.id ? 0 : -1"
                 @click.stop="selectRequest(request)"
@@ -365,6 +367,7 @@ onBeforeUnmount(() => {
 .revision-request-list, .revision-comments { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .revision-list-item { display: flex; align-items: flex-start; gap: .55rem; width: 100%; padding: .55rem; border: 1px solid transparent; border-radius: 10px; background: var(--c-bg-soft); color: var(--c-text); text-align: left; cursor: pointer; }
 .revision-list-item.selected { border-color: var(--c-primary); background: color-mix(in srgb, var(--c-primary-soft) 60%, var(--c-card)); }
+.revision-pin:focus-visible, .revision-list-item:focus-visible, .revision-action:focus-visible, .version-control select:focus-visible { outline: 3px solid var(--c-sky, #8bc7ed); outline-offset: 2px; }
 .revision-list-number { display: grid; place-items: center; flex: 0 0 1.55rem; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary-deep); font-size: .72rem; font-weight: 900; }
 .revision-list-copy { display: grid; min-width: 0; gap: .18rem; }
 .revision-list-copy strong { font-size: .76rem; overflow-wrap: anywhere; }
