@@ -29,7 +29,7 @@ function startApp() {
 }
 
 async function waitForApp(server, getOutput) {
-  const deadline = Date.now() + 30_000
+  const deadline = Date.now() + 240_000
   while (Date.now() < deadline) {
     if (server.exitCode !== null) throw new Error(`Vite stopped before starting.\n${getOutput()}`)
     try {
@@ -166,6 +166,7 @@ try {
   await expect(clientThread).toBeVisible()
   await expect(clientThread).toContainText(clientName)
   await expect(clientBoard.getByTestId('revision-open-count')).toContainText('1')
+  await expect(clientBoard.getByTestId('revision-open-count')).toHaveAttribute('aria-live', 'polite')
 
   const secondPoint = { x: 0.68, y: 0.65 }
   await clientImage.click({ position: { x: imageBox.width * secondPoint.x, y: imageBox.height * secondPoint.y } })

@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
     <header class="revision-heading">
       <div>
         <h3>{{ tr('作品修改请求', 'Artwork revisions', '作品修正リクエスト') }}</h3>
-        <p class="revision-count" data-testid="revision-open-count">
+        <p class="revision-count" data-testid="revision-open-count" aria-live="polite">
           {{ openCount }} {{ tr('项待处理', 'open request(s)', '件の未対応リクエスト') }}
         </p>
       </div>
