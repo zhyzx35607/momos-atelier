@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tr } from '../../i18n.js'
+import ArtworkVersionCompare from '../artwork-version-compare/ArtworkVersionCompare.vue'
 import {
   addArtworkVersion,
   addRevisionComment,
@@ -21,6 +22,7 @@ const props = defineProps({
 
 const review = ref({ versions: [], requests: [] })
 const selectedVersionId = ref('')
+const compareOpen = ref(false)
 const selectedRequestId = ref('')
 const pendingPosition = ref(null)
 const commentText = ref('')
@@ -224,10 +226,20 @@ onBeforeUnmount(() => {
         <button v-if="versions.length" class="revision-action" data-testid="revision-print" type="button" @click="printChecklist">
           {{ tr('打印修改清单', 'Print revision checklist', '修正リストを印刷') }}
         </button>
+        <button v-if="versions.length > 1" class="revision-action" data-testid="version-compare-open" type="button" :aria-expanded="compareOpen" @click="compareOpen = !compareOpen">
+          {{ compareOpen ? tr('关闭版本比较', 'Close comparison', '比較を閉じる') : tr('比较版本', 'Compare versions', 'バージョンを比較') }}
+        </button>
       </div>
     </header>
 
     <p v-if="notice" class="revision-notice" role="status">{{ notice }}</p>
+    <ArtworkVersionCompare
+      v-if="compareOpen && versions.length > 1"
+      :versions="versions"
+      :requests="review.requests"
+      :initial-before-id="versions[0].id"
+      :initial-after-id="versions.at(-1).id"
+    />
     <p v-if="!versions.length" class="revision-empty">
       {{ artistView ? tr('上传作品版本后，客户就可以在画面上留下修改请求。', 'Upload an artwork version so the client can leave feedback directly on it.', '作品をアップロードすると、クライアントが画面上に修正リクエストを残せます。') : tr('艺术家上传作品版本后，你可以直接在画面上标记修改位置。', 'The artist will add an artwork version here for your review.', 'アーティストが作品を追加すると、ここで確認できます。') }}
     </p>
