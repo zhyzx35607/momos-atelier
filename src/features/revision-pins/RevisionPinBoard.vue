@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tr } from '../../i18n.js'
+import ArtworkVersionCompare from '../artwork-version-compare/ArtworkVersionCompare.vue'
 import {
   addArtworkVersion,
   addRevisionComment,
@@ -21,6 +22,7 @@ const props = defineProps({
 
 const review = ref({ versions: [], requests: [] })
 const selectedVersionId = ref('')
+const compareOpen = ref(false)
 const selectedRequestId = ref('')
 const pendingPosition = ref(null)
 const commentText = ref('')
@@ -165,9 +167,11 @@ function moveSelection(event, index) {
   if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key) || !requests.value.length) return
   event.preventDefault()
   const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1
-  const next = (index + direction + requests.value.length) % requests.value.length
-  selectedRequestId.value = requests.value[next].id
-  nextTick(() => document.getElementById(`revision-request-${requests.value[next].id}`)?.focus())
+  const nextRequest = requests.value[(index + direction + requests.value.length) % requests.value.length]
+  const isPin = event.currentTarget.dataset.testid === 'revision-pin'
+  selectedRequestId.value = nextRequest.id
+  const targetId = isPin ? `revision-pin-button-${nextRequest.id}` : `revision-request-${nextRequest.id}`
+  nextTick(() => document.getElementById(targetId)?.focus())
 }
 
 function printChecklist() {
@@ -222,10 +226,20 @@ onBeforeUnmount(() => {
         <button v-if="versions.length" class="revision-action" data-testid="revision-print" type="button" @click="printChecklist">
           {{ tr('打印修改清单', 'Print revision checklist', '修正リストを印刷') }}
         </button>
+        <button v-if="versions.length > 1" class="revision-action" data-testid="version-compare-open" type="button" :aria-expanded="compareOpen" @click="compareOpen = !compareOpen">
+          {{ compareOpen ? tr('关闭版本比较', 'Close comparison', '比較を閉じる') : tr('比较版本', 'Compare versions', 'バージョンを比較') }}
+        </button>
       </div>
     </header>
 
     <p v-if="notice" class="revision-notice" role="status">{{ notice }}</p>
+    <ArtworkVersionCompare
+      v-if="compareOpen && versions.length > 1"
+      :versions="versions"
+      :requests="review.requests"
+      :initial-before-id="versions[0].id"
+      :initial-after-id="versions.at(-1).id"
+    />
     <p v-if="!versions.length" class="revision-empty">
       {{ artistView ? tr('上传作品版本后，客户就可以在画面上留下修改请求。', 'Upload an artwork version so the client can leave feedback directly on it.', '作品をアップロードすると、クライアントが画面上に修正リクエストを残せます。') : tr('艺术家上传作品版本后，你可以直接在画面上标记修改位置。', 'The artist will add an artwork version here for your review.', 'アーティストが作品を追加すると、ここで確認できます。') }}
     </p>
@@ -254,7 +268,7 @@ onBeforeUnmount(() => {
                 type="button"
                 :class="{ selected: selectedRequestId === request.id, resolved: request.status === 'resolved' }"
                 :style="{ left: `${request.x * 100}%`, top: `${request.y * 100}%` }"
-                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${index + 1}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}`"
+                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${index + 1}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}: ${request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし')}`"
                 :aria-pressed="selectedRequestId === request.id"
                 :tabindex="selectedRequestId === request.id ? 0 : -1"
                 @click.stop="selectRequest(request)"
@@ -365,6 +379,7 @@ onBeforeUnmount(() => {
 .revision-request-list, .revision-comments { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .revision-list-item { display: flex; align-items: flex-start; gap: .55rem; width: 100%; padding: .55rem; border: 1px solid transparent; border-radius: 10px; background: var(--c-bg-soft); color: var(--c-text); text-align: left; cursor: pointer; }
 .revision-list-item.selected { border-color: var(--c-primary); background: color-mix(in srgb, var(--c-primary-soft) 60%, var(--c-card)); }
+.revision-pin:focus-visible, .revision-list-item:focus-visible, .revision-action:focus-visible, .version-control select:focus-visible { outline: 3px solid var(--c-sky, #8bc7ed); outline-offset: 2px; }
 .revision-list-number { display: grid; place-items: center; flex: 0 0 1.55rem; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary-deep); font-size: .72rem; font-weight: 900; }
 .revision-list-copy { display: grid; min-width: 0; gap: .18rem; }
 .revision-list-copy strong { font-size: .76rem; overflow-wrap: anywhere; }

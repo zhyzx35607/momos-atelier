@@ -58,6 +58,9 @@ npm run preview
 
 # Focused artwork review checks
 npm run smoke:artwork-revisions
+
+# End-to-end commission pricing, submission, download, and inbox check
+npm run smoke:commission-builder
 ```
 
 ## 🖌️ 委托需求与估价 / Commission briefs and estimates

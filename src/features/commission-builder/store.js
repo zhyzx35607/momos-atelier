@@ -1,6 +1,8 @@
 import { reactive } from 'vue'
 
 export const commissionStorageKey = 'momo-commission-briefs-v1'
+const statuses = ['new', 'discussing', 'accepted']
+let fallbackId = 0
 
 export function readBriefs(storage = globalThis.localStorage) {
   try {
@@ -25,7 +27,7 @@ function persist(next) {
 export function saveBrief(brief) {
   const entry = {
     ...brief,
-    id: `commission-${crypto.randomUUID?.() ?? Date.now().toString(36)}`,
+    id: `commission-${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${++fallbackId}`}`,
     status: 'new',
     createdAt: new Date().toISOString(),
   }
@@ -34,7 +36,7 @@ export function saveBrief(brief) {
 }
 
 export function updateBriefStatus(id, status) {
-  if (!['new', 'discussing', 'accepted'].includes(status)) return false
+  if (!statuses.includes(status) || !briefs.some(brief => brief.id === id)) return false
   const next = briefs.map(brief => brief.id === id ? { ...brief, status } : brief)
   persist(next)
   return true
