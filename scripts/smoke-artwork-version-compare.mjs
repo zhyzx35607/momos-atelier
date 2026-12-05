@@ -89,11 +89,13 @@ async function exerciseComparison(page, board, firstVersionId, secondVersionId, 
   const keyboardValue = Number(await slider.inputValue())
   assert.ok(keyboardValue > startValue, `ArrowRight should move the comparison slider (${startValue} → ${keyboardValue}).`)
 
-  const bounds = await slider.boundingBox()
-  assert.ok(bounds?.width > 20, 'The comparison slider should have a draggable track.')
-  await slider.click({ position: { x: bounds.width * 0.3, y: bounds.height / 2 } })
+  const clickBounds = await slider.boundingBox()
+  assert.ok(clickBounds?.width > 20, 'The comparison slider should have a draggable track.')
+  await slider.click({ position: { x: clickBounds.width * 0.3, y: clickBounds.height / 2 } })
   const dragStart = Number(await slider.inputValue())
-  await pageMouseDrag(page, bounds, 0.3, 0.8)
+  const dragBounds = await slider.boundingBox()
+  assert.ok(dragBounds?.width > 20, 'The comparison slider should remain draggable after scrolling into view.')
+  await pageMouseDrag(page, dragBounds, 0.3, 0.8)
   const dragEnd = Number(await slider.inputValue())
   assert.ok(dragEnd > dragStart, `Dragging the slider right should reveal more of the after image (${dragStart} → ${dragEnd}).`)
 }
