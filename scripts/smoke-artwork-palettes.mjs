@@ -217,6 +217,7 @@ async function runProfile(browser, profile) {
   await page.getByRole('link', { name: 'Palettes' }).click()
   await page.getByRole('button', { name: `Open Palette Smoke ${profile}` }).click()
   await page.getByTestId('palette-editor').waitFor({ state: 'visible' })
+  assert.equal(await page.getByTestId('palette-open').inputValue(), savedId, 'The reopened palette is selected in the saved-palettes control')
   assert.deepEqual(await swatches(page), savedSwatches, 'The saved-palettes route reopens the edited palette')
   assert.equal(await page.getByTestId('palette-name').inputValue(), `Palette Smoke ${profile}`)
   await context.close()
