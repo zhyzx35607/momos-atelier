@@ -24,6 +24,7 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke-artwork-export.mjs
+      - run: node scripts/smoke-artwork-palettes.mjs
       - run: npm run test:e2e
       - run: npm run build
 

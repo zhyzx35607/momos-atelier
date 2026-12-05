@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import WorkArt from './WorkArt.vue'
+import ArtworkPaletteEditor from '../features/artwork-palettes/ArtworkPaletteEditor.vue'
 import { works, localizedWork } from '../data/works.js'
 import { tr, locale as activeLocale } from '../i18n.js'
 import { clampComparison, clampPan, extractPalette, relatedWorks } from '../lib/gallery.js'
@@ -16,6 +17,7 @@ const x = ref(0)
 const y = ref(0)
 const extracted = ref([])
 const copyStatus = ref('')
+const paletteOpen = ref(false)
 const locale = computed(() => activeLocale.value)
 const workText = computed(() => localizedWork(props.work, locale.value))
 const related = computed(() => relatedWorks(works, props.work).map((work) => localizedWork(work, locale.value)))
@@ -41,6 +43,7 @@ watch(() => props.work.id, async () => {
   comparison.value = 50
   x.value = y.value = 0
   copyStatus.value = ''
+  paletteOpen.value = false
   extracted.value = []
   await nextTick()
   const svg = art.value?.querySelector('svg')
@@ -157,8 +160,19 @@ async function copy(hex) {
             </button>
           </div>
           <p class="copy-status" role="status">{{ copyStatus }}</p>
+          <button class="btn-pill palette-action" type="button" data-testid="open-artwork-colors" @click="paletteOpen = true">
+            {{ tr('颜色', 'Colors', 'カラー') }}
+          </button>
         </div>
       </div>
+
+      <ArtworkPaletteEditor
+        v-if="paletteOpen"
+        :project-id="work.id"
+        :project-name="workText.title"
+        :source-element="art"
+        @close="paletteOpen = false"
+      />
 
       <section class="related">
         <h3>{{ tr('还可以看看', 'You might also like', 'こちらもおすすめ') }}</h3>
@@ -207,6 +221,7 @@ async function copy(hex) {
 .swatch { background: var(--c-bg-soft); border-radius: 10px; padding: 4px; font-size: .72rem; }
 .swatch span { display: block; width: 100%; min-width: 51px; height: 27px; border-radius: 7px; border: 1px solid #4a445826; }
 .copy-status { min-height: 1.4em; font-size: .8rem; }
+.palette-action { margin-top: 10px; padding: 10px 16px; font-size: .88rem; }
 .related { margin-top: 10px; }
 .related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .related-grid button { border-radius: 14px; background: var(--c-bg-soft); padding: 5px 5px 8px; font-size: .85rem; overflow-wrap: anywhere; }

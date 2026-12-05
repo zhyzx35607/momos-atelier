@@ -12,6 +12,7 @@ const menuOpen = ref(false)
 const LINKS = [
   { to: '/', label: ['首页', 'Home', 'ホーム'] },
   { to: '/works', label: ['作品集', 'Works', '作品集'] },
+  { to: '/artwork-palettes', label: ['调色盘', 'Palettes', 'パレット'] },
   { to: '/blog', label: ['手帐', 'Journal', '日記'] },
   { to: '/sketchbook', label: ['画板', 'Sketchbook', 'お絵描き'] },
   { to: '/artwork-review', label: ['作品审阅', 'Artwork Review', '作品レビュー'] },
