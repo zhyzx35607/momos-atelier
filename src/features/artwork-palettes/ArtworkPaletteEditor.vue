@@ -101,6 +101,7 @@ function openPalette(id) {
   const saved = projectPalettes.value.find((palette) => palette.id === id)
   if (!saved) return
   selectedPaletteId.value = saved.id
+  openPaletteId.value = saved.id
   paletteName.value = saved.name
   draft.value = {
     ...saved,
