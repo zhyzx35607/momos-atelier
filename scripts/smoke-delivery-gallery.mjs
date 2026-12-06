@@ -50,7 +50,11 @@ function readZipEntries(zip) {
 }
 
 const suppliedBaseUrl = argument('--base-url')
-assert.ok(suppliedBaseUrl, 'Usage: node scripts/smoke-delivery-gallery.mjs --base-url http://localhost:3000')
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('用法：node scripts/smoke-delivery-gallery.mjs --base-url <本地服务地址>')
+  process.exit(0)
+}
+assert.ok(suppliedBaseUrl, '缺少必需参数 --base-url。用法：node scripts/smoke-delivery-gallery.mjs --base-url <本地服务地址>')
 
 const appUrl = appPath(suppliedBaseUrl)
 const browser = await chromium.launch({

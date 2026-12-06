@@ -44,6 +44,16 @@ npm run smoke:commission-builder
 
 # 检查作品修改意见的版本固定行为
 npm run smoke:artwork-revisions
+
+# 检查客户选片、草稿、提交历史及艺术家导出与定位
+npx playwright test e2e/client-shortlists.spec.js --project=desktop-chromium
+
+# 检查定位修改意见和作品版本对比
+npm run smoke:positioned-feedback
+node scripts/smoke-artwork-version-compare.mjs
+
+# 查看客户画廊交付冒烟检查的简体中文命令帮助
+node scripts/smoke-delivery-gallery.mjs --help
 ```
 
 ## 本地数据说明

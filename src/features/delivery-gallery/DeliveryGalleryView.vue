@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { createZip, getDelivery } from './store.js'
 import { getClientShortlist, saveShortlistDraft, submitShortlist } from '../client-shortlists/store.js'
-import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
+import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
@@ -200,7 +200,7 @@ function downloadAll() {
         </div>
       </article>
     </div>
-    <section v-if="project" class="gallery-revision-review" data-testid="client-revision-review" aria-label="Artwork revision review">
+    <section v-if="project" class="gallery-revision-review" data-testid="client-revision-review" :aria-label="tr('作品修改意见审阅', 'Artwork revision review', '作品修正の確認')">
       <RevisionPinBoard
         :brief-id="project.id"
         :author="project.clientName || tr('客户', 'Client', 'クライアント')"
