@@ -32,6 +32,10 @@ const notice = ref('')
 const error = ref('')
 const hasImage = ref(false)
 const paletteOptions = computed(() => projectPalettes.value)
+// Artwork loading happens asynchronously. Keep a small interaction counter so a
+// late source image cannot replace a palette that the artist has opened or an
+// image they selected from their device.
+let draftInteraction = 0
 
 function refreshSaved() {
   projectPalettes.value = loadPaletteProjects()[props.projectId] ?? []
@@ -87,9 +91,12 @@ async function loadArtworkSource() {
   const source = props.sourceElement
   const svg = source?.querySelector?.('svg') ?? (source?.tagName?.toLowerCase() === 'svg' ? source : null)
   if (!svg) return
+  const interactionAtStart = draftInteraction
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' }))
   try {
-    paintImage(await loadImageUrl(url))
+    const image = await loadImageUrl(url)
+    if (interactionAtStart !== draftInteraction) return
+    paintImage(image)
   } catch (caught) {
     error.value = caught.message
   } finally {
@@ -100,6 +107,7 @@ async function loadArtworkSource() {
 function openPalette(id) {
   const saved = projectPalettes.value.find((palette) => palette.id === id)
   if (!saved) return
+  draftInteraction += 1
   selectedPaletteId.value = saved.id
   openPaletteId.value = saved.id
   paletteName.value = saved.name
@@ -189,6 +197,7 @@ async function chooseImage(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file) return
+  draftInteraction += 1
   try {
     const url = URL.createObjectURL(file)
     try {
@@ -265,10 +274,10 @@ function onStorageChange(event) {
 
 onMounted(async () => {
   refreshSaved()
-  if (dialog.value?.showModal) dialog.value.showModal()
   if (props.sourceElement) await loadArtworkSource()
   else beginDraft()
   if (props.initialPaletteId) openPalette(props.initialPaletteId)
+  if (dialog.value?.showModal) dialog.value.showModal()
   window.addEventListener('storage', onStorageChange)
 })
 

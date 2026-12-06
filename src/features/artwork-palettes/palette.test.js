@@ -49,10 +49,19 @@ describe('artwork palettes', () => {
       name: 'Cool',
       swatches: [{ name: 'Ink', hex: '#4a4458' }],
     }, 'Project B', storage)
-    saveProjectPalette('project-a', { ...first, name: 'Warm revised' }, 'Project A', storage)
+    saveProjectPalette('project-a', {
+      ...first,
+      name: 'Warm revised',
+      swatches: [{ ...first.swatches[0], hex: '#123456' }],
+    }, 'Project A', storage)
 
-    expect(loadPaletteProjects(storage)['project-a'].map((palette) => palette.name)).toEqual(['Warm revised'])
-    expect(loadPaletteProjects(storage)['project-b'].map((palette) => palette.name)).toEqual(['Cool'])
+    const projects = loadPaletteProjects(storage)
+    expect(projects['project-a']).toHaveLength(1)
+    expect(projects['project-a'][0]).toMatchObject({
+      name: 'Warm revised',
+      swatches: [{ name: 'Petal', hex: '#123456', rgb: [18, 52, 86] }],
+    })
+    expect(projects['project-b'].map((palette) => palette.name)).toEqual(['Cool'])
     expect(deleteProjectPalette('project-a', 'palette-a', storage)).toEqual({ 'project-b': expect.any(Array) })
   })
 })
