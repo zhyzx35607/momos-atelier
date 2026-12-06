@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { createZip, getDelivery } from './store.js'
-import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
+import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()

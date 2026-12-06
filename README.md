@@ -1,119 +1,74 @@
-# 饿饿的云端画室 · Momo's Atelier
+# 饿饿的云端画室
 
-> **二次元插画师个人作品集与手帐博客（Vue 3 + Vite + Claymorphism）**
-> *An interactive kawaii-pastel portfolio & visual-diary blog built with Vue 3, Vite, and scroll-driven storytelling.*
+一个以 Vue 3 和 Vite 构建的插画师作品集与项目管理演示应用，包含作品展示、委托收件箱、客户交付画廊和版本批注。界面支持简体中文、英语和日语。
 
----
+## 功能亮点
 
-## ✨ 视觉与交互亮点 / Highlights
+- **作品集与手帐**：浏览插画、主题分类和工作室日志。
+- **委托工作台**：收集需求、计算报价、管理项目进度并生成客户分享入口。
+- **客户交付画廊**：选择作品并发布交付内容，客户可查看已分享的画廊。
+- **画面定位批注**：客户可在已分享的作品版本上点选位置、留言和回复。画师可筛选待处理意见、跳转到标记位置、回复并标记完成。意见按版本保存，切换版本不会混在一起。
+- **版本审阅与比较**：管理作品版本、逐条处理修改意见，并查看现有版本比较视图。
+- **原创审阅示例**：`public/artwork-positioned-feedback-v1.svg` 与 `public/artwork-positioned-feedback-v2.svg` 展示同一作品的两个版本，可在画师工作台上传体验。
+- **主题与无障碍**：支持日间和夜间主题、响应式布局以及减少动态效果偏好。
 
-### 中文
-- **长卷滚动叙事首页**：天空 → 穿过云层 → 空中画廊 → 梦境之海 → 海底画室，伴随 **3D 翻页穿越转场** 与随滚动绘制的 **描线画笔**。
-- **可交互梦境之海（`SeaRipple.vue`）**：基于高度场的水波模拟，支持鼠标划过泛起涟漪、静置自动落雨滴与离屏休眠。
-- **Artwork Review**：上传 WIP 图像，在准确位置放置可编辑批注，标记已处理，并导出/导入包含图像的便携审阅包与可打印审阅单。数据保存在当前设备；分享需要手动传送导出的文件，不会生成托管的公开链接。
-- **颜料泼洒昼夜主题切换**：白昼（Sakura Pastel）与梦境夜（Dreamy Night）双主题，切换时通过 Web Animations + `clip-path` 从按钮处泼墨扩散，`localStorage` 持久化记忆。
-- **拍立得作品画廊（`WorksView.vue`）**：多标签过滤（原创 / 同人 / 场景 / 少女 / 猫咪）、3D 视差倾斜卡片与程序化 SVG 插画占位引擎（`WorkArt.vue`）。
-- **全站微交互与无障碍**：Canvas 樱花飘落、光标星尘轨迹、逐字弹簧弹入（`StaggerText.vue`），全面遵守 `prefers-reduced-motion` 并响应式适配至 `375px`。
+项目数据保存在当前浏览器的本地存储中。分享链接用于进入现有客户页面，客户与画师需在同一浏览器配置文件中体验此本地演示数据。
 
-### English
-- **Scroll-Driven Long-Scroll Narrative**: Sky → Cloud Layers → Floating Gallery → Dream Sea → Underwater Atelier with 3D page-turn transitions and a scroll-synced pen trail.
-- **Interactive Dream Sea**: Real-time height-field water ripple simulation responding to pointer movement, idle raindrops, and offscreen sleep optimization.
-- **Artwork Review**: Upload a work in progress, pin editable notes to exact image areas, track addressed requests, and export/import a portable bundle or printable review sheet. Boards stay on this device; sharing means manually sending the exported file, with no hosted public link.
-- **Paint-Splash Theme Switcher**: Seamless Day (Sakura Pastel) / Night (Dreamy Indigo) toggle using Web Animations & `clip-path`, persisted in `localStorage`.
-- **Polaroid Gallery & Journal Blog**: Tag-based portfolio filtering, 3D tilt cards, procedural SVG artwork placeholders, and a notebook-lined blog with timeline & gear inventory.
-- **Accessible Motion**: All animations respect `prefers-reduced-motion` and scale cleanly down to `375px` viewports.
+## 安装与运行
 
----
-
-## 🎨 设计系统令牌 / Design System Tokens
-
-完整规范见 [`design-system/MASTER.md`](design-system/MASTER.md)（Claymorphism + Kawaii Pastel）。
-
-| Token | Day (白昼主题) | Night (梦境夜) | Role |
-| --- | --- | --- | --- |
-| `--c-bg` | `#FFF5F7` | `#2B2440` | Primary Canvas Background |
-| `--c-bg-soft` | `#F4F1FA` | `#342C4D` | Secondary Surface / Footer |
-| `--c-card` | `#FFFFFF` | `#3D3458` | Claymorphic Card Surface |
-| `--c-primary` | `#FF8FAB` | `#FF9EBB` | Sakura Pink Accent |
-| `--c-secondary` | `#C8B6E2` | `#9D8CC7` | Lavender Secondary Accent |
-| `--c-text` | `#4A4458` | `#F2EDF9` | High-Contrast Body Text |
-
----
-
-## 🚀 快速开始 / Quick Start
+需要 Node.js 22 或更高版本。
 
 ```bash
-# 安装依赖 / Install dependencies
 npm install
-
-# 本地开发 / Start dev server (http://localhost:5173)
 npm run dev
-
-# 代码规范检查 / Run ESLint
-npm run lint
-
-# 生产构建 / Build for production (dist/)
-npm run build
-npm run preview
-
-# Focused artwork review checks
-npm run smoke:artwork-revisions
-
-# End-to-end commission pricing, submission, download, and inbox check
-npm run smoke:commission-builder
 ```
 
-## 🖌️ 委托需求与估价 / Commission briefs and estimates
+打开终端显示的本地地址即可使用。要一次安装并启动开发服务器，可运行：
 
-- Choose **Commission** to build a brief, see the live estimate, and download a Markdown copy.
-- Follow the **Artist workspace · Commission inbox** link to edit public prices and review submissions as New, Discussing, or Accepted.
-- Prices, settings, and briefs stay in the current browser's local storage. An estimate is a discussion aid; it becomes a quote only after the artist reviews the request and sends one.
+```bash
+npm install && npm run dev
+```
 
-Pricing setup → client submission → owner review works as a complete local demo without a payment provider or server account.
+## 主要命令
 
----
+```bash
+npm run lint                         # 检查代码规范
+npm run typecheck                    # 检查 Vue 与 TypeScript 类型
+npm test                             # 运行精简测试
+npm run build                        # 构建生产版本
+npm run smoke:positioned-feedback    # 启动应用并验证客户批注与画师处理流程
+npm run test:e2e                     # 运行浏览器端到端测试
+```
 
-## 📁 目录结构 / Project Structure
+画面批注冒烟脚本也可直接运行：
+
+```bash
+node scripts/smoke-positioned-feedback.mjs
+```
+
+脚本会创建委托、上传两个作品版本、发布客户画廊，以客户身份提交两处批注，再以画师身份回复并完成一项，最后检查版本隔离、定位缩放和重新载入后的保存结果。
+
+## 目录结构
 
 ```text
 momos-atelier/
-├── design-system/MASTER.md     # Claymorphism + Kawaii Pastel 设计系统文档
-├── public/                     # 静态图标与 favicon
-├── src/
-│   ├── components/             # NavBar / PolaroidCard / WorkArt / SeaRipple / SakuraFall / PageTurn 等
-│   ├── data/                   # works.js（作品集数据）与 posts.js（手帐博客数据）
-│   ├── directives/             # v-reveal（滚动入场）与 v-parallax（多层视差）
-│   ├── router/index.js         # Vue Router（history 模式 + 动态页面 meta）
-│   └── views/                  # HomeView / WorksView / BlogView / BlogDetailView / AboutView
-├── .github/workflows/ci.yml    # GitHub Actions (ESLint + Vite build)
-├── eslint.config.js
-└── vite.config.js
+├── public/                         # 静态资源与作品示例
+├── src/components/                 # 全站共用组件
+├── src/features/                   # 委托、客户入口、版本审阅与作品交付功能
+├── src/views/                      # 作品集、手帐和委托页面
+├── scripts/                        # 端到端冒烟脚本
+└── .github/workflows/ci.yml        # 持续集成
 ```
 
----
+## 生产构建与部署
 
-## 🌐 Nginx 部署示例 / Deployment
-
-```nginx
-server {
-    listen 80;
-    server_name example.com;
-    root /var/www/momos-atelier;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    location /assets/ {
-        expires 30d;
-        add_header Cache-Control "public, immutable";
-    }
-}
+```bash
+npm run build
+npm run preview
 ```
 
----
+构建产物位于 `dist/`。部署到 Nginx 时，将站点根目录指向 `dist/`，并把未知路径回退到 `index.html`。GitHub Actions 会运行代码检查、类型检查、测试、浏览器端测试和生产构建。
 
-## 📄 开源协议 / License
+## 设计规范与许可
 
-[MIT License](LICENSE)
+视觉令牌和组件规范见 [`design-system/MASTER.md`](design-system/MASTER.md)。项目使用 MIT 许可，详见 [`LICENSE`](LICENSE)。

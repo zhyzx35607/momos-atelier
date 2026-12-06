@@ -61,6 +61,8 @@ test('project revision pins stay on their version and support keyboard review', 
   await artistVersions.selectOption(secondVersion)
   await expect(artistReview.getByTestId('revision-pin')).toHaveCount(2)
   await artistReview.getByTestId('revision-status-toggle').click()
+  await artistReview.getByTestId('revision-filter-all').click()
+  await artistReview.getByTestId('revision-list-item').first().click()
   await expect(artistReview.getByTestId('revision-thread')).toContainText('Resolved')
   await clientPage.reload()
   await clientPage.getByTestId('revision-list-item').first().click()

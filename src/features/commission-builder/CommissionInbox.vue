@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import { getPortal } from '../client-portal/store.js'
-import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
+import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
