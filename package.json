@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "smoke:commission-builder": "playwright test e2e/commission-builder.spec.js --project=desktop-chromium",
+    "smoke:commission-quotes": "playwright test e2e/commission-quotes.spec.js --project=desktop-chromium",
     "smoke:artwork-revisions": "ARTWORK_REVISION_SMOKE=1 playwright test e2e/artwork-revisions.spec.js --project=desktop-chromium",
     "smoke:artwork-palettes": "node scripts/smoke-artwork-palettes.mjs",
     "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",

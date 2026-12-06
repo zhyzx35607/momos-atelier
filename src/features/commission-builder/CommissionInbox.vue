@@ -177,6 +177,9 @@ function saveMilestones(briefId, milestones) {
           <RouterLink class="delivery-link" :to="`/delivery-editor/${encodeURIComponent(brief.id)}`" :data-testid="`delivery-editor-${brief.id}`">
             {{ tr('准备交付', 'Prepare delivery', '納品を準備') }} →
           </RouterLink>
+          <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
+            {{ tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
+          </RouterLink>
         </div>
         <time v-if="brief.createdAt" class="brief-date" :datetime="brief.createdAt">{{ tr('收到', 'Received', '受信') }} · {{ dateLabel(brief.createdAt) }}</time>
         <ArtistQuoteControls
@@ -218,6 +221,7 @@ function saveMilestones(briefId, milestones) {
 .brief-list { display: grid; gap: 1rem; }
 .brief-card { padding: clamp(1rem, 3vw, 1.5rem); }
 .brief-topline, .brief-bottomline, .brief-client { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.quote-link { background: var(--c-primary-soft); }
 .brief-client { justify-content: start; min-width: 0; }
 .brief-avatar { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; flex: 0 0 auto; border-radius: 50%; background: var(--c-secondary-soft); color: var(--c-primary-deep); font-family: var(--font-heading); font-size: 1.15rem; }
 .brief-client h3 { font-size: 1.1rem; }

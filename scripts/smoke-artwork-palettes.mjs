@@ -124,10 +124,8 @@ async function runProfile(browser, profile) {
   const page = await context.newPage()
   const base = appBaseUrl
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin })
-  await page.goto(base)
-  await page.evaluate(() => localStorage.removeItem('momo-artwork-palettes'))
-  await page.getByRole('combobox', { name: /语言|Language|言語/ }).selectOption('en-US')
   await page.goto(`${base}#/works`)
+  await page.getByRole('combobox', { name: /语言|Language|言語/ }).selectOption('en-US')
   await page.locator('button[data-testid="work-card-sakura-dream"]').click()
   await page.getByTestId('open-artwork-colors').click()
   await page.getByTestId('palette-editor').waitFor({ state: 'visible' })

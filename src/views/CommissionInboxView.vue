@@ -3,12 +3,28 @@ import { reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import CommissionInbox from '../features/commission-builder/CommissionInbox.vue'
 import { loadPricing, savePricing } from '../features/commission-builder/pricing.js'
-import { briefs, updateBriefStatus } from '../features/commission-builder/store.js'
+import { briefs, saveBrief, updateBriefStatus } from '../features/commission-builder/store.js'
 import { saveMilestones, sendQuote } from '../features/client-portal/store.js'
 import { tr } from '../i18n.js'
 
 const pricing = reactive(loadPricing())
 const saved = ref(false)
+
+function addExampleCommission() {
+  if (briefs.some(brief => brief.example === 'sakura-traveler')) return
+  saveBrief({
+    clientName: '小满（示例客户）',
+    email: '',
+    idea: '原创委托示例：画一位在樱花雨中读书的旅人，采用淡粉与雾紫配色，氛围安静而梦幻。',
+    artworkType: 'character',
+    size: 'medium',
+    usage: 'personal',
+    deadline: 'standard',
+    references: [],
+    estimate: { total: 0, currency: 'CNY' },
+    example: 'sakura-traveler',
+  })
+}
 
 function sendQuoteToClient({ brief, quote }) {
   sendQuote(brief, quote)
@@ -35,6 +51,11 @@ function saveSettings() {
       </div>
       <RouterLink class="btn-pill" to="/commission">{{ tr('查看客户表单', 'View client form', '依頼フォームを見る') }} →</RouterLink>
     </header>
+
+    <button class="example-commission" type="button" data-testid="add-quote-example" @click="addExampleCommission">
+      <span aria-hidden="true">✿</span>
+      {{ tr('添加“樱花旅人”原创示例委托', 'Add the original “Cherry-blossom traveler” example', '「桜の旅人」のサンプル依頼を追加') }}
+    </button>
 
     <section class="pricing-card clay-card" aria-labelledby="pricing-title">
       <div class="pricing-heading">
@@ -84,6 +105,7 @@ function saveSettings() {
 .owner-intro h1 { margin: .35rem 0; font-size: clamp(2rem, 5vw, 3rem); }
 .owner-intro p, .pricing-heading p { color: var(--c-muted); }
 .owner-intro .btn-pill { flex: 0 0 auto; }
+.example-commission { justify-self: start; display: inline-flex; align-items: center; gap: .55rem; padding: .7rem 1rem; border: 1px dashed var(--c-primary); border-radius: 999px; background: var(--c-card); color: var(--c-primary-deep); font: inherit; font-size: .88rem; font-weight: 800; cursor: pointer; }
 .pricing-card { padding: clamp(1rem, 3vw, 1.6rem); }
 .pricing-heading { margin-bottom: 1.25rem; }
 .pricing-heading h2 { font-size: 1.5rem; }
