@@ -76,6 +76,13 @@ export function getRevisionReview(briefId) {
   return normalizeReview(getPortal(id)?.revisionReview, id)
 }
 
+export function listRevisionRequests(briefId, { versionId = '', status = 'all' } = {}) {
+  return getRevisionReview(briefId).requests.filter((request) => (
+    (!versionId || request.versionId === String(versionId))
+    && (status === 'all' || request.status === status)
+  ))
+}
+
 export function saveRevisionReview(briefId, review) {
   const id = String(briefId || '')
   if (!id) return false
@@ -136,8 +143,10 @@ export function setRevisionStatus(briefId, requestId, status) {
   return saveRevisionReview(briefId, review) || review
 }
 
-export function openRevisionCount(review) {
-  return normalizeReview(review).requests.filter((request) => request.status === 'open').length
+export function openRevisionCount(review, versionId = '') {
+  return normalizeReview(review).requests.filter((request) => (
+    request.status === 'open' && (!versionId || request.versionId === String(versionId))
+  )).length
 }
 
 function escapeHtml(value) {

@@ -6,14 +6,15 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const port = Number(process.env.REVISION_PINS_PORT || 4191)
+const port = Number(process.env.POSITIONED_FEEDBACK_PORT || 4191)
 const origin = `http://127.0.0.1:${port}`
 const appUrl = `${origin}/momos-atelier/`
-const clientName = 'Revision Pin Smoke Client'
-const comment = 'Move the highlight slightly left of the flower.'
-const secondComment = 'Soften the shadow near the edge.'
+const clientName = 'Positioned Feedback Smoke Client'
+const comment = '请把高光稍微移到花朵左侧。'
+const secondComment = '请柔化边缘附近的阴影。'
 const clickPoint = { x: 0.36, y: 0.43 }
-const artwork = await readFile(fileURLToPath(new URL('../public/artwork-review-example.svg', import.meta.url)))
+const firstArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v1.svg', import.meta.url)))
+const secondArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v2.svg', import.meta.url)))
 
 function startApp() {
   const server = spawn(process.execPath, [
@@ -109,7 +110,7 @@ try {
   await page.getByTestId('commission-deadline').selectOption('standard')
   await page.getByTestId('commission-name').fill(clientName)
   await page.getByTestId('commission-email').fill('revision-pin-smoke@example.test')
-  await page.getByTestId('commission-idea').fill('A flower in a quiet garden with one soft highlight.')
+  await page.getByTestId('commission-idea').fill('安静花园里的一朵花，带有一处柔和的高光。')
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
 
@@ -129,9 +130,9 @@ try {
 
   const artistBoard = brief.getByTestId('revision-pin-board')
   const versionUpload = artistBoard.getByTestId('revision-version-upload')
-  await versionUpload.setInputFiles({ name: 'smoke-version-1.svg', mimeType: 'image/svg+xml', buffer: artwork })
+  await versionUpload.setInputFiles({ name: 'cloud-garden-v1.svg', mimeType: 'image/svg+xml', buffer: firstArtwork })
   await expect(artistBoard.getByTestId('revision-artwork-image')).toBeVisible()
-  await versionUpload.setInputFiles({ name: 'smoke-version-2.svg', mimeType: 'image/svg+xml', buffer: artwork })
+  await versionUpload.setInputFiles({ name: 'cloud-garden-v2.svg', mimeType: 'image/svg+xml', buffer: secondArtwork })
   const artistVersionSelect = artistBoard.getByTestId('revision-version-select')
   await expect(artistVersionSelect.locator('option')).toHaveCount(2)
   const versionIds = await artistVersionSelect.locator('option').evaluateAll((options) => options.map((option) => option.value).filter(Boolean))
@@ -144,9 +145,15 @@ try {
   const deliveryEditor = page.getByTestId('delivery-editor')
   await deliveryEditor.getByTestId('delivery-load-example').click()
   await expect(deliveryEditor.getByTestId('delivery-file-title')).toHaveValue('momo-cloud-garden.svg')
+  const deliveryShareLink = await deliveryEditor.getByTestId('delivery-share-link').inputValue()
+  const unpublishedClientPage = await context.newPage()
+  await unpublishedClientPage.goto(deliveryShareLink)
+  await selectEnglish(unpublishedClientPage)
+  await expect(unpublishedClientPage.getByText('This gallery is not available')).toBeVisible()
+  await expect(unpublishedClientPage.getByTestId('revision-pin-board')).toHaveCount(0)
+  await unpublishedClientPage.close()
   await deliveryEditor.getByTestId('delivery-publish').click()
   await expect(deliveryEditor.getByRole('status')).toContainText('ready to share')
-  const deliveryShareLink = await deliveryEditor.getByTestId('delivery-share-link').inputValue()
 
   const clientPage = await context.newPage()
   await clientPage.goto(deliveryShareLink)
@@ -158,6 +165,11 @@ try {
   const clientImage = clientBoard.getByTestId('revision-artwork-image')
   await expect(clientImage).toBeVisible()
   await clientImage.evaluate((image) => image.decode())
+  const clientVersionSelect = clientBoard.getByTestId('revision-version-select')
+  await clientVersionSelect.selectOption(versionOneId)
+  await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(0)
+  await clientVersionSelect.selectOption(versionTwoId)
+  await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(0)
   const imageBox = await clientImage.boundingBox()
   await clientImage.click({ position: { x: imageBox.width * clickPoint.x, y: imageBox.height * clickPoint.y } })
   await clientBoard.getByTestId('revision-comment-input').fill(comment)
@@ -211,6 +223,11 @@ try {
   const mobilePosition = await capturePinPosition(clientBoard)
   assertNear(mobilePosition.x, storedRequest.x, 'Mobile pin x')
   assertNear(mobilePosition.y, storedRequest.y, 'Mobile pin y')
+  await clientPage.evaluate(() => { document.documentElement.style.zoom = '125%' })
+  const zoomedPosition = await capturePinPosition(clientBoard)
+  assertNear(zoomedPosition.x, storedRequest.x, 'Zoomed pin x')
+  assertNear(zoomedPosition.y, storedRequest.y, 'Zoomed pin y')
+  await clientPage.evaluate(() => { document.documentElement.style.zoom = '' })
 
   await clientPage.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${appUrl}#/commission-inbox`)
@@ -219,14 +236,23 @@ try {
   await page.getByTestId('inbox-filter-new').click()
   const artistBrief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   const reviewBoard = artistBrief.getByTestId('revision-pin-board')
+  await reviewBoard.getByTestId('revision-filter-open').click()
   const versionSelect = reviewBoard.getByTestId('revision-version-select')
   await expect(versionSelect).toBeVisible()
   await versionSelect.selectOption(versionOneId)
   await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(0)
   await versionSelect.selectOption(versionTwoId)
   await expect(reviewBoard.getByTestId('revision-pin')).toHaveCount(2)
+  const artistSecondRequest = reviewBoard.getByTestId('revision-list-item').filter({ hasText: secondComment })
+  const artistSecondRequestId = (await artistSecondRequest.getAttribute('id')).replace('revision-request-', '')
+  await artistSecondRequest.click()
+  await expect(reviewBoard.locator(`#revision-pin-button-${artistSecondRequestId}`)).toBeFocused()
+  await reviewBoard.getByTestId('revision-list-item').filter({ hasText: comment }).click()
   const artistThread = reviewBoard.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(artistThread).toBeVisible()
+  await artistThread.getByTestId('revision-comment-input').fill('已调整花朵旁的高光。')
+  await artistThread.getByTestId('revision-comment-submit').click()
+  await expect(artistThread).toContainText('已调整花朵旁的高光。')
   const [printPage] = await Promise.all([
     context.waitForEvent('page'),
     reviewBoard.getByTestId('revision-print').click(),
@@ -234,14 +260,19 @@ try {
   await expect(printPage.locator('body')).toContainText(comment)
   await printPage.close()
   await artistThread.getByTestId('revision-status-toggle').click()
-  await expect(artistThread).toContainText(/resolved/i)
   await expect(reviewBoard.getByTestId('revision-open-count')).toContainText('1')
+  await expect(reviewBoard.getByTestId('revision-list-item')).toHaveCount(1)
+  await reviewBoard.getByTestId('revision-filter-all').click()
+  await reviewBoard.getByTestId('revision-list-item').filter({ hasText: comment }).click()
+  await expect(artistThread).toContainText(/resolved/i)
+  await expect(reviewBoard.getByTestId('revision-list-item')).toHaveCount(2)
 
   await clientPage.reload()
   await selectEnglish(clientPage)
   const resolvedThread = clientPage.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(resolvedThread).toBeVisible()
   await expect(resolvedThread).toContainText(/resolved/i)
+  await expect(resolvedThread).toContainText('已调整花朵旁的高光。')
   await expect(clientPage.getByTestId('revision-open-count')).toContainText('1')
 
   await clientPage.goto(projectShareLink)
@@ -249,7 +280,39 @@ try {
   const portalThread = clientPage.getByTestId('revision-thread').filter({ hasText: comment })
   await expect(portalThread).toContainText(/resolved/i)
 
-  console.log('Revision pin smoke passed: client feedback through the published gallery persisted on version 2, stayed aligned at desktop and mobile sizes, supported keyboard navigation, and remained visible as resolved in both project views.')
+  const unauthorizedContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  const unauthorizedPortalPage = await unauthorizedContext.newPage()
+  await unauthorizedPortalPage.goto(projectShareLink)
+  await selectEnglish(unauthorizedPortalPage)
+  await expect(unauthorizedPortalPage.getByRole('heading', { name: 'Commission brief not found' })).toBeVisible()
+  await expect(unauthorizedPortalPage.getByTestId('client-revision-history')).toHaveCount(0)
+  await expect(unauthorizedPortalPage.getByTestId('revision-pin-board')).toHaveCount(0)
+  await expect(unauthorizedPortalPage.getByText(comment, { exact: true })).toHaveCount(0)
+
+  const unauthorizedDeliveryPage = await unauthorizedContext.newPage()
+  await unauthorizedDeliveryPage.goto(deliveryShareLink)
+  await selectEnglish(unauthorizedDeliveryPage)
+  await expect(unauthorizedDeliveryPage.getByRole('heading', { name: 'This gallery is not available' })).toBeVisible()
+  await expect(unauthorizedDeliveryPage.getByTestId('delivery-gallery')).toHaveCount(0)
+  await expect(unauthorizedDeliveryPage.getByTestId('revision-pin-board')).toHaveCount(0)
+  await expect(unauthorizedDeliveryPage.getByText(comment, { exact: true })).toHaveCount(0)
+  await unauthorizedContext.close()
+
+  const returningClientPage = await context.newPage()
+  await returningClientPage.goto(deliveryShareLink)
+  await selectEnglish(returningClientPage)
+  const returningBoard = returningClientPage.getByTestId('revision-pin-board')
+  const returningVersionSelect = returningBoard.getByTestId('revision-version-select')
+  await returningVersionSelect.selectOption(versionOneId)
+  await expect(returningBoard.getByTestId('revision-pin')).toHaveCount(0)
+  await returningVersionSelect.selectOption(versionTwoId)
+  await expect(returningBoard.getByTestId('revision-pin')).toHaveCount(2)
+  const returningThread = returningBoard.getByTestId('revision-thread').filter({ hasText: comment })
+  await expect(returningThread).toContainText(/resolved/i)
+  await expect(returningThread).toContainText('已调整花朵旁的高光。')
+
+  console.log('定位批注冒烟检查通过：客户留言、画师回复并完成意见，版本隔离和相对定位在视口缩放、窗口适配、重新载入及重开分享链接后均通过。')
+  await returningClientPage.close()
   await clientPage.close()
   await context.close()
 } finally {

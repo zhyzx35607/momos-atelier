@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,7 +19,8 @@ function suppliedAppUrl() {
 }
 
 function appUrl(supplied = '') {
-  const url = new URL(supplied || 'http://127.0.0.1:4173/momos-atelier/')
+  const port = process.env.ARTWORK_PALETTES_SMOKE_PORT || '4173'
+  const url = new URL(supplied || `http://127.0.0.1:${port}/momos-atelier/`)
   const path = url.pathname.replace(/\/+$/, '')
   if (!path.endsWith('/momos-atelier')) url.pathname = `${path}/momos-atelier/`.replace(/^\/+/, '/')
   else url.pathname = `${path}/`
@@ -217,6 +219,7 @@ async function runProfile(browser, profile) {
   await page.getByRole('link', { name: 'Palettes' }).click()
   await page.getByRole('button', { name: `Open Palette Smoke ${profile}` }).click()
   await page.getByTestId('palette-editor').waitFor({ state: 'visible' })
+  assert.equal(await page.getByTestId('palette-open').inputValue(), savedId, 'The reopened palette is selected in the saved-palettes control')
   assert.deepEqual(await swatches(page), savedSwatches, 'The saved-palettes route reopens the edited palette')
   assert.equal(await page.getByTestId('palette-name').inputValue(), `Palette Smoke ${profile}`)
   await context.close()
@@ -225,7 +228,13 @@ async function runProfile(browser, profile) {
 
 const suppliedBase = suppliedAppUrl()
 const appBaseUrl = appUrl(suppliedBase)
-const server = suppliedBase ? null : spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
+const server = suppliedBase ? null : spawn(process.execPath, [
+  'node_modules/vite/bin/vite.js',
+  '--host', '127.0.0.1',
+  '--port', process.env.ARTWORK_PALETTES_SMOKE_PORT || '4173',
+  '--strictPort',
+  '--bypass-lock',
+], {
   cwd: root,
   stdio: 'inherit',
 })
@@ -256,5 +265,12 @@ try {
   process.stdout.write(`Palette smoke passed. The uploaded sample is ${sampleBytes.length} bytes and licensed under CC0 1.0.\n`)
 } finally {
   await browser?.close()
-  if (server?.exitCode === null) server.kill('SIGTERM')
+  if (server?.exitCode === null) {
+    server.kill('SIGTERM')
+    await Promise.race([
+      new Promise((resolve) => server.once('exit', resolve)),
+      delay(5_000),
+    ])
+    if (server.exitCode === null) server.kill('SIGKILL')
+  }
 }
