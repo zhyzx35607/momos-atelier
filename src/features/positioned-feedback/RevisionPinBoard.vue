@@ -24,6 +24,7 @@ const review = ref({ versions: [], requests: [] })
 const selectedVersionId = ref('')
 const compareOpen = ref(false)
 const selectedRequestId = ref('')
+const requestFilter = ref('open')
 const pendingPosition = ref(null)
 const commentText = ref('')
 const notice = ref('')
@@ -37,7 +38,10 @@ let resizeObserver
 const versions = computed(() => review.value.versions || [])
 const selectedVersion = computed(() => versions.value.find((version) => version.id === selectedVersionId.value) || null)
 const requests = computed(() => (review.value.requests || []).filter((request) => request.versionId === selectedVersionId.value))
-const selectedRequest = computed(() => requests.value.find((request) => request.id === selectedRequestId.value) || null)
+const visibleRequests = computed(() => props.artistView
+  ? requests.value.filter((request) => requestFilter.value === 'all' || request.status === requestFilter.value)
+  : requests.value)
+const selectedRequest = computed(() => visibleRequests.value.find((request) => request.id === selectedRequestId.value) || null)
 const openCount = computed(() => openRevisionCount(review.value))
 const fitSize = computed(() => {
   const image = imageElement.value
@@ -53,8 +57,8 @@ function refresh() {
   if (!versions.value.some((version) => version.id === selectedVersionId.value)) {
     selectedVersionId.value = versions.value.at(-1)?.id || ''
   }
-  if (!requests.value.some((request) => request.id === selectedRequestId.value)) {
-    selectedRequestId.value = requests.value[0]?.id || ''
+  if (!visibleRequests.value.some((request) => request.id === selectedRequestId.value)) {
+    selectedRequestId.value = visibleRequests.value[0]?.id || ''
   }
 }
 
@@ -64,8 +68,8 @@ function commit(next) {
   if (!versions.value.some((version) => version.id === selectedVersionId.value)) {
     selectedVersionId.value = versions.value.at(-1)?.id || ''
   }
-  if (!requests.value.some((request) => request.id === selectedRequestId.value)) {
-    selectedRequestId.value = requests.value[0]?.id || ''
+  if (!visibleRequests.value.some((request) => request.id === selectedRequestId.value)) {
+    selectedRequestId.value = visibleRequests.value[0]?.id || ''
   }
 }
 
@@ -112,7 +116,7 @@ async function uploadVersion(event) {
 function chooseVersion(event) {
   selectedVersionId.value = event.target.value
   pendingPosition.value = null
-  selectedRequestId.value = requests.value[0]?.id || ''
+  selectedRequestId.value = visibleRequests.value[0]?.id || ''
   requestAnimationFrame(syncStageSize)
 }
 
@@ -163,11 +167,30 @@ function selectRequest(request) {
   pendingPosition.value = null
 }
 
-function moveSelection(event, index) {
-  if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key) || !requests.value.length) return
+async function jumpToRequest(request) {
+  selectRequest(request)
+  await nextTick()
+  stage.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  document.getElementById(`revision-pin-button-${request.id}`)?.focus({ preventScroll: true })
+}
+
+function requestNumber(request) {
+  return requests.value.findIndex((item) => item.id === request.id) + 1
+}
+
+function changeRequestFilter(filter) {
+  requestFilter.value = filter
+  if (!visibleRequests.value.some((request) => request.id === selectedRequestId.value)) {
+    selectedRequestId.value = visibleRequests.value[0]?.id || ''
+  }
+}
+
+function moveSelection(event, request) {
+  if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key) || !visibleRequests.value.length) return
   event.preventDefault()
+  const index = visibleRequests.value.findIndex((item) => item.id === request.id)
   const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1
-  const nextRequest = requests.value[(index + direction + requests.value.length) % requests.value.length]
+  const nextRequest = visibleRequests.value[(index + direction + visibleRequests.value.length) % visibleRequests.value.length]
   const isPin = event.currentTarget.dataset.testid === 'revision-pin'
   selectedRequestId.value = nextRequest.id
   const targetId = isPin ? `revision-pin-button-${nextRequest.id}` : `revision-request-${nextRequest.id}`
@@ -260,7 +283,7 @@ onBeforeUnmount(() => {
                 @click="placePin"
               />
               <button
-                v-for="(request, index) in requests"
+                v-for="request in visibleRequests"
                 :id="`revision-pin-button-${request.id}`"
                 :key="request.id"
                 class="revision-pin"
@@ -268,13 +291,13 @@ onBeforeUnmount(() => {
                 type="button"
                 :class="{ selected: selectedRequestId === request.id, resolved: request.status === 'resolved' }"
                 :style="{ left: `${request.x * 100}%`, top: `${request.y * 100}%` }"
-                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${index + 1}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}: ${request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし')}`"
+                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${requestNumber(request)}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}: ${request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし')}`"
                 :aria-pressed="selectedRequestId === request.id"
                 :tabindex="selectedRequestId === request.id ? 0 : -1"
                 @click.stop="selectRequest(request)"
-                @keydown="moveSelection($event, index)"
+                @keydown="moveSelection($event, request)"
               >
-                {{ index + 1 }}
+                {{ requestNumber(request) }}
               </button>
               <button
                 v-if="pendingPosition"
@@ -292,10 +315,35 @@ onBeforeUnmount(() => {
         </div>
 
         <aside class="revision-requests" :aria-label="tr('这个版本的修改请求', 'Requests for this version', 'このバージョンの修正リクエスト')">
-          <h4>{{ tr('修改请求', 'Requests', 'リクエスト') }} <span>{{ requests.length }}</span></h4>
+          <div class="revision-request-heading">
+            <h4>{{ tr('修改请求', 'Requests', 'リクエスト') }} <span>{{ requests.length }}</span></h4>
+            <div v-if="artistView" class="request-filter" :aria-label="tr('筛选意见', 'Filter requests', 'リクエストを絞り込む')">
+              <button
+                class="request-filter-button"
+                :class="{ active: requestFilter === 'open' }"
+                data-testid="revision-filter-open"
+                type="button"
+                :aria-pressed="requestFilter === 'open'"
+                @click="changeRequestFilter('open')"
+              >
+                {{ tr('待处理', 'Open', '未対応') }}
+              </button>
+              <button
+                class="request-filter-button"
+                :class="{ active: requestFilter === 'all' }"
+                data-testid="revision-filter-all"
+                type="button"
+                :aria-pressed="requestFilter === 'all'"
+                @click="changeRequestFilter('all')"
+              >
+                {{ tr('全部', 'All', 'すべて') }}
+              </button>
+            </div>
+          </div>
           <p v-if="!requests.length" class="revision-empty small">{{ tr('这个版本还没有修改请求。', 'No requests on this version yet.', 'このバージョンにはまだリクエストがありません。') }}</p>
+          <p v-else-if="!visibleRequests.length" class="revision-empty small">{{ tr('当前筛选下没有意见。', 'No requests match this filter.', 'この条件に一致するリクエストはありません。') }}</p>
           <ol v-else class="revision-request-list">
-            <li v-for="(request, index) in requests" :key="request.id">
+            <li v-for="request in visibleRequests" :key="request.id">
               <button
                 :id="`revision-request-${request.id}`"
                 class="revision-list-item"
@@ -304,10 +352,10 @@ onBeforeUnmount(() => {
                 :class="{ selected: selectedRequestId === request.id, resolved: request.status === 'resolved' }"
                 :aria-current="selectedRequestId === request.id ? 'true' : undefined"
                 :tabindex="selectedRequestId === request.id ? 0 : -1"
-                @click="selectRequest(request)"
-                @keydown="moveSelection($event, index)"
+                @click="jumpToRequest(request)"
+                @keydown="moveSelection($event, request)"
               >
-                <span class="revision-list-number">{{ index + 1 }}</span>
+                <span class="revision-list-number">{{ requestNumber(request) }}</span>
                 <span class="revision-list-copy">
                   <strong>{{ request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし') }}</strong>
                   <small>{{ request.comments?.[0]?.author || tr('未知作者', 'Unknown author', '不明な作成者') }} · {{ request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応') }}</small>
@@ -374,12 +422,16 @@ onBeforeUnmount(() => {
 .revision-pin.pending { background: #242038; pointer-events: none; }
 .revision-caption { padding: .5rem .7rem; color: var(--c-muted); font-size: .72rem; overflow-wrap: anywhere; }
 .revision-requests { display: grid; gap: .6rem; padding: .75rem; }
-.revision-requests > h4, .revision-thread > h4 { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .9rem; }
-.revision-requests > h4 span { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding-inline: .25rem; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-deep); font-size: .7rem; }
+.revision-request-heading h4, .revision-thread > h4 { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .9rem; }
+.revision-request-heading h4 span { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding-inline: .25rem; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-deep); font-size: .7rem; }
 .revision-request-list, .revision-comments { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.revision-request-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.request-filter { display: inline-flex; align-items: center; gap: .3rem; }
+.request-filter-button { min-height: 32px; padding: .25rem .5rem; border: 1px solid var(--c-line); border-radius: 9px; background: var(--c-bg); color: var(--c-muted); font: inherit; font-size: .68rem; font-weight: 800; cursor: pointer; }
+.request-filter-button.active { border-color: var(--c-primary); background: var(--c-primary-soft); color: var(--c-primary-deep); }
 .revision-list-item { display: flex; align-items: flex-start; gap: .55rem; width: 100%; padding: .55rem; border: 1px solid transparent; border-radius: 10px; background: var(--c-bg-soft); color: var(--c-text); text-align: left; cursor: pointer; }
 .revision-list-item.selected { border-color: var(--c-primary); background: color-mix(in srgb, var(--c-primary-soft) 60%, var(--c-card)); }
-.revision-pin:focus-visible, .revision-list-item:focus-visible, .revision-action:focus-visible, .version-control select:focus-visible { outline: 3px solid var(--c-sky, #8bc7ed); outline-offset: 2px; }
+.revision-pin:focus-visible, .revision-list-item:focus-visible, .revision-action:focus-visible, .version-control select:focus-visible, .request-filter-button:focus-visible { outline: 3px solid var(--c-sky, #8bc7ed); outline-offset: 2px; }
 .revision-list-number { display: grid; place-items: center; flex: 0 0 1.55rem; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary-deep); font-size: .72rem; font-weight: 900; }
 .revision-list-copy { display: grid; min-width: 0; gap: .18rem; }
 .revision-list-copy strong { font-size: .76rem; overflow-wrap: anywhere; }
