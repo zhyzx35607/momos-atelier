@@ -24,6 +24,8 @@ export function guardRoute(to) {
   if (to.name === 'journal-editor' && to.params.id && !/^local-[a-z0-9-]+$/.test(to.params.id)) return { name: 'journal-editor', replace: true }
 }
 export function scrollBehavior(to, from, saved) {
+  if (to.hash && to.name === 'delivery-gallery') return false
+  if (to.hash) return { el: to.hash, top: 24 }
   if (saved) return saved
   if (to.path === from.path && to.name === 'works') return false
   return { top: 0 }

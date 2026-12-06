@@ -1,23 +1,111 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { createZip, getDelivery } from './store.js'
+import { getClientShortlist, saveShortlistDraft, submitShortlist } from '../client-shortlists/store.js'
 import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
 const delivery = ref(null)
 const notice = ref('')
+const shortlist = ref(null)
+const selectedArtworkIds = ref([])
+const shortlistNote = ref('')
+const onlySelected = ref(false)
 const isPreview = computed(() => route.query.preview === '1')
 const project = computed(() => briefs.find((brief) => brief.id === route.params.id) ?? null)
 const visibleDelivery = computed(() => delivery.value && (delivery.value.published || isPreview.value) ? delivery.value : null)
+const shortlistEnabled = computed(() => Boolean(visibleDelivery.value && !isPreview.value))
+const displayedDeliverables = computed(() => visibleDelivery.value?.deliverables.filter((file) => (
+  !onlySelected.value || selectedArtworkIds.value.includes(file.id)
+)) || [])
 
 function loadDelivery() {
-  delivery.value = getDelivery(String(route.params.id ?? ''))
+  const projectId = String(route.params.id ?? '')
+  delivery.value = getDelivery(projectId)
+  if (delivery.value?.published && !isPreview.value) {
+    shortlist.value = getClientShortlist(projectId, projectId)
+    const currentArtworkIds = new Set(delivery.value.deliverables.map((file) => file.id))
+    selectedArtworkIds.value = shortlist.value?.draft?.items
+      ?.map((item) => item.artworkId)
+      .filter((id) => currentArtworkIds.has(id)) || []
+    shortlistNote.value = shortlist.value?.draft?.note || ''
+  } else {
+    shortlist.value = null
+    selectedArtworkIds.value = []
+    shortlistNote.value = ''
+  }
 }
 
-watch(() => route.params.id, loadDelivery, { immediate: true })
+watch(() => [route.params.id, route.query.preview], loadDelivery, { immediate: true })
+async function locateArtwork(hash) {
+  if (!hash) return
+  await nextTick()
+  document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+watch(() => route.hash, locateArtwork)
+onMounted(() => locateArtwork(route.hash))
+
+function toggleArtwork(file, event) {
+  const selected = event.target.checked
+  selectedArtworkIds.value = selected
+    ? [...new Set([...selectedArtworkIds.value, file.id])]
+    : selectedArtworkIds.value.filter((id) => id !== file.id)
+}
+
+function shortlistedItems() {
+  const selected = new Set(selectedArtworkIds.value)
+  return (visibleDelivery.value?.deliverables || [])
+    .filter((file) => selected.has(file.id))
+    .map((file) => ({
+      artworkId: file.id,
+      name: file.title || file.name,
+      versionId: file.versionId || file.id,
+      versionLabel: file.versionLabel || file.versionId || file.id,
+    }))
+}
+
+function saveShortlist() {
+  if (!shortlistEnabled.value) return
+  const projectId = String(route.params.id)
+  saveShortlistDraft({
+    projectId,
+    galleryId: projectId,
+    clientName: project.value?.clientName || '',
+    items: shortlistedItems(),
+    note: shortlistNote.value,
+  })
+  shortlist.value = getClientShortlist(projectId, projectId)
+  notice.value = tr('选片草稿已保存，可随时重新打开继续选择。', 'Your shortlist draft is saved and ready to reopen.', '選択リストの下書きを保存しました。いつでも再開できます。')
+}
+
+function sendShortlist() {
+  if (!shortlistEnabled.value) return
+  const items = shortlistedItems()
+  if (!items.length) {
+    notice.value = tr('请至少选择一件作品，再提交选片单。', 'Select at least one artwork before submitting.', '作品を1点以上選んでから送信してください。')
+    return
+  }
+  const projectId = String(route.params.id)
+  const input = {
+    projectId,
+    galleryId: projectId,
+    clientName: project.value?.clientName || '',
+    items,
+    note: shortlistNote.value,
+  }
+  saveShortlistDraft(input)
+  const submission = submitShortlist(input)
+  if (!submission) {
+    notice.value = tr('选片单暂时无法提交，请稍后重试。', 'The shortlist could not be submitted. Please try again.', '選択リストを送信できませんでした。もう一度お試しください。')
+    return
+  }
+  shortlist.value = getClientShortlist(projectId, projectId)
+  notice.value = tr('选片单已提交，艺术家可以查看你确认的作品。', 'Your shortlist is submitted for the artist to review.', '選択リストを送信しました。アーティストが確認できます。')
+}
 
 function formatBytes(value) {
   const size = Number(value) || 0
@@ -73,14 +161,38 @@ function downloadAll() {
       </div>
     </header>
 
+    <section v-if="shortlistEnabled" class="gallery-shortlist clay-card" data-testid="client-shortlist" aria-labelledby="shortlist-heading">
+      <div class="shortlist-heading">
+        <div>
+          <span class="delivery-kicker">{{ tr('客户选片', 'CLIENT SHORTLIST', '作品選択') }}</span>
+          <h2 id="shortlist-heading">{{ tr('挑选心仪作品', 'Choose your favorite artworks', 'お気に入りの作品を選ぶ') }}</h2>
+        </div>
+        <strong data-testid="shortlist-count">{{ tr(`已选 ${selectedArtworkIds.length} 件`, `${selectedArtworkIds.length} selected`, `${selectedArtworkIds.length} 点選択`) }}</strong>
+      </div>
+      <label class="shortlist-filter"><input v-model="onlySelected" data-testid="shortlist-only-selected" type="checkbox" /> {{ tr('只看已选作品', 'Show selected artworks only', '選択した作品のみ表示') }}</label>
+      <label class="shortlist-note" for="shortlist-note">{{ tr('给艺术家的整体备注', 'Note for the artist', 'アーティストへのメモ') }}
+        <textarea id="shortlist-note" v-model="shortlistNote" data-testid="shortlist-note" maxlength="2000" rows="3" :placeholder="tr('写下整体偏好或需要留意的内容…', 'Share overall preferences or anything the artist should know…', '全体の希望や伝えておきたいことを記入…')"></textarea>
+      </label>
+      <div class="shortlist-actions">
+        <button class="shortlist-save" data-testid="shortlist-save" type="button" @click="saveShortlist">{{ tr('保存草稿', 'Save draft', '下書きを保存') }}</button>
+        <button class="shortlist-submit" data-testid="shortlist-submit" type="button" @click="sendShortlist">{{ tr('提交最终选片单', 'Submit final shortlist', '選択リストを送信') }}</button>
+      </div>
+      <p v-if="shortlist?.submissions?.length" class="shortlist-history" data-testid="shortlist-history">
+        {{ tr(`已提交 ${shortlist.submissions.length} 次，最近一次包含 ${shortlist.submissions.at(-1).items.length} 件作品。`, `${shortlist.submissions.length} submission(s); the latest contains ${shortlist.submissions.at(-1).items.length} artwork(s).`, `${shortlist.submissions.length} 回送信済み。最新は ${shortlist.submissions.at(-1).items.length} 点です。`) }}
+      </p>
+    </section>
     <div class="gallery-items">
-      <article v-for="(file, index) in visibleDelivery.deliverables" :key="file.id" class="gallery-item clay-card">
+      <article v-for="(file, index) in displayedDeliverables" :id="`artwork-${file.id}`" :key="file.id" class="gallery-item clay-card">
         <div class="gallery-artwork">
           <img v-if="file.type.startsWith('image/')" :src="file.dataUrl" :alt="file.title || file.name" />
           <div v-else class="non-image-artwork" aria-hidden="true">✧</div>
         </div>
         <div class="gallery-item-copy">
           <span class="gallery-number">{{ String(index + 1).padStart(2, '0') }}</span>
+          <label v-if="shortlistEnabled" class="gallery-shortlist-choice">
+            <input :checked="selectedArtworkIds.includes(file.id)" :data-testid="`shortlist-artwork-${file.id}`" type="checkbox" @change="toggleArtwork(file, $event)" />
+            {{ tr('加入选片单', 'Add to shortlist', '選択リストに追加') }}
+          </label>
           <h2>{{ file.title || file.name }}</h2>
           <p class="gallery-filename">{{ file.name }} <span>· {{ formatBytes(file.size) }}</span></p>
           <p v-if="file.note" class="gallery-item-note">{{ file.note }}</p>
@@ -122,6 +234,20 @@ function downloadAll() {
 .gallery-download-all button:hover, .original-download:hover { filter: brightness(.97); transform: translateY(-1px); }
 .gallery-download-all span { color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .gallery-items { display: grid; gap: 1.1rem; }
+.gallery-shortlist { display: grid; gap: .85rem; margin-bottom: 1.1rem; }
+.shortlist-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.shortlist-heading h2 { margin: .25rem 0 0; font-size: clamp(1.25rem, 3vw, 1.7rem); }
+.shortlist-heading strong { color: var(--c-primary-deep); white-space: nowrap; }
+.shortlist-filter, .gallery-shortlist-choice { display: inline-flex; align-items: center; gap: .5rem; color: var(--c-text); font-weight: 800; }
+.shortlist-note { display: grid; gap: .4rem; font-size: .84rem; font-weight: 850; }
+.shortlist-note textarea { width: 100%; min-height: 84px; padding: .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg-soft); color: var(--c-text); font: inherit; resize: vertical; }
+.shortlist-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.shortlist-actions button { min-height: 44px; padding: .65rem 1.15rem; border: 0; border-radius: 999px; font: inherit; font-weight: 900; cursor: pointer; }
+.shortlist-save { background: var(--c-bg-soft); color: var(--c-primary-deep); }
+.shortlist-submit { background: var(--c-primary); color: white; }
+.shortlist-history { margin: 0; color: var(--c-muted); font-size: .82rem; }
+.gallery-shortlist-choice { margin: 0 0 .5rem; font-size: .82rem; }
+.gallery-item[id] { scroll-margin-top: 1.5rem; }
 .gallery-revision-review { margin-top: 2rem; }
 .gallery-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); overflow: hidden; }
 .gallery-artwork { display: grid; min-width: 0; min-height: 300px; place-items: center; padding: clamp(.7rem, 2vw, 1.2rem); background: var(--c-bg-soft); }

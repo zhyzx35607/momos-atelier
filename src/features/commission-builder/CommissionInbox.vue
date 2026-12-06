@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import { getPortal } from '../client-portal/store.js'
+import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
 import RevisionPinBoard from '../revision-pins/RevisionPinBoard.vue'
 
 const props = defineProps({
@@ -189,6 +190,10 @@ function saveMilestones(briefId, milestones) {
           :author="tr('艺术家', 'Artist', 'アーティスト')"
           :project-label="brief.clientName || brief.name || brief.id"
           artist-view
+        />
+        <ClientShortlistPanel
+          :brief-id="brief.id"
+          :project-label="brief.clientName || brief.name || brief.id"
         />
       </article>
     </div>

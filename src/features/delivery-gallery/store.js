@@ -33,16 +33,19 @@ function dataUrlBytes(dataUrl) {
 }
 
 function normalizeFile(file = {}, index = 0) {
+  const id = String(file.id || `file-${index + 1}`)
   const dataUrl = String(file.dataUrl ?? '')
   const measuredSize = dataUrl ? dataUrlBytes(dataUrl).byteLength : 0
   const suppliedSize = Number(file.size)
   return {
-    id: String(file.id || `file-${index + 1}`),
+    id,
     name: String(file.name || `artwork-${index + 1}`),
     type: String(file.type || 'application/octet-stream'),
     size: Number.isFinite(suppliedSize) && suppliedSize >= 0 ? suppliedSize : measuredSize,
     dataUrl,
     source: String(file.source || 'upload'),
+    versionId: String(file.versionId || id),
+    versionLabel: String(file.versionLabel || file.versionId || id),
   }
 }
 
@@ -102,6 +105,8 @@ function normalizeDeliverable(file = {}, index = 0) {
     type: normalized.type,
     size: normalized.size,
     dataUrl: normalized.dataUrl,
+    versionId: normalized.versionId,
+    versionLabel: normalized.versionLabel,
     title: String(file.title || normalized.name),
     note: String(file.note ?? ''),
   }

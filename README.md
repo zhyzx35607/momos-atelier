@@ -1,98 +1,87 @@
 # 饿饿的云端画室 · Momo's Atelier
 
-> **二次元插画师个人作品集与手帐博客（Vue 3 + Vite + Claymorphism）**
-> *An interactive kawaii-pastel portfolio & visual-diary blog built with Vue 3, Vite, and scroll-driven storytelling.*
+基于 Vue 3 与 Vite 构建的插画作品集、手帐博客和创作工作台。画室可以整理委托、审阅作品版本、准备客户画廊，并让客户提交明确的作品选片单。
 
----
+## 功能亮点
 
-## ✨ 视觉与交互亮点 / Highlights
+- **长卷式作品集**：首页以天空、云层、空中画廊和梦境之海串起插画故事；作品页支持类别筛选和作品详情查看。
+- **手帐与画室主题**：维护博客文章，在白昼与梦境夜主题之间切换；页面动画遵守减少动态效果偏好。
+- **委托工作台**：收集客户需求、计算参考估价、维护报价和项目进度。
+- **客户画廊与选片单**：客户可在已发布的画廊中勾选作品、保存草稿、填写整体备注并明确提交；再次提交会保留前次快照。艺术家可在项目卡片中核对清单、定位作品、下载 CSV 或打印。
+- **作品审阅与交付**：按画面位置记录修改意见、对比作品版本、整理交付文件并生成可下载的画廊。
+- **作品预览工具**：上传作品，调整尺寸、格式和水印，预览并导出。
 
-### 中文
-- **长卷滚动叙事首页**：天空 → 穿过云层 → 空中画廊 → 梦境之海 → 海底画室，伴随 **3D 翻页穿越转场** 与随滚动绘制的 **描线画笔**。
-- **可交互梦境之海（`SeaRipple.vue`）**：基于高度场的水波模拟，支持鼠标划过泛起涟漪、静置自动落雨滴与离屏休眠。
-- **Artwork Review**：上传 WIP 图像，在准确位置放置可编辑批注，标记已处理，并导出/导入包含图像的便携审阅包与可打印审阅单。数据保存在当前设备；分享需要手动传送导出的文件，不会生成托管的公开链接。
-- **颜料泼洒昼夜主题切换**：白昼（Sakura Pastel）与梦境夜（Dreamy Night）双主题，切换时通过 Web Animations + `clip-path` 从按钮处泼墨扩散，`localStorage` 持久化记忆。
-- **拍立得作品画廊（`WorksView.vue`）**：多标签过滤（原创 / 同人 / 场景 / 少女 / 猫咪）、3D 视差倾斜卡片与程序化 SVG 插画占位引擎（`WorkArt.vue`）。
-- **全站微交互与无障碍**：Canvas 樱花飘落、光标星尘轨迹、逐字弹簧弹入（`StaggerText.vue`），全面遵守 `prefers-reduced-motion` 并响应式适配至 `375px`。
+## 安装与运行
 
-### English
-- **Scroll-Driven Long-Scroll Narrative**: Sky → Cloud Layers → Floating Gallery → Dream Sea → Underwater Atelier with 3D page-turn transitions and a scroll-synced pen trail.
-- **Interactive Dream Sea**: Real-time height-field water ripple simulation responding to pointer movement, idle raindrops, and offscreen sleep optimization.
-- **Artwork Review**: Upload a work in progress, pin editable notes to exact image areas, track addressed requests, and export/import a portable bundle or printable review sheet. Boards stay on this device; sharing means manually sending the exported file, with no hosted public link.
-- **Paint-Splash Theme Switcher**: Seamless Day (Sakura Pastel) / Night (Dreamy Indigo) toggle using Web Animations & `clip-path`, persisted in `localStorage`.
-- **Polaroid Gallery & Journal Blog**: Tag-based portfolio filtering, 3D tilt cards, procedural SVG artwork placeholders, and a notebook-lined blog with timeline & gear inventory.
-- **Accessible Motion**: All animations respect `prefers-reduced-motion` and scale cleanly down to `375px` viewports.
-
----
-
-## 🎨 设计系统令牌 / Design System Tokens
-
-完整规范见 [`design-system/MASTER.md`](design-system/MASTER.md)（Claymorphism + Kawaii Pastel）。
-
-| Token | Day (白昼主题) | Night (梦境夜) | Role |
-| --- | --- | --- | --- |
-| `--c-bg` | `#FFF5F7` | `#2B2440` | Primary Canvas Background |
-| `--c-bg-soft` | `#F4F1FA` | `#342C4D` | Secondary Surface / Footer |
-| `--c-card` | `#FFFFFF` | `#3D3458` | Claymorphic Card Surface |
-| `--c-primary` | `#FF8FAB` | `#FF9EBB` | Sakura Pink Accent |
-| `--c-secondary` | `#C8B6E2` | `#9D8CC7` | Lavender Secondary Accent |
-| `--c-text` | `#4A4458` | `#F2EDF9` | High-Contrast Body Text |
-
----
-
-## 🚀 快速开始 / Quick Start
+需要 Node.js 22 和 npm。在仓库根目录运行：
 
 ```bash
-# 安装依赖 / Install dependencies
-npm install
+# 安装项目依赖
+npm ci
 
-# 本地开发 / Start dev server (http://localhost:5173)
+# 启动本地开发服务（地址会显示在终端中）
 npm run dev
 
-# 代码规范检查 / Run ESLint
+# 检查代码、类型和测试
 npm run lint
+npm run typecheck
+npm test
 
-# 生产构建 / Build for production (dist/)
+# 构建可部署版本
 npm run build
-npm run preview
-
-# Focused artwork review checks
-npm run smoke:artwork-revisions
-
-# End-to-end commission pricing, submission, download, and inbox check
-npm run smoke:commission-builder
 ```
 
-## 🖌️ 委托需求与估价 / Commission briefs and estimates
+在画室工作台创建或选择项目，打开“准备交付”，添加作品并发布客户画廊。客户通过 `/delivery/项目编号` 打开画廊；艺术家可在工作台对应项目卡片中查看已提交的选片单。
 
-- Choose **Commission** to build a brief, see the live estimate, and download a Markdown copy.
-- Follow the **Artist workspace · Commission inbox** link to edit public prices and review submissions as New, Discussing, or Accepted.
-- Prices, settings, and briefs stay in the current browser's local storage. An estimate is a discussion aid; it becomes a quote only after the artist reviews the request and sends one.
+针对性检查命令：
 
-Pricing setup → client submission → owner review works as a complete local demo without a payment provider or server account.
+```bash
+# 运行完整浏览器端到端检查
+npm run test:e2e
 
----
+# 检查委托估价、提交和工作台收件流程
+npm run smoke:commission-builder
 
-## 📁 目录结构 / Project Structure
+# 检查作品修改意见的版本固定行为
+npm run smoke:artwork-revisions
+```
+
+## 本地数据说明
+
+当前版本是静态单页应用，委托、画廊和选片数据保存在当前浏览器的本地存储中。客户与艺术家在同一浏览器配置文件中使用共享链接时，可在本机的画廊和工作台之间核对数据；跨设备或跨浏览器同步需要后端存储服务，当前版本不提供该服务。未发布的画廊不会显示客户画廊内容。
+
+## 设计系统
+
+完整颜色、字体、间距和组件规范见 [`design-system/MASTER.md`](design-system/MASTER.md)。主要主题令牌如下：
+
+| 令牌 | 白昼主题 | 梦境夜主题 | 用途 |
+| --- | --- | --- | --- |
+| `--c-bg` | `#FFF5F7` | `#2B2440` | 页面背景 |
+| `--c-bg-soft` | `#F4F1FA` | `#342C4D` | 次级背景 |
+| `--c-card` | `#FFFFFF` | `#3D3458` | 卡片表面 |
+| `--c-primary` | `#FF8FAB` | `#FF9EBB` | 樱花粉强调色 |
+| `--c-secondary` | `#C8B6E2` | `#9D8CC7` | 薰衣草紫辅助色 |
+| `--c-text` | `#4A4458` | `#F2EDF9` | 正文文字 |
+
+## 主要目录
 
 ```text
 momos-atelier/
-├── design-system/MASTER.md     # Claymorphism + Kawaii Pastel 设计系统文档
-├── public/                     # 静态图标与 favicon
+├── design-system/                 # 设计系统规范
+├── public/                        # 图标与示例素材
 ├── src/
-│   ├── components/             # NavBar / PolaroidCard / WorkArt / SeaRipple / SakuraFall / PageTurn 等
-│   ├── data/                   # works.js（作品集数据）与 posts.js（手帐博客数据）
-│   ├── directives/             # v-reveal（滚动入场）与 v-parallax（多层视差）
-│   ├── router/index.js         # Vue Router（history 模式 + 动态页面 meta）
-│   └── views/                  # HomeView / WorksView / BlogView / BlogDetailView / AboutView
-├── .github/workflows/ci.yml    # GitHub Actions (ESLint + Vite build)
-├── eslint.config.js
-└── vite.config.js
+│   ├── components/                # 全站共享界面组件
+│   ├── data/                      # 作品集与手帐内容
+│   ├── features/                  # 委托、画廊、审阅、交付等功能
+│   ├── router/                    # 页面路由
+│   └── views/                     # 作品集、博客及介绍页面
+├── e2e/                           # 浏览器端到端流程
+└── .github/workflows/ci.yml       # 持续集成检查
 ```
 
----
+## 静态站点部署
 
-## 🌐 Nginx 部署示例 / Deployment
+生产文件由 `npm run build` 生成在 `dist/`。部署到 Nginx 时，可将站点根目录指向该目录，并为单页路由回退到 `index.html`：
 
 ```nginx
 server {
@@ -112,8 +101,6 @@ server {
 }
 ```
 
----
+## 开源协议
 
-## 📄 开源协议 / License
-
-[MIT License](LICENSE)
+本项目采用 [MIT 协议](LICENSE)。
