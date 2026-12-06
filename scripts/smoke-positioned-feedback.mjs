@@ -10,8 +10,8 @@ const port = Number(process.env.POSITIONED_FEEDBACK_PORT || 4191)
 const origin = `http://127.0.0.1:${port}`
 const appUrl = `${origin}/momos-atelier/`
 const clientName = 'Positioned Feedback Smoke Client'
-const comment = 'Move the highlight slightly left of the flower.'
-const secondComment = 'Soften the shadow near the edge.'
+const comment = '请把高光稍微移到花朵左侧。'
+const secondComment = '请柔化边缘附近的阴影。'
 const clickPoint = { x: 0.36, y: 0.43 }
 const firstArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v1.svg', import.meta.url)))
 const secondArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v2.svg', import.meta.url)))
@@ -110,7 +110,7 @@ try {
   await page.getByTestId('commission-deadline').selectOption('standard')
   await page.getByTestId('commission-name').fill(clientName)
   await page.getByTestId('commission-email').fill('revision-pin-smoke@example.test')
-  await page.getByTestId('commission-idea').fill('A flower in a quiet garden with one soft highlight.')
+  await page.getByTestId('commission-idea').fill('安静花园里的一朵花，带有一处柔和的高光。')
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
 
