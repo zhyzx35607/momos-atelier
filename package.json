@@ -16,6 +16,7 @@
     "smoke:commission-quotes": "playwright test e2e/commission-quotes.spec.js --project=desktop-chromium",
     "smoke:artwork-revisions": "ARTWORK_REVISION_SMOKE=1 playwright test e2e/artwork-revisions.spec.js --project=desktop-chromium",
     "smoke:artwork-palettes": "node scripts/smoke-artwork-palettes.mjs",
+    "smoke:image-feedback": "node scripts/smoke-image-feedback.mjs",
     "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",
     "smoke:revision-pins": "npm run smoke:positioned-feedback"
   },

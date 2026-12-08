@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { CLIENT_PORTAL_KEY, portals } from '../client-portal/store.js'
+import { CLIENT_PORTAL_KEY, getPortal, portals, sendQuote } from '../client-portal/store.js'
 import {
   addArtworkVersion,
   addRevisionComment,
@@ -10,7 +10,7 @@ import {
   setRevisionStatus,
 } from './store.js'
 
-const briefId = 'commission-positioned-feedback'
+const briefId = 'commission-image-feedback'
 
 beforeEach(() => {
   localStorage.removeItem(CLIENT_PORTAL_KEY)
@@ -18,6 +18,19 @@ beforeEach(() => {
 })
 
 describe('positioned feedback store', () => {
+  it('keeps project details intact and bounds relative coordinates', () => {
+    sendQuote({ id: briefId, clientName: '客户' }, { title: '委托报价', estimate: 300 })
+    addArtworkVersion(briefId, { id: 'draft-1', label: '初稿' })
+
+    addRevisionRequest(briefId, 'missing-version', 0.5, 0.5, '不应保存', '客户')
+    addRevisionRequest(briefId, 'draft-1', 1.5, -0.25, '调整画面', '客户')
+
+    const review = getRevisionReview(briefId)
+    expect(review.requests).toHaveLength(1)
+    expect(review.requests[0]).toMatchObject({ versionId: 'draft-1', x: 1, y: 0 })
+    expect(getPortal(briefId).quote).toMatchObject({ title: '委托报价', estimate: 300, status: 'sent' })
+  })
+
   it('keeps comments tied to their artwork version and persists replies and completion', () => {
     addArtworkVersion(briefId, { id: 'draft-1', label: '初稿', image: { name: 'draft.png' } })
     addArtworkVersion(briefId, { id: 'draft-2', label: '修订稿', image: { name: 'revision.png' } })

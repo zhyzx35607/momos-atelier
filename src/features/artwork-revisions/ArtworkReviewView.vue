@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { briefs } from '../commission-builder/store.js'
-import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
-import { getRevisionReview, addArtworkVersion, addRevisionRequest, setRevisionStatus } from '../positioned-feedback/store.js'
+import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
+import { getRevisionReview, addArtworkVersion, addRevisionRequest, setRevisionStatus } from '../image-pin-feedback/store.js'
 import { tr } from '../../i18n.js'
 import { BOARD_KEY } from './board.js'
 
