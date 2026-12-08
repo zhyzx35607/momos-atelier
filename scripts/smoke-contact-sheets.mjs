@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -82,10 +82,18 @@ function pdfText(pdfPath) {
 }
 
 function imageHashes(boardValue) {
-  return JSON.parse(boardValue).assets.map(({ id, dataUrl }) => ({
-    id,
-    sha256: createHash('sha256').update(Buffer.from(dataUrl.split(',')[1], 'base64')).digest('hex'),
-  }))
+  return JSON.parse(boardValue).assets.map(({ id, dataUrl }) => {
+    const separator = dataUrl.indexOf(',')
+    assert.ok(separator > 0, `${id} 保存为有效的图片 data URL`)
+    const metadata = dataUrl.slice(0, separator)
+    const payload = dataUrl.slice(separator + 1)
+    const bytes = /;base64(?:;|$)/iu.test(metadata)
+      ? Buffer.from(payload, 'base64')
+      : Buffer.from(decodeURIComponent(payload), 'utf8')
+    assert.equal(metadata.slice(5).split(';', 1)[0], 'image/png', `${id} 的保存内容为 PNG`)
+    assert.deepEqual(bytes.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), `${id} 包含 PNG 源字节签名`)
+    return { id, sha256: createHash('sha256').update(bytes).digest('hex') }
+  })
 }
 
 function pageCount(pdfPath) {
@@ -158,8 +166,11 @@ try {
   await waitForApp(app.server, app.getOutput)
 
   // 完整 Chromium 带内置 PDF 查看器；默认 headless shell 无法打开 PDF。
-  // CI 的工作区 TMPDIR 较长，Chromium 的配置目录会导致 Unix socket 路径超限。
-  browserTemp = await mkdtemp('/tmp/momo-cs-')
+  // Chromium 将配置目录放在 TMPDIR。经 /proc/self/cwd 访问可保持路径短，
+  // 同时让 Chromium 配置与 PDF 留在仓库内，退出时统一清理。
+  process.chdir(root)
+  assert.equal(await realpath('/proc/self/cwd'), await realpath(root), '临时目录的真实位置位于仓库工作区')
+  browserTemp = await mkdtemp('/proc/self/cwd/.contact-sheet-chromium-')
   process.env.TMPDIR = browserTemp
   browser = await chromium.launch({
     channel: 'chromium',
@@ -233,12 +244,15 @@ try {
   await page.getByRole('button', { name: `将 ${editedTitle} 下移` }).click()
   assert.equal(await items.nth(2).getByTestId('sheet-item-title').inputValue(), editedTitle, '排序按钮会移动对应作品')
   assert.equal(await items.nth(2).getByTestId('sheet-item-note').inputValue(), editedNote, '排序后保留该作品备注')
-  assert.equal(await items.nth(2).locator('.item-print-title').textContent(), editedTitle, '打印副本同步显示编辑后的作品标题')
-  assert.equal(await items.nth(2).locator('.item-print-note').textContent(), editedNote, '打印副本同步显示编辑后的作品备注')
+  await items.nth(2).dragTo(items.nth(3))
+  assert.equal(await items.nth(3).getByTestId('sheet-item-title').inputValue(), editedTitle, '真实拖放会移动对应作品')
+  assert.equal(await items.nth(3).getByTestId('sheet-item-note').inputValue(), editedNote, '拖放排序后保留该作品备注')
+  assert.equal(await items.nth(3).locator('.item-print-title').textContent(), editedTitle, '打印副本同步显示编辑后的作品标题')
+  assert.equal(await items.nth(3).locator('.item-print-note').textContent(), editedNote, '打印副本同步显示编辑后的作品备注')
   const dimensionsInBrowser = await page.locator('.sheet-item img').evaluateAll((images) =>
     images.map((image) => [image.naturalWidth, image.naturalHeight]),
   )
-  const reorderedDimensions = [dimensions[1], dimensions[2], dimensions[0], ...dimensions.slice(3)]
+  const reorderedDimensions = [dimensions[1], dimensions[2], dimensions[3], dimensions[0], ...dimensions.slice(4)]
   assert.deepEqual(dimensionsInBrowser, reorderedDimensions, '浏览器按新顺序读取了十一张不同宽高比的原图')
 
   scratch = await mkdtemp(join(root, '.contact-sheet-smoke-'))

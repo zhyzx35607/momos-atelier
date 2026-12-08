@@ -27,3 +27,5 @@ test-results
 *.sw?
 
 docs/verification/watermarked-previews/
+# Node compile caches are generated artifacts and can embed dependency text.
+.task-*/node-compile-cache/
