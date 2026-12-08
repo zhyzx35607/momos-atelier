@@ -8,8 +8,9 @@ export function amountToCents(value) {
   const text = String(value ?? '').trim()
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text)
   if (!match) return 0
-  const cents = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'))
-  return Number.isSafeInteger(cents) ? cents : 0
+  const cents = BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0') || '0')
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('报价金额超出安全整数范围')
+  return Number(cents)
 }
 
 function nonnegativeInteger(value) {

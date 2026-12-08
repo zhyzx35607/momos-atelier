@@ -34,6 +34,12 @@ describe('commission quote model', () => {
     expect(amountToCents('19.9')).toBe(1990)
   })
 
+  it('accepts the largest exact amount and rejects values beyond safe integer cents', () => {
+    expect(amountToCents('90071992547409.91')).toBe(Number.MAX_SAFE_INTEGER)
+    expect(() => amountToCents('90071992547409.92')).toThrow(RangeError)
+    expect(() => calculateQuote({ items: [{ quantity: 2, unitPriceCents: Number.MAX_SAFE_INTEGER }] })).toThrow(RangeError)
+  })
+
   it('saves the draft and keeps each generated version as its own snapshot', () => {
     const firstDraft = {
       currency: 'CNY',

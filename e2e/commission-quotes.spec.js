@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test('creates itemized quote versions, prints PDF, and keeps old quote snapshots', async ({ page }) => {
+test('creates itemized quote versions, prints PDF, and keeps old quote snapshots', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
   test.skip(test.info().project.name !== 'desktop-chromium', 'PDF output is checked in desktop Chromium.')
 
   await page.goto('./#/commission-inbox')
@@ -31,7 +32,7 @@ test('creates itemized quote versions, prints PDF, and keeps old quote snapshots
   await expect(page.getByTestId('quote-print-document')).toContainText('第 1 版')
   await expect(page.getByTestId('quote-print-document')).toContainText('¥2,500.00')
   await expect(page.getByTestId('quote-print-document')).toContainText('包含两轮小幅修改')
-  const firstPdf = await page.pdf({ format: 'A4', printBackground: true })
+  const firstPdf = await page.pdf({ path: testInfo.outputPath('quote-v1.pdf'), format: 'A4', printBackground: true })
   expect(firstPdf.subarray(0, 5).toString()).toBe('%PDF-')
 
   await page.getByRole('link', { name: '返回报价编辑' }).click()
@@ -51,4 +52,12 @@ test('creates itemized quote versions, prints PDF, and keeps old quote snapshots
   await expect(page.getByTestId('quote-print-document')).toContainText('第 1 版')
   await expect(page.getByTestId('quote-print-document')).toContainText('¥2,500.00')
   await expect(page.getByTestId('quote-print-document')).toContainText('包含两轮小幅修改')
+
+  await page.getByRole('link', { name: '返回报价编辑' }).click()
+  await page.getByRole('link', { name: /返回委托工作台/ }).click()
+  const latestQuoteLink = page.locator('[data-testid^="quote-print-latest-"]')
+  await expect(latestQuoteLink).toContainText('打印第 2 版报价单')
+  await latestQuoteLink.click()
+  await expect(page.getByTestId('quote-print-document')).toContainText('第 2 版')
+  await expect(page.getByTestId('quote-print-document')).toContainText('¥2,600.00')
 })

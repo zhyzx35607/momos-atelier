@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import { getPortal } from '../client-portal/store.js'
+import { getQuoteVersions } from '../commission-quotes/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 
@@ -21,6 +22,7 @@ const filters = [
 ]
 const activeFilter = ref('new')
 const visibleBriefs = computed(() => props.briefs.filter(brief => (brief.status || 'new') === activeFilter.value))
+const latestQuotes = computed(() => new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null])))
 
 function statusLabel(status) {
   const match = filters.find(filter => filter.id === status)
@@ -180,6 +182,14 @@ function saveMilestones(briefId, milestones) {
           <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
             {{ tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
           </RouterLink>
+          <RouterLink
+            v-if="latestQuotes.get(brief.id)"
+            class="delivery-link quote-print-link"
+            :to="`/commission-quotes/${encodeURIComponent(brief.id)}/print/${encodeURIComponent(latestQuotes.get(brief.id).id)}`"
+            :data-testid="`quote-print-latest-${brief.id}`"
+          >
+            {{ tr(`打印第 ${latestQuotes.get(brief.id).version} 版报价单`, `Print quote v${latestQuotes.get(brief.id).version}`, `見積書第${latestQuotes.get(brief.id).version}版を印刷`) }} →
+          </RouterLink>
         </div>
         <time v-if="brief.createdAt" class="brief-date" :datetime="brief.createdAt">{{ tr('收到', 'Received', '受信') }} · {{ dateLabel(brief.createdAt) }}</time>
         <ArtistQuoteControls
@@ -222,6 +232,7 @@ function saveMilestones(briefId, milestones) {
 .brief-card { padding: clamp(1rem, 3vw, 1.5rem); }
 .brief-topline, .brief-bottomline, .brief-client { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .quote-link { background: var(--c-primary-soft); }
+.quote-print-link { background: var(--c-secondary-soft); }
 .brief-client { justify-content: start; min-width: 0; }
 .brief-avatar { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; flex: 0 0 auto; border-radius: 50%; background: var(--c-secondary-soft); color: var(--c-primary-deep); font-family: var(--font-heading); font-size: 1.15rem; }
 .brief-client h3 { font-size: 1.1rem; }
