@@ -11,7 +11,7 @@ import {
   openRevisionCount,
   saveRevisionReview,
   setRevisionStatus,
-} from './store.js'
+} from '../image-pin-feedback/store.js'
 
 const props = defineProps({
   briefId: { type: String, required: true },

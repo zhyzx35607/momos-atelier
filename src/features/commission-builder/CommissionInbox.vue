@@ -5,7 +5,7 @@ import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import { getPortal } from '../client-portal/store.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
-import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
+import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },

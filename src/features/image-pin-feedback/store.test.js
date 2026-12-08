@@ -10,7 +10,7 @@ import {
   setRevisionStatus,
 } from './store.js'
 
-const briefId = 'commission-positioned-feedback'
+const briefId = 'commission-image-feedback'
 
 beforeEach(() => {
   localStorage.removeItem(CLIENT_PORTAL_KEY)
