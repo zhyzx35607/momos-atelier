@@ -12,6 +12,7 @@ const router = useRouter()
 const filters = Object.keys(workCategories)
 const active = ref('all')
 const selectedId = ref(null)
+const contactSheetIds = ref([])
 const locale = computed(() => activeLocale.value)
 const filtered = computed(() => filterWorks(works, active.value))
 const selected = computed(() => works.find((work) => work.id === selectedId.value) ?? null)
@@ -33,6 +34,14 @@ function closeWork() {
 function selectRelated(id) {
   selectedId.value = id
   router.replace({ query: { ...route.query, work: id } })
+}
+function toggleContactSheetWork(id) {
+  contactSheetIds.value = contactSheetIds.value.includes(id)
+    ? contactSheetIds.value.filter((selectedWorkId) => selectedWorkId !== id)
+    : [...contactSheetIds.value, id]
+}
+function openContactSheet() {
+  router.push({ path: '/contact-sheet', query: { ids: contactSheetIds.value.join(',') } })
 }
 
 watch(() => route.query.work, syncFromRoute, { immediate: true })
@@ -56,8 +65,27 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
       </button>
     </div>
 
+    <section class="contact-sheet-entry" aria-label="选图册">
+      <div>
+        <strong>制作客户选图册</strong>
+        <p>已选 {{ contactSheetIds.length }} 幅作品</p>
+      </div>
+      <div class="contact-sheet-actions">
+        <button class="btn-pill" type="button" data-testid="create-contact-sheet" :disabled="!contactSheetIds.length" @click="openContactSheet">
+          制作选图册
+        </button>
+        <button v-if="contactSheetIds.length" class="clear-selection" type="button" @click="contactSheetIds = []">
+          清除选择
+        </button>
+      </div>
+    </section>
+
     <TransitionGroup name="wall" tag="div" class="wall">
       <div v-for="(work, index) in filtered" :key="work.id" :data-testid="'work-card-' + work.id" class="wall-item" v-reveal="(index % 3) * 100">
+        <label class="work-select" :class="{ selected: contactSheetIds.includes(work.id) }">
+          <input type="checkbox" :checked="contactSheetIds.includes(work.id)" :aria-label="`将 ${localizedWork(work, locale).title} 加入选图册`" @change="toggleContactSheetWork(work.id)" />
+          <span class="sr-only">加入选图册</span>
+        </label>
         <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
                       :tape-color="TAPES[index % TAPES.length]" @select="openWork"
         />
@@ -76,7 +104,18 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
 .filter-chip { padding: 8px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; background: var(--c-card); color: var(--c-muted); box-shadow: var(--shadow-flat); cursor: pointer; transition: all .25s var(--spring); }
 .filter-chip:hover { transform: translateY(-2px); color: var(--c-primary-deep); }
 .filter-chip.active { background: var(--c-primary); color: #fff; transform: scale(1.06); box-shadow: 0 8px 18px #e5628c59; }
+.contact-sheet-entry { display: flex; align-items: center; justify-content: space-between; gap: 18px; max-width: 920px; margin: -18px auto 30px; padding: 16px 20px; border: 1px solid #e9cfda; border-radius: 18px; background: #fffafc; box-shadow: var(--shadow-flat); }
+.contact-sheet-entry strong { color: var(--c-text); }
+.contact-sheet-entry p { margin: 4px 0 0; color: var(--c-muted); font-size: .9rem; }
+.contact-sheet-actions { display: flex; align-items: center; gap: 12px; }
+.contact-sheet-actions button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+.clear-selection { color: var(--c-muted); font-size: .88rem; text-decoration: underline; cursor: pointer; }
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 40px 32px; padding-top: 12px; }
+.wall-item { position: relative; }
+.work-select { position: absolute; z-index: 4; top: 22px; left: 22px; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #44303b55; cursor: pointer; }
+.work-select.selected { background: var(--c-primary); }
+.work-select input { width: 20px; height: 20px; margin: 0; accent-color: var(--c-primary); cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .wall-item:nth-child(even) { transform: translateY(18px); }
 .tip { text-align: center; margin-top: 48px; font-size: .9rem; color: var(--c-muted); }
 .wall-enter-active { transition: all .45s var(--spring); }
@@ -85,6 +124,9 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
 .wall-leave-to { opacity: 0; transform: scale(.9); }
 .wall-move { transition: transform .45s var(--spring); }
 @media (max-width: 640px) {
+  .contact-sheet-entry { align-items: flex-start; flex-direction: column; margin: -22px auto 24px; padding: 14px 16px; }
+  .contact-sheet-actions { flex-wrap: wrap; }
+  .work-select { top: 20px; left: 20px; }
   .wall-item:nth-child(even) { transform: none; }
   .wall { gap: 30px 20px; }
 }

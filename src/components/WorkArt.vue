@@ -7,6 +7,7 @@ const props = defineProps({
   workId: { type: String, default: '' },
   seed: { type: Number, default: 1 },
   sketch: { type: Boolean, default: false },
+  preserveAspectRatio: { type: String, default: 'xMidYMid meet' },
 })
 
 const gid = `paper-${useId()}`
@@ -36,7 +37,7 @@ function paint(shape) {
 </script>
 
 <template>
-  <svg xmlns="http://www.w3.org/2000/svg" width="300" height="240" viewBox="0 0 300 240" class="work-art" aria-hidden="true">
+  <svg xmlns="http://www.w3.org/2000/svg" width="300" height="240" viewBox="0 0 300 240" :preserveAspectRatio="preserveAspectRatio" class="work-art" aria-hidden="true">
     <defs>
       <linearGradient :id="gid" x1="0%" y1="0%" x2="80%" y2="100%">
         <stop offset="0%" :stop-color="colors[0]" />

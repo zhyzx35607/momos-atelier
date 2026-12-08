@@ -6,6 +6,7 @@ describe('routes and navigation safety', () => {
     expect(routes.map(route => route.path)).toContain('/sketchbook')
     expect(routes.map(route => route.path)).toContain('/artwork-review')
     expect(routes.map(route => route.path)).toContain('/artwork-export')
+    expect(routes.map(route => route.path)).toContain('/contact-sheet')
     expect(routes.map(route => route.path)).toContain('/journal-editor/:id?')
   })
   it('accepts local journal ids and redirects unknown storage ids', () => {

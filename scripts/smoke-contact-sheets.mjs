@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { chromium } from '@playwright/test'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const port = Number(process.env.CONTACT_SHEET_PORT || 4192)
+const origin = `http://127.0.0.1:${port}`
+const appUrl = `${origin}/momos-atelier/`
+const projectId = 'contact-sheet-smoke-project'
+const projectName = '选图册烟测委托'
+const projectTitle = '十一幅作品选图册'
+const creatorCredit = '桃子画室'
+const editedTitle = '月光下的小花'
+const editedNote = '请保留这处柔和的月色。'
+const dimensions = [
+  [600, 300], [300, 600], [640, 360], [360, 640], [500, 500],
+  [720, 480], [480, 720], [900, 300], [300, 900], [640, 512], [512, 640],
+]
+
+function projectImage(index, width, height) {
+  const hue = (index * 37 + 8) % 360
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="hsl(${hue} 52% 82%)"/><circle cx="${Math.round(width * .32)}" cy="${Math.round(height * .43)}" r="${Math.round(Math.min(width, height) * .2)}" fill="hsl(${(hue + 82) % 360} 55% 56%)"/><path d="M0 ${Math.round(height * .79)} Q${Math.round(width * .5)} ${Math.round(height * .48)} ${width} ${Math.round(height * .8)} V${height} H0Z" fill="hsl(${(hue + 160) % 360} 42% 44%)"/></svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+const assets = dimensions.map(([width, height], index) => ({
+  id: `contact-smoke-${index + 1}`,
+  name: `烟测作品${String(index + 1).padStart(2, '0')}.png`,
+  type: 'image/png',
+  dataUrl: projectImage(index, width, height),
+  width,
+  height,
+  sizeBytes: 0,
+  selectedForDelivery: false,
+}))
+const brief = {
+  id: projectId,
+  clientName: projectName,
+  email: 'smoke@example.invalid',
+  idea: '用于验证选图册入口、图片尺寸、打印分页和原图保持不变。',
+  status: 'new',
+  createdAt: '2026-01-01T00:00:00.000Z',
+}
+
+function startApp() {
+  const server = spawn(process.execPath, [
+    'node_modules/vite/bin/vite.js',
+    '--host', '127.0.0.1',
+    '--port', String(port),
+    '--strictPort',
+  ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+  let output = ''
+  server.stdout.setEncoding('utf8').on('data', (chunk) => { output += chunk })
+  server.stderr.setEncoding('utf8').on('data', (chunk) => { output += chunk })
+  return { server, getOutput: () => output }
+}
+
+async function waitForApp(server, getOutput) {
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`Vite 启动失败。\n${getOutput()}`)
+    try {
+      const response = await fetch(appUrl)
+      if (response.ok) return
+    } catch { /* Vite 仍在启动。 */ }
+    await delay(250)
+  }
+  throw new Error(`无法访问 ${appUrl}。\n${getOutput()}`)
+}
+
+function pdfInfo(pdfPath) {
+  return execFileSync('pdfinfo', [pdfPath], { encoding: 'utf8' })
+}
+
+function pdfText(pdfPath) {
+  return execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8' })
+}
+
+function pageCount(pdfPath) {
+  const match = pdfInfo(pdfPath).match(/^Pages:\s+(\d+)$/m)
+  assert.ok(match, 'pdfinfo 可以读取已保存的 PDF')
+  return Number(match[1])
+}
+
+function assertPdfText(pdfPath, expectedPages) {
+  assert.equal(pageCount(pdfPath), expectedPages, 'PDF 页数与作品数量及每页张数相符')
+  const text = pdfText(pdfPath)
+  for (const value of [projectTitle, projectName, creatorCredit, editedTitle, editedNote]) {
+    assert.ok(text.includes(value), `PDF 包含文字：${value}`)
+  }
+  for (let number = 1; number <= assets.length; number += 1) {
+    const label = String(number).padStart(2, '0')
+    assert.match(text, new RegExp(`(?:^|\\s)${label}(?:\\s|$)`, 'm'), `PDF 包含连续作品编号 ${label}`)
+  }
+  const imageRows = execFileSync('pdfimages', ['-list', pdfPath], { encoding: 'utf8' })
+    .split('\n').filter((line) => /^\s*\d+\s+\d+\s+image\s/.test(line))
+  assert.ok(imageRows.length >= assets.length, 'PDF 中实际包含十一幅作品图像')
+}
+
+async function openAndCheckPdf(context, pdfPath, expectedPages) {
+  const pdfPage = await context.newPage()
+  await pdfPage.goto(pathToFileURL(pdfPath).href)
+  await pdfPage.waitForTimeout(500)
+  const opened = await pdfPage.evaluate(() => document.contentType === 'application/pdf'
+    || Boolean(document.querySelector('embed[type="application/pdf"]'))
+    || location.href.startsWith('chrome-extension://'))
+  assert.ok(opened, 'Chromium 已在内置查看器中打开保存的 PDF')
+  assert.equal(pageCount(pdfPath), expectedPages, 'Chromium 打开的 PDF 页数正确')
+  await pdfPage.close()
+}
+
+async function setPageSize(page, count) {
+  await page.getByTestId('page-size').selectOption(String(count))
+}
+
+async function setImageFit(page, fit) {
+  await page.getByTestId('image-fit').selectOption(fit)
+}
+
+async function checkLayout(page, size, expectedPages) {
+  await setPageSize(page, size)
+  const pages = page.locator('.sheet-page')
+  assert.equal(await pages.count(), expectedPages, `每页 ${size} 张时预览自动分页正确`)
+  const displayedNumbers = await page.locator('.item-number').allTextContents()
+  assert.deepEqual(
+    displayedNumbers.map((value) => Number(value.trim())),
+    Array.from({ length: assets.length }, (_, index) => index + 1),
+    '预览编号从头到尾连续',
+  )
+}
+
+let browser
+let serverProcess
+let scratch
+
+try {
+  const app = startApp()
+  serverProcess = app.server
+  await waitForApp(app.server, app.getOutput)
+
+  // 完整 Chromium 带内置 PDF 查看器；默认 headless shell 无法打开 PDF。
+  browser = await chromium.launch({
+    channel: 'chromium',
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--no-sandbox', '--allow-file-access-from-files'],
+  })
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const page = await context.newPage()
+  page.on('pageerror', (error) => console.error(`浏览器运行错误：${error.message}`))
+  await page.goto(appUrl)
+  const pngAssets = await page.evaluate(async (sourceAssets) => Promise.all(sourceAssets.map(async (asset) => {
+    const image = new Image()
+    image.src = asset.dataUrl
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = asset.width
+    canvas.height = asset.height
+    canvas.getContext('2d').drawImage(image, 0, 0)
+    return { ...asset, dataUrl: canvas.toDataURL('image/png') }
+  })), assets)
+  const originalBoard = JSON.stringify({ briefId: projectId, image: null, requests: [], assets: pngAssets })
+  const originalBriefs = JSON.stringify([brief])
+  await page.evaluate(({ boardValue, briefValue }) => {
+    localStorage.setItem('momo-artwork-review', boardValue)
+    localStorage.setItem('momo-commission-briefs-v1', briefValue)
+  }, { boardValue: originalBoard, briefValue: originalBriefs })
+  await page.reload()
+
+  // 从作品列表进入一次，确认真实列表选择入口与作品选择交互有效。
+  await page.goto(`${appUrl}#/works`)
+  await page.locator('.wall-item').first().waitFor({ state: 'attached' })
+  assert.ok(await page.locator('.wall-item').count() > 0, '作品列表入口可以正常渲染')
+  await page.getByTestId('work-card-sakura-dream').locator('input[type="checkbox"]').check()
+  await page.getByTestId('work-card-cloud-tea').locator('input[type="checkbox"]').check()
+  await page.getByTestId('create-contact-sheet').click()
+  await page.waitForURL(/#\/contact-sheet(?:\?.*)?$/)
+  assert.equal(await page.locator('.sheet-item').count(), 2, '作品列表选择的两幅作品进入选图册')
+
+  // 从委托工作台项目入口进入，并用真实的项目原图做 11 张打印验证。
+  await page.goto(`${appUrl}#/commission-inbox`)
+  await page.getByTestId(`contact-sheet-${projectId}`).click()
+  await page.waitForURL(new RegExp(`#\\/contact-sheet\\?.*projectId=${projectId}`))
+  const projectSources = page.locator('.source-option').filter({ hasText: '委托项目' })
+  assert.equal(await projectSources.count(), assets.length, '委托项目提供十一张可选原图')
+  const sourceCheckboxes = projectSources.locator('input[type="checkbox"]')
+  for (let index = 0; index < assets.length; index += 1) await sourceCheckboxes.nth(index).check()
+
+  const items = page.locator('.sheet-item')
+  assert.equal(await items.count(), assets.length, '选中的十一幅委托作品进入预览')
+  await page.getByTestId('contact-sheet-title').fill(projectTitle)
+  await page.getByTestId('creator-credit').fill(creatorCredit)
+  const firstTitle = items.first().getByTestId('sheet-item-title')
+  const firstNote = items.first().getByTestId('sheet-item-note')
+  await firstTitle.fill(editedTitle)
+  await firstNote.fill(editedNote)
+
+  await items.first().dragTo(items.nth(2))
+  assert.equal(await items.nth(2).getByTestId('sheet-item-title').inputValue(), editedTitle, '拖动会移动对应作品')
+  assert.equal(await items.nth(2).getByTestId('sheet-item-note').inputValue(), editedNote, '拖动排序保留该作品备注')
+  const dimensionsInBrowser = await page.locator('.sheet-item img').evaluateAll((images) =>
+    images.map((image) => [image.naturalWidth, image.naturalHeight]),
+  )
+  const reorderedDimensions = [dimensions[1], dimensions[2], dimensions[0], ...dimensions.slice(3)]
+  assert.deepEqual(dimensionsInBrowser, reorderedDimensions, '浏览器按新顺序读取了十一张不同宽高比的原图')
+
+  scratch = await mkdtemp(join(root, '.contact-sheet-smoke-'))
+  const fourUpPdf = join(scratch, '四张一页.pdf')
+  const nineUpPdf = join(scratch, '九张一页.pdf')
+
+  await setImageFit(page, 'contain')
+  await checkLayout(page, 4, 3)
+  await page.getByTestId('sheet-preview').waitFor({ state: 'visible' })
+  await page.pdf({ path: fourUpPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
+  assertPdfText(fourUpPdf, 3)
+  await openAndCheckPdf(context, fourUpPdf, 3)
+
+  await setImageFit(page, 'cover')
+  await checkLayout(page, 9, 2)
+  await page.pdf({ path: nineUpPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
+  assertPdfText(nineUpPdf, 2)
+  await openAndCheckPdf(context, nineUpPdf, 2)
+
+  const boardAfterPrint = await page.evaluate(() => localStorage.getItem('momo-artwork-review'))
+  assert.equal(boardAfterPrint, originalBoard, '排序、改备注和打印均未改写委托原图数据')
+  const briefsAfterPrint = await page.evaluate(() => localStorage.getItem('momo-commission-briefs-v1'))
+  assert.equal(briefsAfterPrint, originalBriefs, '选图册操作没有改写委托原始记录')
+
+  const originalImageHash = createHash('sha256').update(originalBoard).digest('hex')
+  const afterPrintImageHash = createHash('sha256').update(boardAfterPrint).digest('hex')
+  assert.equal(afterPrintImageHash, originalImageHash, '打印前后的原图记录 SHA-256 相同')
+
+  console.log('选图册浏览器冒烟通过：验证作品列表和委托入口、十一种图片尺寸、选择排序备注、四张/九张连续分页、已打开的 PDF 与原图不变。')
+  console.log(`原图记录 SHA-256：${originalImageHash}（打印前后相同）`)
+  await context.close()
+} finally {
+  await browser?.close()
+  if (serverProcess && serverProcess.exitCode === null) {
+    serverProcess.kill('SIGTERM')
+    await Promise.race([
+      new Promise((resolve) => serverProcess.once('exit', resolve)),
+      delay(5_000),
+    ])
+    if (serverProcess.exitCode === null) serverProcess.kill('SIGKILL')
+  }
+  if (scratch) await rm(scratch, { recursive: true, force: true })
+}

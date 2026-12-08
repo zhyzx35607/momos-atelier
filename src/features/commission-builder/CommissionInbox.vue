@@ -180,6 +180,13 @@ function saveMilestones(briefId, milestones) {
           <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
             {{ tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
           </RouterLink>
+          <RouterLink
+            class="delivery-link contact-sheet-link"
+            :to="{ path: '/contact-sheet', query: { projectId: brief.id, projectName: brief.clientName || brief.name || brief.id } }"
+            :data-testid="`contact-sheet-${brief.id}`"
+          >
+            制作选图册 →
+          </RouterLink>
         </div>
         <time v-if="brief.createdAt" class="brief-date" :datetime="brief.createdAt">{{ tr('收到', 'Received', '受信') }} · {{ dateLabel(brief.createdAt) }}</time>
         <ArtistQuoteControls
@@ -248,6 +255,7 @@ function saveMilestones(briefId, milestones) {
 .status-control { display: grid; gap: .3rem; }
 .status-control select { min-width: 10rem; padding: .55rem .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-card); color: var(--c-text); font: inherit; font-weight: 800; }
 .delivery-link { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: .55rem .85rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-primary-soft); color: var(--c-primary-deep); font-weight: 900; text-decoration: none; white-space: nowrap; }
+.contact-sheet-link { background: var(--c-secondary-soft); }
 .delivery-link:hover { filter: brightness(.97); }
 .delivery-link:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 .brief-date { display: block; margin-top: .75rem; color: var(--c-muted); font-size: .75rem; }
