@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('records commission payments and refunds, preserves them after reload, and prints matching details', async ({ page }) => {
+test('records, edits, and deletes commission payments, preserves them after reload, and prints matching details', async ({ page }) => {
   test.setTimeout(90_000)
   test.skip(test.info().project.name !== 'desktop-chromium', '委托收款流程在桌面 Chromium 中检查。')
 
@@ -54,6 +54,16 @@ test('records commission payments and refunds, preserves them after reload, and 
   const editedMilestone = page.getByTestId('payment-row').filter({ hasText: '阶段款' })
   await expect(editedMilestone).toContainText('¥550.00')
   await expect(editedMilestone).toContainText('草稿确认后调整金额')
+
+  await editedMilestone.getByRole('button', { name: '编辑' }).click()
+  await page.getByTestId('payment-amount').fill('900.00')
+  await page.getByTestId('payment-save').click()
+  await expect(page.getByTestId('payments-remaining')).toHaveText('超收 ¥100.00')
+  await expect(page.locator('.payments-balance dt')).toHaveText('超收金额')
+  await page.getByTestId('payment-row').filter({ hasText: '阶段款' }).getByRole('button', { name: '编辑' }).click()
+  await page.getByTestId('payment-amount').fill('550.00')
+  await page.getByTestId('payment-save').click()
+  await expect(page.getByTestId('payments-remaining')).toHaveText('¥250.00')
   const projectPaymentDetails = await page.getByTestId('payment-row').evaluateAll(rows => rows.map(row => {
     const details = row.cloneNode(true)
     details.querySelectorAll('button').forEach(button => button.remove())
@@ -76,6 +86,13 @@ test('records commission payments and refunds, preserves them after reload, and 
   const printedPaymentDetails = await page.getByTestId('payment-print-row').allTextContents()
   expect(printedPaymentDetails.map(value => value.replace(/\s+/g, ' ').trim()).sort()).toEqual(projectPaymentDetails)
 
+  await page.goto(`./#/commission-payments/${encodeURIComponent(projectId)}`)
+  await page.getByTestId('payment-row').filter({ hasText: '退款' }).getByRole('button', { name: '删除' }).click()
+  await expect(page.getByTestId('payment-row')).toHaveCount(2)
+  await expect(page.getByTestId('payments-refunded-total')).toHaveText('¥0.00')
+  await expect(page.getByTestId('payments-net-total')).toHaveText('¥850.00')
+  await expect(page.getByTestId('payments-remaining')).toHaveText('¥150.00')
+
   await page.goto(`./#/commission-quotes/${encodeURIComponent(projectId)}`)
   await expect(page.locator('.quote-version-card')).toHaveCount(1)
   await expect(page.locator('.quote-version-card')).toContainText('第 1 版')
@@ -86,7 +103,10 @@ async function addPayment(page, type, amount, label, note) {
   await page.getByTestId('payment-type').selectOption(type)
   await page.getByTestId('payment-date').fill('2026-11-20')
   await page.getByTestId('payment-amount').fill(amount)
-  await page.getByTestId('payment-method').selectOption('bank-transfer')
+  const paymentMethod = page.getByLabel('收退款方式')
+  await expect(paymentMethod).toBeVisible()
+  await expect(paymentMethod).toBeEnabled()
+  await paymentMethod.selectOption('bank-transfer')
   await page.getByTestId('payment-note').fill(note)
   await page.getByTestId('payment-save').click()
   await expect(page.getByTestId('payment-row').filter({ hasText: label })).toContainText(`¥${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}`)

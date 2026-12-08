@@ -37,9 +37,11 @@ const methodLabels = {
 }
 
 function emptyForm() {
+  const today = new Date()
+  const localToday = new Date(today.getTime() - today.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
   return {
     type: 'deposit',
-    date: new Date().toISOString().slice(0, 10),
+    date: localToday,
     amount: '',
     method: 'bank-transfer',
     note: '',
@@ -171,7 +173,7 @@ function removeEntry(entry) {
         <div><dt>净实收</dt><dd data-testid="payments-net-total">{{ money(summary.netReceivedCents) }}</dd></div>
         <div class="payments-balance"><dt>{{ summary.remainingCents < 0 ? '超收金额' : '剩余款项' }}</dt><dd data-testid="payments-remaining">{{ summary.remainingCents < 0 ? `超收 ${money(summary.overpaidCents)}` : money(summary.remainingCents) }}</dd></div>
       </dl>
-      <p v-if="selectedVersion" class="payments-quote-note">收款汇总依据第 {{ selectedVersion.version }} 版报价，报价版本保留原始内容。</p>
+      <p v-if="selectedVersion" class="payments-quote-note">收款汇总依据第 {{ selectedVersion.version }} 版报价，报价版本保留原始内容。此处记录已发生的收退款，不接入支付网关。</p>
     </section>
 
     <section class="payments-layout">

@@ -6,6 +6,7 @@ import { getQuoteVersions } from '../commission-quotes/model.js'
 import { calculatePaymentSummary, getPaymentData } from './model.js'
 
 const route = useRoute()
+const generatedAt = new Date().toISOString()
 const projectId = computed(() => String(route.params.id || ''))
 const brief = computed(() => briefs.find(item => item.id === projectId.value))
 const paymentData = computed(() => getPaymentData(projectId.value))
@@ -47,7 +48,9 @@ function artworkLabel(value) {
 function dateLabel(value) {
   if (!value) return '—'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long' }).format(date)
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long', timeZone: 'UTC' }).format(date)
 }
 
 function printRecord() {
@@ -71,7 +74,7 @@ function printRecord() {
         <div class="payment-number">
           <span>报价版本</span>
           <strong>第 {{ version.version }} 版</strong>
-          <time :datetime="new Date().toISOString()">{{ dateLabel(new Date().toISOString()) }}</time>
+          <time :datetime="generatedAt">{{ dateLabel(generatedAt) }}</time>
         </div>
       </header>
 
@@ -80,7 +83,7 @@ function printRecord() {
         <div v-if="brief.email"><span>联系邮箱</span><strong>{{ brief.email }}</strong></div>
         <div><span>委托项目</span><strong>{{ artworkLabel(brief.artworkType) }}</strong></div>
       </section>
-      <p v-if="brief.idea" class="payment-brief"><span>委托名称</span>{{ brief.idea }}</p>
+      <p class="payment-brief"><span>委托名称</span>{{ brief.idea || '未填写委托名称' }}</p>
 
       <section class="payment-quote" aria-labelledby="payment-quote-title">
         <h2 id="payment-quote-title">报价明细 · 第 {{ version.version }} 版</h2>
@@ -110,6 +113,8 @@ function printRecord() {
       </section>
 
       <section class="payment-totals" aria-label="收款汇总">
+        <div><span>报价小计</span><strong>{{ money(version.calculation.subtotalCents) }}</strong></div>
+        <div><span>折扣</span><strong>−{{ money(version.calculation.discountCents) }}</strong></div>
         <div><span>应收总额</span><strong>{{ money(summary.totalCents) }}</strong></div>
         <div><span>累计收款</span><strong>{{ money(summary.receivedCents) }}</strong></div>
         <div><span>累计退款</span><strong>{{ money(summary.refundedCents) }}</strong></div>
