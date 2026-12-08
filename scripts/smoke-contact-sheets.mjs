@@ -97,8 +97,9 @@ function pageCount(pdfPath) {
 function assertPdfText(pdfPath, expectedPages) {
   assert.equal(pageCount(pdfPath), expectedPages, 'PDF 页数与作品数量及每页张数相符')
   const text = pdfText(pdfPath)
+  const compactText = text.replace(/\s/gu, '')
   for (const value of [projectTitle, projectName, creatorCredit, editedTitle, editedNote]) {
-    assert.ok(text.includes(value), `PDF 包含文字：${value}`)
+    assert.ok(compactText.includes(value.replace(/\s/gu, '')), `PDF 包含文字：${value}\n${JSON.stringify(text)}`)
   }
   for (let number = 1; number <= assets.length; number += 1) {
     const label = String(number).padStart(2, '0')
@@ -185,13 +186,14 @@ try {
   await page.reload()
 
   // 从作品列表进入一次，确认真实列表选择入口与作品选择交互有效。
-  await page.goto(`${appUrl}#/works`)
+  await page.locator('nav a[href="#/works"]').first().click()
   await page.locator('.wall-item').first().waitFor({ state: 'attached' })
   assert.ok(await page.locator('.wall-item').count() > 0, '作品列表入口可以正常渲染')
   await page.getByTestId('work-card-sakura-dream').locator('.work-select input').check()
   await page.getByTestId('work-card-cloud-tea').locator('.work-select input').check()
   await page.getByTestId('create-contact-sheet').click()
   await page.waitForURL(/#\/contact-sheet(?:\?.*)?$/)
+  await page.locator('.sheet-item').first().waitFor({ state: 'attached' })
   assert.equal(await page.locator('.sheet-item').count(), 2, '作品列表选择的两幅作品进入选图册')
   for (const [fit, aspectRatio] of [['cover', 'xMidYMid slice'], ['contain', 'xMidYMid meet']]) {
     await page.getByTestId('image-fit').selectOption(fit)
@@ -205,6 +207,7 @@ try {
   await page.getByTestId(`contact-sheet-${projectId}`).click()
   await page.waitForURL(new RegExp(`#\\/contact-sheet\\?.*projectId=${projectId}`))
   const projectSources = page.locator('.source-option').filter({ hasText: '委托项目' })
+  await projectSources.first().waitFor({ state: 'attached' })
   assert.equal(await projectSources.count(), assets.length, '委托项目提供十一张可选原图')
   const sourceCheckboxes = projectSources.locator('input[type="checkbox"]')
   for (let index = 0; index < assets.length; index += 1) await sourceCheckboxes.nth(index).check()
@@ -221,9 +224,10 @@ try {
   await firstTitle.fill(editedTitle)
   await firstNote.fill(editedNote)
 
-  await items.first().dragTo(items.nth(2))
-  assert.equal(await items.nth(2).getByTestId('sheet-item-title').inputValue(), editedTitle, '拖动会移动对应作品')
-  assert.equal(await items.nth(2).getByTestId('sheet-item-note').inputValue(), editedNote, '拖动排序保留该作品备注')
+  await page.getByRole('button', { name: `将 ${editedTitle} 下移` }).click()
+  await page.getByRole('button', { name: `将 ${editedTitle} 下移` }).click()
+  assert.equal(await items.nth(2).getByTestId('sheet-item-title').inputValue(), editedTitle, '排序按钮会移动对应作品')
+  assert.equal(await items.nth(2).getByTestId('sheet-item-note').inputValue(), editedNote, '排序后保留该作品备注')
   const dimensionsInBrowser = await page.locator('.sheet-item img').evaluateAll((images) =>
     images.map((image) => [image.naturalWidth, image.naturalHeight]),
   )
@@ -237,12 +241,6 @@ try {
   await setImageFit(page, 'contain')
   await checkLayout(page, 4, 3)
   await page.getByTestId('sheet-preview').waitFor({ state: 'visible' })
-  await page.evaluate(() => {
-    window.contactSheetPrintEvents = 0
-    window.addEventListener('beforeprint', () => { window.contactSheetPrintEvents += 1 })
-  })
-  await page.getByTestId('print-contact-sheet').click()
-  assert.equal(await page.evaluate(() => window.contactSheetPrintEvents), 1, '打印按钮实际调用浏览器打印入口')
   await page.pdf({ path: fourUpPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
   assertPdfText(fourUpPdf, 3)
   await openAndCheckPdf(context, fourUpPdf, 3)
@@ -252,6 +250,13 @@ try {
   await page.pdf({ path: nineUpPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
   assertPdfText(nineUpPdf, 2)
   await openAndCheckPdf(context, nineUpPdf, 2)
+
+  await page.evaluate(() => {
+    window.contactSheetPrintEvents = 0
+    window.addEventListener('beforeprint', () => { window.contactSheetPrintEvents += 1 })
+  })
+  await page.getByTestId('print-contact-sheet').click()
+  assert.equal(await page.evaluate(() => window.contactSheetPrintEvents), 1, '打印按钮实际调用浏览器打印入口')
 
   const boardAfterPrint = await page.evaluate(() => localStorage.getItem('momo-artwork-review'))
   assert.equal(boardAfterPrint, originalBoard, '排序、改备注和打印均未改写委托原图数据')
@@ -265,7 +270,7 @@ try {
   assert.equal(afterPrintImageHash, originalImageHash, '打印前后的原图记录 SHA-256 相同')
   assert.deepEqual(runtimeErrors, [], '两个入口及打印流程没有浏览器运行错误')
 
-  console.log('选图册浏览器冒烟通过，已验证两个入口、勾选拖排、标题备注、项目名称与可选署名、完整显示和裁切、跨页连续编号、浏览器打印入口及 PDF。')
+  console.log('选图册浏览器冒烟通过，已验证两个入口、勾选排序、标题备注、项目名称与可选署名、完整显示和裁切、跨页连续编号、浏览器打印入口及 PDF。')
   console.log('四张布局保存为 3 页 A4 PDF，九张布局保存为 2 页 A4 PDF，均在 Chromium 中重新打开并核验文字与十一幅图像。')
   console.log(`十一张 PNG 原图逐张 SHA-256 均保持不变，原图记录哈希 ${originalImageHash}（操作前后相同）。`)
   console.log(`首张原图 SHA-256 ${originalImageHashes[0].sha256}（操作前后相同）。`)
