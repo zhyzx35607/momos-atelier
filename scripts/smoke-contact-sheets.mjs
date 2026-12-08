@@ -81,6 +81,13 @@ function pdfText(pdfPath) {
   return execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8' })
 }
 
+function imageHashes(boardValue) {
+  return JSON.parse(boardValue).assets.map(({ id, dataUrl }) => ({
+    id,
+    sha256: createHash('sha256').update(Buffer.from(dataUrl.split(',')[1], 'base64')).digest('hex'),
+  }))
+}
+
 function pageCount(pdfPath) {
   const match = pdfInfo(pdfPath).match(/^Pages:\s+(\d+)$/m)
   assert.ok(match, 'pdfinfo 可以读取已保存的 PDF')
@@ -120,6 +127,10 @@ async function setPageSize(page, count) {
 
 async function setImageFit(page, fit) {
   await page.getByTestId('image-fit').selectOption(fit)
+  const imageFits = await page.locator('.sheet-item img').evaluateAll((images) =>
+    images.map((image) => getComputedStyle(image).objectFit),
+  )
+  assert.deepEqual(imageFits, Array(assets.length).fill(fit), '项目原图使用所选的完整显示或裁切模式')
 }
 
 async function checkLayout(page, size, expectedPages) {
@@ -151,7 +162,8 @@ try {
   })
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   const page = await context.newPage()
-  page.on('pageerror', (error) => console.error(`浏览器运行错误：${error.message}`))
+  const runtimeErrors = []
+  page.on('pageerror', (error) => runtimeErrors.push(error.message))
   await page.goto(appUrl)
   const pngAssets = await page.evaluate(async (sourceAssets) => Promise.all(sourceAssets.map(async (asset) => {
     const image = new Image()
@@ -163,7 +175,8 @@ try {
     canvas.getContext('2d').drawImage(image, 0, 0)
     return { ...asset, dataUrl: canvas.toDataURL('image/png') }
   })), assets)
-  const originalBoard = JSON.stringify({ briefId: projectId, image: null, requests: [], assets: pngAssets })
+  const originalBoard = JSON.stringify({ briefId: projectId, image: {}, requests: [], assets: pngAssets })
+  const originalImageHashes = imageHashes(originalBoard)
   const originalBriefs = JSON.stringify([brief])
   await page.evaluate(({ boardValue, briefValue }) => {
     localStorage.setItem('momo-artwork-review', boardValue)
@@ -175,11 +188,17 @@ try {
   await page.goto(`${appUrl}#/works`)
   await page.locator('.wall-item').first().waitFor({ state: 'attached' })
   assert.ok(await page.locator('.wall-item').count() > 0, '作品列表入口可以正常渲染')
-  await page.getByTestId('work-card-sakura-dream').locator('input[type="checkbox"]').check()
-  await page.getByTestId('work-card-cloud-tea').locator('input[type="checkbox"]').check()
+  await page.getByTestId('work-card-sakura-dream').locator('.work-select input').check()
+  await page.getByTestId('work-card-cloud-tea').locator('.work-select input').check()
   await page.getByTestId('create-contact-sheet').click()
   await page.waitForURL(/#\/contact-sheet(?:\?.*)?$/)
   assert.equal(await page.locator('.sheet-item').count(), 2, '作品列表选择的两幅作品进入选图册')
+  for (const [fit, aspectRatio] of [['cover', 'xMidYMid slice'], ['contain', 'xMidYMid meet']]) {
+    await page.getByTestId('image-fit').selectOption(fit)
+    assert.deepEqual(await page.locator('.item-art > svg').evaluateAll((images) =>
+      images.map((image) => image.getAttribute('preserveAspectRatio')),
+    ), [aspectRatio, aspectRatio], '作品集图片响应完整显示与裁切设置')
+  }
 
   // 从委托工作台项目入口进入，并用真实的项目原图做 11 张打印验证。
   await page.goto(`${appUrl}#/commission-inbox`)
@@ -192,6 +211,9 @@ try {
 
   const items = page.locator('.sheet-item')
   assert.equal(await items.count(), assets.length, '选中的十一幅委托作品进入预览')
+  assert.equal(await page.locator('.print-project').first().textContent(), projectName, '项目名称带入打印页')
+  assert.equal(await page.getByTestId('creator-credit').inputValue(), '', '创作者署名默认留空')
+  assert.equal(await page.locator('.print-page-meta strong').count(), 0, '留空时不打印署名')
   await page.getByTestId('contact-sheet-title').fill(projectTitle)
   await page.getByTestId('creator-credit').fill(creatorCredit)
   const firstTitle = items.first().getByTestId('sheet-item-title')
@@ -215,6 +237,12 @@ try {
   await setImageFit(page, 'contain')
   await checkLayout(page, 4, 3)
   await page.getByTestId('sheet-preview').waitFor({ state: 'visible' })
+  await page.evaluate(() => {
+    window.contactSheetPrintEvents = 0
+    window.addEventListener('beforeprint', () => { window.contactSheetPrintEvents += 1 })
+  })
+  await page.getByTestId('print-contact-sheet').click()
+  assert.equal(await page.evaluate(() => window.contactSheetPrintEvents), 1, '打印按钮实际调用浏览器打印入口')
   await page.pdf({ path: fourUpPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
   assertPdfText(fourUpPdf, 3)
   await openAndCheckPdf(context, fourUpPdf, 3)
@@ -229,13 +257,18 @@ try {
   assert.equal(boardAfterPrint, originalBoard, '排序、改备注和打印均未改写委托原图数据')
   const briefsAfterPrint = await page.evaluate(() => localStorage.getItem('momo-commission-briefs-v1'))
   assert.equal(briefsAfterPrint, originalBriefs, '选图册操作没有改写委托原始记录')
+  const afterPrintImageHashes = imageHashes(boardAfterPrint)
+  assert.deepEqual(afterPrintImageHashes, originalImageHashes, '十一张原图的 PNG 字节 SHA-256 在操作前后逐张相同')
 
   const originalImageHash = createHash('sha256').update(originalBoard).digest('hex')
   const afterPrintImageHash = createHash('sha256').update(boardAfterPrint).digest('hex')
   assert.equal(afterPrintImageHash, originalImageHash, '打印前后的原图记录 SHA-256 相同')
+  assert.deepEqual(runtimeErrors, [], '两个入口及打印流程没有浏览器运行错误')
 
-  console.log('选图册浏览器冒烟通过：验证作品列表和委托入口、十一种图片尺寸、选择排序备注、四张/九张连续分页、已打开的 PDF 与原图不变。')
-  console.log(`原图记录 SHA-256：${originalImageHash}（打印前后相同）`)
+  console.log('选图册浏览器冒烟通过，已验证两个入口、勾选拖排、标题备注、项目名称与可选署名、完整显示和裁切、跨页连续编号、浏览器打印入口及 PDF。')
+  console.log('四张布局保存为 3 页 A4 PDF，九张布局保存为 2 页 A4 PDF，均在 Chromium 中重新打开并核验文字与十一幅图像。')
+  console.log(`十一张 PNG 原图逐张 SHA-256 均保持不变，原图记录哈希 ${originalImageHash}（操作前后相同）。`)
+  console.log(`首张原图 SHA-256 ${originalImageHashes[0].sha256}（操作前后相同）。`)
   await context.close()
 } finally {
   await browser?.close()

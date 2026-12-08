@@ -14,6 +14,8 @@ const filters = Object.keys(workCategories)
 const active = ref('all')
 const selectedId = ref(null)
 const contactSheetIds = ref([])
+const previewSelection = ref([])
+const previewDialogOpen = ref(false)
 const locale = computed(() => activeLocale.value)
 const filtered = computed(() => filterWorks(works, active.value))
 const selected = computed(() => works.find((work) => work.id === selectedId.value) ?? null)
@@ -107,6 +109,10 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
         <label class="work-select" :class="{ selected: contactSheetIds.includes(work.id) }">
           <input type="checkbox" :checked="contactSheetIds.includes(work.id)" :aria-label="`将 ${localizedWork(work, locale).title} 加入选图册`" @change="toggleContactSheetWork(work.id)" />
           <span class="sr-only">加入选图册</span>
+        </label>
+        <label class="preview-select">
+          <input data-testid="preview-work-select" type="checkbox" :checked="previewSelection.some(item => item.id === work.id)" :aria-label="`勾选${work.title}导出预览图`" @change="togglePreviewWork(work, $event)" />
+          <span>预览</span>
         </label>
         <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
                       :tape-color="TAPES[index % TAPES.length]" @select="openWork"

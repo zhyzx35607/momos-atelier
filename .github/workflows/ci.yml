@@ -25,6 +25,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: node scripts/smoke-artwork-export.mjs
+      - run: node scripts/smoke-watermarked-previews.mjs
       - run: npm run smoke:contact-sheets
       - run: node scripts/smoke-artwork-palettes.mjs
       - run: npm run smoke:image-feedback

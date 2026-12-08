@@ -9,8 +9,8 @@
 - **委托与项目管理**：客户可填写委托需求，工作台可查看客户资料、需求和项目进度。
 - **分项报价单**：在委托项目中逐项填写工作内容、数量和单价，设置折扣、定金与备注，即时查看总额和尾款。附有“樱花旅人”示例委托，可直接体验完整流程。草稿保存在本机；确认生成的中文报价单会按版本留存，可打印或通过浏览器另存为 PDF。后续调整并生成新版本不会覆盖已生成的报价。
 - **客户画廊与选片**：为项目准备画廊，客户可勾选作品、保存草稿、填写备注并提交选片；创作者可以查看提交记录、定位作品并打印或下载清单。
-- **审阅与交付**：比较作品版本、按画面位置记录修改意见，整理交付文件并生成可下载的客户画廊。
-- **作品预览工具**：上传作品，调整尺寸、格式和水印，预览并导出。
+- **审阅与交付**：比较作品版本；客户可在画廊的作品版本图上点选位置提交修改意见，创作者可回复并标记处理，双方可按版本查看意见。整理交付文件并生成可下载的客户画廊。
+- **批量预览图导出**：从作品集或委托交付编辑页勾选作品，设置简体中文署名、四角位置、透明度、最长边及 PNG/JPEG 格式，实时预览后下载 ZIP。横竖图保持比例，PNG 保留透明背景，JPEG 以白色填充透明区域；原图和客户选片流程保持不变。
 
 ## 安装与运行
 
@@ -67,23 +67,16 @@ npm run smoke:image-feedback     # 点位批注、回复处理、版本归属与
 npm run smoke:image-feedback -- --help
 npm run smoke:positioned-feedback # 定位修改意见、版本对比和客户画廊
 
-# 检查委托估价、需求提交和工作台收件流程
-npm run smoke:commission-builder
-
-# 检查分项报价、打印 PDF 与不可变报价版本
-npm run smoke:commission-quotes
+# 检查作品集及项目入口、批量 ZIP 导出、水印和原图保留
+npm run smoke:watermarked-previews
 
 # 检查选图册入口、排序、分页、PDF 与原图保持不变
 npm run smoke:contact-sheets
 
-# 检查作品修改意见的版本固定行为
-npm run smoke:artwork-revisions
-
 # 检查客户选片、草稿、提交历史及艺术家导出与定位
 npx playwright test e2e/client-shortlists.spec.js --project=desktop-chromium
 
-# 检查定位修改意见、作品版本对比和客户画廊
-npm run smoke:positioned-feedback
+# 检查作品版本对比和客户画廊
 node scripts/smoke-artwork-version-compare.mjs
 node scripts/smoke-delivery-gallery.mjs --help
 ```
