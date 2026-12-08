@@ -215,11 +215,12 @@ try {
   await expect(secondItem).toHaveAttribute('aria-current', 'true')
   await expect(clientBoard.getByTestId('revision-pin').first()).toHaveAttribute('aria-pressed', 'true')
 
+  await clientPage.goto('about:blank')
   await stopApp(serverProcess)
   const restartedApp = startApp()
   serverProcess = restartedApp.server
   await waitForApp(restartedApp.server, restartedApp.getOutput)
-  await clientPage.reload()
+  await clientPage.goto(deliveryShareLink)
   await selectEnglish(clientPage)
   await expect(secondClientThread).toBeVisible()
   await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(1)
