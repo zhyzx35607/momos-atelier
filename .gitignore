@@ -29,3 +29,10 @@ test-results
 docs/verification/watermarked-previews/
 # Node compile caches are generated artifacts and can embed dependency text.
 .task-*/node-compile-cache/
+# 浏览器配置与 Playwright 下载缓存
+.task-browser-home/
+.task-playwright-browsers/
+.task-*/playwright-download-*/
+# 选图册浏览器烟测临时文件
+.contact-sheet-chromium-*/
+.contact-sheet-smoke-*/

@@ -291,6 +291,7 @@ try {
   assert.equal(afterPrintImageHash, originalImageHash, '打印前后的原图记录 SHA-256 相同')
   assert.deepEqual(runtimeErrors, [], '两个入口及打印流程没有浏览器运行错误')
 
+  console.log(`实际浏览器版本：Chromium ${browser.version()}。`)
   console.log('选图册浏览器冒烟通过，已验证两个入口、勾选排序、标题备注、项目名称与可选署名、完整显示和裁切、跨页连续编号、浏览器打印入口及 PDF。')
   console.log('四张布局保存为 3 页 A4 PDF，九张布局保存为 2 页 A4 PDF，均在 Chromium 中重新打开并核验文字与十一幅图像。')
   console.log(`十一张 PNG 原图逐张 SHA-256 均保持不变，原图记录哈希 ${originalImageHash}（操作前后相同）。`)
