@@ -291,7 +291,7 @@ onBeforeUnmount(() => {
                 type="button"
                 :class="{ selected: selectedRequestId === request.id, resolved: request.status === 'resolved' }"
                 :style="{ left: `${request.x * 100}%`, top: `${request.y * 100}%` }"
-                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${requestNumber(request)}, ${request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}: ${request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし')}`"
+                :aria-label="`${tr('修改请求', 'Revision request', '修正リクエスト')} ${requestNumber(request)}, ${request.status === 'resolved' ? tr('已处理', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応')}: ${request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし')}`"
                 :aria-pressed="selectedRequestId === request.id"
                 :tabindex="selectedRequestId === request.id ? 0 : -1"
                 @click.stop="selectRequest(request)"
@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
         <aside class="revision-requests" :aria-label="tr('这个版本的修改请求', 'Requests for this version', 'このバージョンの修正リクエスト')">
           <div class="revision-request-heading">
             <h4>{{ tr('修改请求', 'Requests', 'リクエスト') }} <span>{{ requests.length }}</span></h4>
-            <div v-if="artistView" class="request-filter" :aria-label="tr('筛选意见', 'Filter requests', 'リクエストを絞り込む')">
+            <div v-if="artistView" class="request-filter" role="group" :aria-label="tr('筛选意见', 'Filter requests', 'リクエストを絞り込む')">
               <button
                 class="request-filter-button"
                 :class="{ active: requestFilter === 'open' }"
@@ -327,6 +327,16 @@ onBeforeUnmount(() => {
                 @click="changeRequestFilter('open')"
               >
                 {{ tr('待处理', 'Open', '未対応') }}
+              </button>
+              <button
+                class="request-filter-button"
+                :class="{ active: requestFilter === 'resolved' }"
+                data-testid="revision-filter-resolved"
+                type="button"
+                :aria-pressed="requestFilter === 'resolved'"
+                @click="changeRequestFilter('resolved')"
+              >
+                {{ tr('已处理', 'Resolved', '解決済み') }}
               </button>
               <button
                 class="request-filter-button"
@@ -358,7 +368,7 @@ onBeforeUnmount(() => {
                 <span class="revision-list-number">{{ requestNumber(request) }}</span>
                 <span class="revision-list-copy">
                   <strong>{{ request.comments?.[0]?.text || tr('没有说明', 'No comment', 'コメントなし') }}</strong>
-                  <small>{{ request.comments?.[0]?.author || tr('未知作者', 'Unknown author', '不明な作成者') }} · {{ request.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応') }}</small>
+                  <small>{{ request.comments?.[0]?.author || tr('未知作者', 'Unknown author', '不明な作成者') }} · {{ request.status === 'resolved' ? tr('已处理', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応') }}</small>
                 </span>
               </button>
             </li>
@@ -382,12 +392,12 @@ onBeforeUnmount(() => {
               </button>
             </form>
             <div v-if="selectedRequest && artistView" class="revision-thread-actions">
-              <span class="revision-status" :class="selectedRequest.status">{{ selectedRequest.status === 'resolved' ? tr('已解决', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応') }}</span>
+              <span class="revision-status" :class="selectedRequest.status">{{ selectedRequest.status === 'resolved' ? tr('已处理', 'Resolved', '解決済み') : tr('待处理', 'Open', '未対応') }}</span>
               <button class="revision-action" data-testid="revision-status-toggle" type="button" @click="toggleStatus">
-                {{ selectedRequest.status === 'resolved' ? tr('重新打开', 'Reopen request', 'リクエストを再開') : tr('标记为已解决', 'Resolve request', '解決済みにする') }}
+                {{ selectedRequest.status === 'resolved' ? tr('重新打开', 'Reopen request', 'リクエストを再開') : tr('标记为已处理', 'Resolve request', '解決済みにする') }}
               </button>
             </div>
-            <p v-else-if="selectedRequest?.status === 'resolved'" class="revision-status resolved">{{ tr('艺术家已解决此请求。', 'The artist resolved this request.', 'アーティストが解決しました。') }}</p>
+            <p v-else-if="selectedRequest?.status === 'resolved'" class="revision-status resolved">{{ tr('艺术家已处理此请求。', 'The artist resolved this request.', 'アーティストが解決しました。') }}</p>
           </div>
           <p v-else class="revision-empty small">{{ artistView ? tr('选择一个请求，查看讨论或更新状态。', 'Select a request to read its thread or update its status.', 'リクエストを選択してスレッドや状態を確認できます。') : tr('选择画面上的编号，查看相关讨论。', 'Select a numbered pin to read its thread.', '番号付きピンを選択してスレッドを確認できます。') }}</p>
         </aside>
