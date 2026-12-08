@@ -92,7 +92,7 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
     <section class="contact-sheet-entry" aria-label="选图册">
       <div>
         <strong>制作客户选图册</strong>
-        <p>已选 {{ contactSheetIds.length }} 幅作品</p>
+        <p>在作品卡片左上角勾选“选图”，已选 {{ contactSheetIds.length }} 幅作品</p>
       </div>
       <div class="contact-sheet-actions">
         <button class="btn-pill" type="button" data-testid="create-contact-sheet" :disabled="!contactSheetIds.length" @click="openContactSheet">
@@ -108,7 +108,7 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
       <div v-for="(work, index) in filtered" :key="work.id" :data-testid="'work-card-' + work.id" class="wall-item" v-reveal="(index % 3) * 100">
         <label class="work-select" :class="{ selected: contactSheetIds.includes(work.id) }">
           <input type="checkbox" :checked="contactSheetIds.includes(work.id)" :aria-label="`将 ${localizedWork(work, locale).title} 加入选图册`" @change="toggleContactSheetWork(work.id)" />
-          <span class="sr-only">加入选图册</span>
+          <span>选图</span>
         </label>
         <label class="preview-select">
           <input data-testid="preview-work-select" type="checkbox" :checked="previewSelection.some(item => item.id === work.id)" :aria-label="`勾选${work.title}导出预览图`" @change="togglePreviewWork(work, $event)" />
@@ -150,10 +150,9 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
 .clear-selection { color: var(--c-muted); font-size: .88rem; text-decoration: underline; cursor: pointer; }
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 40px 32px; padding-top: 12px; }
 .wall-item { position: relative; }
-.work-select { position: absolute; z-index: 4; top: 22px; left: 22px; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #44303b55; cursor: pointer; }
+.work-select { position: absolute; z-index: 4; top: 22px; left: 22px; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); box-shadow: 0 2px 8px #44303b55; font-size: .76rem; font-weight: 800; cursor: pointer; }
 .work-select.selected { background: var(--c-primary); }
-.work-select input { width: 20px; height: 20px; margin: 0; accent-color: var(--c-primary); cursor: pointer; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.work-select input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-primary); cursor: pointer; }
 .wall-item:nth-child(even) { transform: translateY(18px); }
 .tip { text-align: center; margin-top: 48px; font-size: .9rem; color: var(--c-muted); }
 .wall-enter-active { transition: all .45s var(--spring); }

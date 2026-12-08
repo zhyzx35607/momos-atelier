@@ -32,6 +32,13 @@ const staticSources = works.map((work) => ({
   kind: 'portfolio',
 }))
 
+const originalSampleSource = {
+  id: 'sample-moonlit-garden',
+  title: '月下游园（原创示例）',
+  imageUrl: `${import.meta.env.BASE_URL}contact-sheet-example.svg`,
+  kind: 'sample',
+}
+
 const projectSources = computed(() => {
   // A commission review board belongs to one project. Portfolio entry must
   // never expose that board, and a different project must not inherit it.
@@ -58,7 +65,12 @@ const projectSources = computed(() => {
   return result
 })
 
-const allSources = computed(() => [...staticSources, ...projectSources.value, ...importedFiles.value])
+const allSources = computed(() => [
+  ...staticSources,
+  originalSampleSource,
+  ...projectSources.value,
+  ...importedFiles.value,
+])
 const selectedIds = computed(() => new Set(selected.value.map((item) => item.id)))
 const pages = computed(() => paginateContactSheetItems(selected.value, layoutSize.value))
 const currentBrief = computed(() => briefs.find((brief) => brief.id === projectId.value))
@@ -215,7 +227,9 @@ function printSheet() {
 <template>
   <main class="contact-sheet-page">
     <div class="contact-sheet-toolbar">
-      <RouterLink class="contact-sheet-back" to="/works">返回作品列表</RouterLink>
+      <RouterLink class="contact-sheet-back" :to="projectId ? '/commission-inbox' : '/works'">
+        {{ projectId ? '返回委托工作台' : '返回作品列表' }}
+      </RouterLink>
       <div class="contact-sheet-actions">
         <span class="selected-count">已选 {{ selected.length }} 张</span>
         <button type="button" class="print-button" data-testid="print-contact-sheet" :disabled="!selected.length" @click="printSheet">
@@ -276,7 +290,7 @@ function printSheet() {
             <img v-if="source.imageUrl" :src="source.imageUrl" :alt="source.title"/>
             <WorkArt v-else :palette="source.palette" :work-id="source.workId" />
           </span>
-          <span class="source-copy"><strong>{{ source.title }}</strong><small>{{ source.kind === 'project' ? '委托项目' : source.kind === 'upload' ? '本地图片' : '作品集' }}</small></span>
+          <span class="source-copy"><strong>{{ source.title }}</strong><small>{{ source.kind === 'project' ? '委托项目' : source.kind === 'upload' ? '本地图片' : source.kind === 'sample' ? '原创示例' : '作品集' }}</small></span>
         </label>
       </div>
     </section>
@@ -290,7 +304,7 @@ function printSheet() {
         </div>
         <span>{{ selected.length }} 张 · 每页 {{ layoutSize }} 张</span>
       </div>
-      <p v-if="selected.length" class="preview-edit-hint">可直接编辑单图标题和备注。标题最多 80 字，备注最多 160 字；打印时文字会自动换行。</p>
+      <p v-if="selected.length" class="preview-edit-hint">可拖动卡片或使用箭头调整顺序，直接编辑单图标题和备注。标题最多 80 字，备注最多 160 字；打印时文字会自动换行。</p>
 
       <div v-if="!selected.length" class="empty-sheet">
         <span aria-hidden="true">✦</span>
@@ -398,18 +412,18 @@ function printSheet() {
 .empty-sheet > span { color: #d17698; font-size: 1.8rem; }
 .empty-sheet strong { color: #5d4853; }
 .empty-sheet p { margin: 0; color: #8b7881; font-size: .88rem; }
-.sheet-page { box-sizing: border-box; width: 100%; margin: 0 auto 1.5rem; padding: 1.15rem; border: 1px solid #eadfe4; border-radius: 12px; background: #fff; box-shadow: 0 10px 28px #4c23350c; }
+.sheet-page { box-sizing: border-box; display: flex; flex-direction: column; width: min(100%, 210mm); min-height: 0; aspect-ratio: 210 / 297; margin: 0 auto 1.5rem; padding: 1.15rem; border: 1px solid #eadfe4; border-radius: 12px; background: #fff; box-shadow: 0 10px 28px #4c23350c; }
 .print-page-heading { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding-bottom: .7rem; border-bottom: 1px solid #ead5de; }
 .print-page-eyebrow { margin: 0 0 .2rem; color: #a33d68; font-size: .6rem; font-weight: 900; letter-spacing: .14em; }
 .print-page-heading h1 { margin: 0; color: #30272c; font-size: 1.2rem; }
 .print-project { margin: .15rem 0 0; color: #76646d; font-size: .7rem; }
 .print-page-meta { display: grid; gap: .3rem; justify-items: end; color: #776872; font-size: .68rem; text-align: right; }
 .print-page-meta strong { color: #40343a; font-size: .75rem; }
-.sheet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .7rem; padding-top: .7rem; }
-.layout-9 .sheet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.sheet-grid { display: grid; flex: 1 1 auto; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: .7rem; padding-top: .7rem; }
+.layout-9 .sheet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .55rem; }
 .sheet-item { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #e8dce1; border-radius: 9px; background: #fff; }
-.item-art { position: relative; display: grid; place-items: center; width: 100%; height: clamp(95px, 21vw, 190px); overflow: hidden; background: #f9f4f6; }
-.layout-9 .item-art { height: clamp(76px, 15vw, 135px); }
+.item-art { position: relative; display: grid; flex: 1 1 auto; place-items: center; width: 100%; min-height: 0; height: auto; overflow: hidden; background: #f9f4f6; }
+.layout-9 .item-art { height: auto; }
 .item-art > img, .item-art > :deep(svg) { display: block; width: 100%; height: 100%; }
 .item-art > :deep(svg) { object-fit: contain; }
 .item-number { position: absolute; top: .45rem; left: .45rem; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border: 1px solid #fff; border-radius: 50%; color: #fff; background: #392b31dc; font-size: .72rem; font-weight: 950; box-shadow: 0 1px 4px #25151f45; }
@@ -437,7 +451,9 @@ function printSheet() {
   .sheet-page { display: flex; flex-direction: column; width: 100%; height: 277mm; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; box-shadow: none; break-after: page; page-break-after: always; }
   .sheet-page:last-of-type { break-after: auto; page-break-after: auto; }
   .print-page-heading { flex: 0 0 auto; padding-bottom: 4mm; }
+  .print-page-heading > div:first-child, .print-page-meta { min-width: 0; }
   .print-page-heading h1 { font-size: 18pt; }
+  .print-page-heading h1, .print-project, .print-page-meta strong, .print-page-footer span { overflow-wrap: anywhere; }
   .print-page-eyebrow { font-size: 8pt; }
   .print-project { font-size: 9pt; }
   .print-page-meta { font-size: 8pt; }
@@ -455,6 +471,7 @@ function printSheet() {
   .item-print-note { color: #444; font-size: 7.5pt; line-height: 1.35; }
   .item-number { top: 2mm; left: 2mm; width: 8mm; height: 8mm; font-size: 9pt; }
   .print-page-footer { flex: 0 0 auto; padding-top: 3mm; font-size: 8pt; }
+  .print-page-footer span { min-width: 0; }
   .contact-sheet-preview .sheet-page { display: flex !important; }
 }
 
