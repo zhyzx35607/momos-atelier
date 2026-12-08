@@ -1,0 +1,136 @@
+{
+  "result": "通过",
+  "route": "作品集勾选并导出 → 委托工作台 → 樱花旅人示例委托 → 交付编辑上传并勾选 → 批量导出预览图",
+  "signature": "饿饿 · 客户预览",
+  "watermarkPlacement": {
+    "PNG": "右下角",
+    "JPEG": "左上角"
+  },
+  "opacityPercent": 55,
+  "maxEdge": 480,
+  "portfolio": {
+    "archive": "作品集预览图.zip",
+    "signature": "樱花梦境 · 客户预览",
+    "files": [
+      {
+        "name": "01-樱花梦境-预览.png",
+        "width": 300,
+        "height": 240,
+        "transparent": 0,
+        "opaque": 72000,
+        "changedByCorner": {
+          "top-left": 0,
+          "top-right": 0,
+          "bottom-left": 0,
+          "bottom-right": 1486
+        }
+      }
+    ],
+    "originalArtworkUnchanged": true
+  },
+  "sourceFiles": [
+    {
+      "name": "watermarked-preview-landscape.svg",
+      "bytes": 1171
+    },
+    {
+      "name": "watermarked-preview-portrait.svg",
+      "bytes": 1299
+    },
+    {
+      "name": "watermarked-preview-transparent.svg",
+      "bytes": 864
+    }
+  ],
+  "png": {
+    "archive": "作品预览图-PNG.zip",
+    "files": [
+      {
+        "name": "01-watermarked-preview-landscape-预览.png",
+        "width": 480,
+        "height": 280,
+        "transparent": 0,
+        "opaque": 134400,
+        "changedByCorner": {
+          "top-left": 68,
+          "top-right": 2,
+          "bottom-left": 182,
+          "bottom-right": 1552
+        }
+      },
+      {
+        "name": "02-watermarked-preview-portrait-预览.png",
+        "width": 280,
+        "height": 480,
+        "transparent": 0,
+        "opaque": 134400,
+        "changedByCorner": {
+          "top-left": 73,
+          "top-right": 90,
+          "bottom-left": 37,
+          "bottom-right": 1612
+        }
+      },
+      {
+        "name": "03-watermarked-preview-transparent-预览.png",
+        "width": 480,
+        "height": 480,
+        "transparent": 188628,
+        "opaque": 35917,
+        "changedByCorner": {
+          "top-left": 244,
+          "top-right": 175,
+          "bottom-left": 246,
+          "bottom-right": 4491
+        }
+      }
+    ]
+  },
+  "jpeg": {
+    "archive": "作品预览图-JPEG.zip",
+    "files": [
+      {
+        "name": "01-watermarked-preview-landscape-预览.jpg",
+        "width": 480,
+        "height": 280,
+        "transparent": 0,
+        "opaque": 134400,
+        "changedByCorner": {
+          "top-left": 447,
+          "top-right": 0,
+          "bottom-left": 0,
+          "bottom-right": 0
+        }
+      },
+      {
+        "name": "02-watermarked-preview-portrait-预览.jpg",
+        "width": 280,
+        "height": 480,
+        "transparent": 0,
+        "opaque": 134400,
+        "changedByCorner": {
+          "top-left": 697,
+          "top-right": 1,
+          "bottom-left": 0,
+          "bottom-right": 0
+        }
+      },
+      {
+        "name": "03-watermarked-preview-transparent-预览.jpg",
+        "width": 480,
+        "height": 480,
+        "transparent": 0,
+        "opaque": 230400,
+        "changedByCorner": {
+          "top-left": 3322,
+          "top-right": 2,
+          "bottom-left": 1,
+          "bottom-right": 0
+        }
+      }
+    ]
+  },
+  "originalsUnchanged": true,
+  "selectedDeliveryUnchanged": true,
+  "screenshot": "watermarked-preview-dialog.png"
+}
