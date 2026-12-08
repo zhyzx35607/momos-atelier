@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PolaroidCard from '../components/PolaroidCard.vue'
 import WorkLightbox from '../components/WorkLightbox.vue'
+import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
 import { works, workCategories, localizedWork } from '../data/works.js'
 import { filterWorks } from '../lib/gallery.js'
 import { tr, locale as activeLocale } from '../i18n.js'
@@ -44,6 +45,20 @@ function openContactSheet() {
   router.push({ path: '/contact-sheet', query: { ids: contactSheetIds.value.join(',') } })
 }
 
+function togglePreviewWork(work, event) {
+  if (!event.target.checked) {
+    previewSelection.value = previewSelection.value.filter((item) => item.id !== work.id)
+    return
+  }
+  const svg = document.querySelector(`[data-testid="work-card-${work.id}"] svg`)
+  if (!svg) return
+  const original = new XMLSerializer().serializeToString(svg.cloneNode(true))
+  previewSelection.value = [
+    ...previewSelection.value.filter((item) => item.id !== work.id),
+    { id: work.id, name: `${work.title}.svg`, dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(original)}` },
+  ]
+}
+
 watch(() => route.query.work, syncFromRoute, { immediate: true })
 </script>
 
@@ -56,13 +71,20 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
       <p class="lead">{{ tr('每一张都是某个下午、某杯汽水、某场梦留下来的证据。', 'Each piece is a little proof of an afternoon, a soda, or a dream.', '一枚ずつが、午後やソーダや夢のかけら。') }}</p>
     </div>
 
-    <div class="filter-bar" v-reveal :aria-label="tr('作品分类', 'Work categories', '作品カテゴリー')" role="group">
-      <button v-for="filter in filters" :key="filter" class="filter-chip"
-              :class="{ active: active === filter }" :aria-pressed="active === filter"
-              @click="active = filter"
-      >
-        {{ workCategories[filter][({ 'en-US': 1, 'ja-JP': 2 }[locale] ?? 0)] }}
-      </button>
+    <div class="works-actions">
+      <div class="filter-bar" v-reveal :aria-label="tr('作品分类', 'Work categories', '作品カテゴリー')" role="group">
+        <button v-for="filter in filters" :key="filter" class="filter-chip"
+                :class="{ active: active === filter }" :aria-pressed="active === filter"
+                @click="active = filter"
+        >
+          {{ workCategories[filter][({ 'en-US': 1, 'ja-JP': 2 }[locale] ?? 0)] }}
+        </button>
+      </div>
+      <div class="preview-actions">
+        <span>{{ previewSelection.length ? `已勾选 ${previewSelection.length} 幅作品` : '在作品卡片勾选要分享的预览图' }}</span>
+        <button class="preview-export-button" type="button" data-testid="works-preview-export" :disabled="!previewSelection.length" @click="previewDialogOpen = true">导出预览图 ZIP</button>
+        <RouterLink class="project-files-link" data-testid="works-project-files" to="/commission-inbox">从现有项目选择作品 →</RouterLink>
+      </div>
     </div>
 
     <section class="contact-sheet-entry" aria-label="选图册">
@@ -94,13 +116,23 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
 
     <p class="tip" v-reveal>{{ tr('点开一幅画，看看它的颜色和小小的创作秘密。', 'Open a piece to explore its palette and little making secrets.', '作品を開いて、色と小さな制作の秘密をのぞいてみてください。') }}</p>
     <WorkLightbox v-if="selected" :key="selected.id" :work="selected" @close="closeWork" @select="selectRelated" />
+    <WatermarkedPreviewDialog v-if="previewDialogOpen" :items="previewSelection" @close="previewDialogOpen = false" />
   </div>
 </template>
 
 <style scoped>
 .works-page { padding-top: 56px; }
 .lead { margin-top: 14px; color: var(--c-muted); }
+.works-actions { display: grid; gap: 12px; margin-bottom: 24px; }
 .filter-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 44px; }
+.works-actions .filter-bar { margin-bottom: 0; }
+.preview-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; color: var(--c-muted); font-size: .84rem; }
+.preview-export-button, .project-files-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; background: var(--c-primary); color: #fff; font: inherit; font-weight: 800; text-decoration: none; }
+.preview-export-button { cursor: pointer; }
+.preview-export-button:disabled { cursor: not-allowed; opacity: .52; }
+.project-files-link { background: var(--c-bg-soft); color: var(--c-primary-deep); }
+.preview-select { position: absolute; z-index: 4; top: 12px; right: 10px; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); box-shadow: var(--shadow-flat); font-size: .76rem; font-weight: 800; cursor: pointer; }
+.preview-select input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-primary-deep); }
 .filter-chip { padding: 8px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; background: var(--c-card); color: var(--c-muted); box-shadow: var(--shadow-flat); cursor: pointer; transition: all .25s var(--spring); }
 .filter-chip:hover { transform: translateY(-2px); color: var(--c-primary-deep); }
 .filter-chip.active { background: var(--c-primary); color: #fff; transform: scale(1.06); box-shadow: 0 8px 18px #e5628c59; }

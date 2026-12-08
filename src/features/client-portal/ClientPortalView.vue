@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { loadBoard } from '../artwork-revisions/board.js'
-import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
+import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { decideQuote, exportReceipt, getPortal } from './store.js'
 import { tr } from '../../i18n.js'
 

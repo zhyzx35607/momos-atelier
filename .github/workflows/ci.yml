@@ -27,7 +27,7 @@ jobs:
       - run: node scripts/smoke-artwork-export.mjs
       - run: npm run smoke:contact-sheets
       - run: node scripts/smoke-artwork-palettes.mjs
-      - run: node scripts/smoke-positioned-feedback.mjs
+      - run: npm run smoke:image-feedback
       - run: npm run test:e2e
       - run: npm run build
 
@@ -37,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -53,5 +54,29 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      - name: Wait for Pages artifact metadata
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const artifactName = 'github-pages'
+            const attempts = 12
+
+            for (let attempt = 1; attempt <= attempts; attempt += 1) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo,
+                run_id: context.runId,
+                per_page: 100,
+              })
+
+              if (data.artifacts.some((artifact) => artifact.name === artifactName && !artifact.expired)) {
+                return
+              }
+
+              if (attempt < attempts) {
+                await new Promise((resolve) => setTimeout(resolve, 5000))
+              }
+            }
+
+            throw new Error(`Artifact "${artifactName}" was not available after ${attempts} checks.`)
       - id: deployment
         uses: actions/deploy-pages@v4

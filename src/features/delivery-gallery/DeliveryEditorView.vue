@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { addProjectFiles, getDelivery, getProjectFiles, saveDelivery } from './store.js'
+import WatermarkedPreviewDialog from '../watermarked-previews/WatermarkedPreviewDialog.vue'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
@@ -22,6 +23,10 @@ const notice = ref('')
 
 const shareLink = computed(() => `${window.location.origin}${window.location.pathname}#/delivery/${encodeURIComponent(projectId)}`)
 const selectedFileIds = computed(() => new Set(delivery.value.deliverables.map((file) => file.id)))
+const previewFiles = computed(() => availableFiles.value
+  .filter((file) => selectedFileIds.value.has(file.id) && file.type.startsWith('image/') && file.dataUrl)
+  .map((file) => ({ id: file.id, name: file.name, dataUrl: file.dataUrl })))
+const previewDialogOpen = ref(false)
 
 function saveDraft() {
   delivery.value = saveDelivery({ ...delivery.value, projectId })
@@ -179,6 +184,9 @@ async function copyLink() {
             <span>{{ tr('上传文件', 'Upload files', 'ファイルをアップロード') }}</span>
             <input data-testid="delivery-upload-input" type="file" multiple @change="uploadFiles" />
           </label>
+          <button class="preview-export-action" data-testid="project-preview-export" type="button" :disabled="!previewFiles.length" @click="previewDialogOpen = true">
+            {{ tr(`导出已选作品预览（${previewFiles.length}）`, `Export selected previews (${previewFiles.length})`, `選択したプレビューを書き出す（${previewFiles.length}）`) }}
+          </button>
         </div>
         <p class="delivery-help">{{ tr('已上传的作品审阅图和此委托的文件会显示在这里。', 'Artwork already uploaded for this project appears here.', 'この依頼にアップロード済みの作品がここに表示されます。') }}</p>
         <button class="example-button" data-testid="delivery-load-example" type="button" @click="loadExample">{{ tr('添加示例作品', 'Add example artwork', 'サンプル作品を追加') }}</button>
@@ -192,7 +200,7 @@ async function copyLink() {
               @change="toggleFile(file, $event)"
             />
             <img v-if="file.type.startsWith('image/')" :src="file.dataUrl" :alt="''" />
-            <span class="file-icon" aria-hidden="true">{{ file.type.startsWith('image/') ? '✿' : '↧' }}</span>
+            <span v-else class="file-icon" aria-hidden="true">↧</span>
             <span class="available-file-name"><strong>{{ file.name }}</strong><small>{{ formatBytes(file.size) }}</small></span>
           </label>
         </div>
@@ -250,6 +258,7 @@ async function copyLink() {
       </div>
       <p v-if="notice" class="delivery-notice" role="status">{{ notice }}</p>
     </section>
+    <WatermarkedPreviewDialog v-if="previewDialogOpen" :items="previewFiles" @close="previewDialogOpen = false" />
   </section>
 
   <section v-else class="delivery-missing container" role="status">
@@ -279,6 +288,8 @@ async function copyLink() {
 .delivery-section-heading { align-items: flex-start; }
 .delivery-section-heading h2, .delivery-share h2 { margin: .3rem 0 0; font-size: 1.25rem; }
 .delivery-upload, .example-button, .preview-button, .share-copy, .publish-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: .55rem .85rem; border: 0; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-deep); font: inherit; font-size: .78rem; font-weight: 900; cursor: pointer; transition: transform .18s ease, filter .18s ease; }
+.preview-export-action { min-height: 40px; padding: .55rem .85rem; border: 0; border-radius: 999px; background: var(--c-primary); color: #fff; font: inherit; font-size: .78rem; font-weight: 900; cursor: pointer; }
+.preview-export-action:disabled { opacity: .55; cursor: not-allowed; }
 .delivery-upload:hover, .example-button:hover, .preview-button:not(:disabled):hover, .share-copy:hover, .publish-button:not(:disabled):hover { filter: brightness(.97); transform: translateY(-1px); }
 .delivery-upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .delivery-upload:focus-within { outline: 3px solid var(--c-primary); outline-offset: 3px; }

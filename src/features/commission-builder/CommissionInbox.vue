@@ -4,8 +4,9 @@ import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import { getPortal } from '../client-portal/store.js'
+import { getQuoteVersions } from '../commission-quotes/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
-import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
+import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
@@ -21,6 +22,7 @@ const filters = [
 ]
 const activeFilter = ref('new')
 const visibleBriefs = computed(() => props.briefs.filter(brief => (brief.status || 'new') === activeFilter.value))
+const latestQuotes = computed(() => new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null])))
 
 function statusLabel(status) {
   const match = filters.find(filter => filter.id === status)
@@ -229,6 +231,7 @@ function saveMilestones(briefId, milestones) {
 .brief-card { padding: clamp(1rem, 3vw, 1.5rem); }
 .brief-topline, .brief-bottomline, .brief-client { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .quote-link { background: var(--c-primary-soft); }
+.quote-print-link { background: var(--c-secondary-soft); }
 .brief-client { justify-content: start; min-width: 0; }
 .brief-avatar { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; flex: 0 0 auto; border-radius: 50%; background: var(--c-secondary-soft); color: var(--c-primary-deep); font-family: var(--font-heading); font-size: 1.15rem; }
 .brief-client h3 { font-size: 1.1rem; }

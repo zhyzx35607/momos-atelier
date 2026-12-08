@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { createZip, getDelivery } from './store.js'
 import { getClientShortlist, saveShortlistDraft, submitShortlist } from '../client-shortlists/store.js'
-import RevisionPinBoard from '../positioned-feedback/RevisionPinBoard.vue'
+import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
