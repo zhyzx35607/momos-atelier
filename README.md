@@ -68,6 +68,7 @@ npm run test:e2e
 npm run smoke:commission-builder  # 委托需求提交与工作台流程
 npm run smoke:commission-quotes   # 分项报价、PDF 打印与历史版本
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
+npm run smoke:commission-payments -- --help # 查看收款冒烟检查说明
 npm run smoke:artwork-revisions   # 作品修改意见的版本固定行为
 npm run smoke:image-feedback     # 点位批注、回复处理、版本归属与重启后保留
 npm run smoke:image-feedback -- --help

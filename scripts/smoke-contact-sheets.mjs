@@ -149,6 +149,8 @@ async function checkLayout(page, size, expectedPages) {
 let browser
 let serverProcess
 let scratch
+let browserTemp
+const originalTmpdir = process.env.TMPDIR
 
 try {
   const app = startApp()
@@ -156,6 +158,9 @@ try {
   await waitForApp(app.server, app.getOutput)
 
   // 完整 Chromium 带内置 PDF 查看器；默认 headless shell 无法打开 PDF。
+  // CI 的工作区 TMPDIR 较长，Chromium 的配置目录会导致 Unix socket 路径超限。
+  browserTemp = await mkdtemp('/tmp/momo-cs-')
+  process.env.TMPDIR = browserTemp
   browser = await chromium.launch({
     channel: 'chromium',
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -228,6 +233,8 @@ try {
   await page.getByRole('button', { name: `将 ${editedTitle} 下移` }).click()
   assert.equal(await items.nth(2).getByTestId('sheet-item-title').inputValue(), editedTitle, '排序按钮会移动对应作品')
   assert.equal(await items.nth(2).getByTestId('sheet-item-note').inputValue(), editedNote, '排序后保留该作品备注')
+  assert.equal(await items.nth(2).locator('.item-print-title').textContent(), editedTitle, '打印副本同步显示编辑后的作品标题')
+  assert.equal(await items.nth(2).locator('.item-print-note').textContent(), editedNote, '打印副本同步显示编辑后的作品备注')
   const dimensionsInBrowser = await page.locator('.sheet-item img').evaluateAll((images) =>
     images.map((image) => [image.naturalWidth, image.naturalHeight]),
   )
@@ -277,6 +284,9 @@ try {
   await context.close()
 } finally {
   await browser?.close()
+  if (originalTmpdir === undefined) delete process.env.TMPDIR
+  else process.env.TMPDIR = originalTmpdir
+  if (browserTemp) await rm(browserTemp, { recursive: true, force: true })
   if (serverProcess && serverProcess.exitCode === null) {
     serverProcess.kill('SIGTERM')
     await Promise.race([

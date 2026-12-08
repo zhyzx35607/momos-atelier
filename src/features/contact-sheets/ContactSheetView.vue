@@ -442,7 +442,7 @@ function printSheet() {
   .print-project { font-size: 9pt; }
   .print-page-meta { font-size: 8pt; }
   .print-page-meta strong { font-size: 9pt; }
-  .sheet-grid { flex: 1 1 auto; grid-auto-rows: minmax(0, 1fr); gap: 4mm; padding-top: 4mm; }
+  .sheet-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(0, 1fr); gap: 4mm; padding-top: 4mm; }
   .layout-9 .sheet-grid { gap: 3mm; }
   .sheet-item { min-height: 0; border-color: #ddd; border-radius: 2mm; break-inside: avoid; page-break-inside: avoid; }
   .item-art { flex: 1 1 auto; height: auto; min-height: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }

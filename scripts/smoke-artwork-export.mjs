@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
@@ -11,7 +12,7 @@ const exampleBytes = await readFile(examplePath)
 const port = Number(process.env.ARTWORK_EXPORT_SMOKE_PORT || 4192)
 const baseUrl = `http://127.0.0.1:${port}/momos-atelier/`
 const scratch = await mkdtemp(join(root, '.artwork-export-smoke-'))
-const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], {
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], {
   cwd: root,
   stdio: 'inherit',
 })
@@ -321,6 +322,13 @@ try {
   console.log(`Artwork export smoke passed: JPEG ${jpegPixels.width}×${jpegPixels.height}, transparent PNG ${pngPixels.width}×${pngPixels.height}, EXIF-oriented JPEG ${orientedPixels.width}×${orientedPixels.height}; logo watermark, mobile layout, client gallery, and original bytes verified.`)
 } finally {
   await browser?.close()
-  if (server.exitCode === null) server.kill('SIGTERM')
+  if (server.exitCode === null) {
+    server.kill('SIGTERM')
+    await Promise.race([
+      new Promise((resolve) => server.once('exit', resolve)),
+      delay(5_000),
+    ])
+    if (server.exitCode === null) server.kill('SIGKILL')
+  }
   await rm(scratch, { recursive: true, force: true })
 }
