@@ -150,6 +150,7 @@ function versionMoney(version) {
         <strong>{{ brief.clientName || brief.name || '未填写姓名' }}</strong>
         <a v-if="brief.email" :href="`mailto:${brief.email}`">{{ brief.email }}</a>
         <small v-else>此委托未填写联系邮箱</small>
+        <RouterLink class="quote-editor-back" :to="`/commission-payments/${encodeURIComponent(projectId)}`">查看收款记录 →</RouterLink>
       </div>
     </header>
 

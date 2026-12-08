@@ -182,6 +182,9 @@ function saveMilestones(briefId, milestones) {
           <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
             {{ tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
           </RouterLink>
+          <RouterLink class="delivery-link quote-link" :to="`/commission-payments/${encodeURIComponent(brief.id)}`" data-testid="commission-payments-link">
+            {{ tr('收款记录', 'Payment records', '入金記録') }} →
+          </RouterLink>
           <RouterLink
             class="delivery-link contact-sheet-link"
             :to="{ path: '/contact-sheet', query: { projectId: brief.id, projectName: brief.clientName || brief.name || brief.id } }"
