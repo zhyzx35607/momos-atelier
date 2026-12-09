@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
@@ -11,6 +11,9 @@ import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { getDeliveryFeedback, DELIVERY_FEEDBACK_KEY } from '../client-delivery-gallery/store.js'
 import { fetchSharedDeliveryFeedback, sharedDeliveryGalleryEnabled } from '../client-delivery-gallery/api.js'
 import { getDelivery, DELIVERIES_KEY } from '../delivery-gallery/store.js'
+import IntakeTemplateEditor from '../commission-intake/IntakeTemplateEditor.vue'
+import { createIntake, getIntake, isIntakeApiConfigured, saveIntakeNotes } from '../commission-intake/api.js'
+import { getIntakeRecord, getQuestionTemplate, saveIntakeRecord } from '../commission-intake/store.js'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
@@ -20,8 +23,18 @@ const emit = defineEmits(['status-change', 'send-quote', 'save-milestones'])
 const portalRefresh = ref(0)
 const feedbackRefresh = ref(0)
 const remoteDeliveryFeedback = ref(new Map())
+const intakeRefresh = ref(0)
+const intakeByBrief = ref(new Map())
+const intakeNotesDrafts = ref(new Map())
+const intakeBusy = ref(new Set())
+const intakeNotesBusy = ref(new Set())
+const intakeMessages = ref(new Map())
+const intakeSettingsOpen = ref(false)
+const intakeType = ref(props.pricing?.artworkTypes?.[0]?.id || '')
 let feedbackRequestId = 0
 let feedbackTimer
+let intakeRequestId = 0
+let intakeTimer
 
 const filters = [
   { id: 'new', label: ['新请求', 'New', '新規'] },
@@ -167,6 +180,160 @@ function saveMilestones(briefId, milestones) {
   emit('save-milestones', { briefId, milestones })
   portalRefresh.value += 1
 }
+
+function intakeFor(briefId) {
+  intakeRefresh.value
+  return intakeByBrief.value.get(briefId) || getIntakeRecord(briefId)
+}
+
+function persistIntakeRecord(record) {
+  try {
+    return saveIntakeRecord(record)
+  } catch {
+    return false
+  }
+}
+
+function updateIntakeMessage(briefId, message) {
+  const next = new Map(intakeMessages.value)
+  if (message) next.set(briefId, message)
+  else next.delete(briefId)
+  intakeMessages.value = next
+}
+
+function updateIntakeDraft(briefId, notes) {
+  const next = new Map(intakeNotesDrafts.value)
+  next.set(briefId, String(notes || ''))
+  intakeNotesDrafts.value = next
+}
+
+function markIntakeBusy(briefId, busy) {
+  const next = new Set(intakeBusy.value)
+  if (busy) next.add(briefId)
+  else next.delete(briefId)
+  intakeBusy.value = next
+}
+
+function markIntakeNotesBusy(briefId, busy) {
+  const next = new Set(intakeNotesBusy.value)
+  if (busy) next.add(briefId)
+  else next.delete(briefId)
+  intakeNotesBusy.value = next
+}
+
+function intakeShareUrl(token) {
+  const base = new URL(import.meta.env.BASE_URL, window.location.origin)
+  return `${base.href}#/commission-intake/${encodeURIComponent(token)}`
+}
+
+async function createBriefIntake(brief) {
+  if (intakeBusy.value.has(brief.id)) return
+  if (intakeFor(brief.id)) return
+  markIntakeBusy(brief.id, true)
+  updateIntakeMessage(brief.id, '')
+  try {
+    const questions = getQuestionTemplate(brief.artworkType)
+    const created = await createIntake({
+      briefId: String(brief.id),
+      clientName: brief.clientName || brief.name || '',
+      artworkType: brief.artworkType || '',
+      questions,
+    })
+    const record = {
+      briefId: String(brief.id),
+      token: created.token,
+      editorKey: created.editorKey,
+      questions,
+      answers: {},
+      notes: '',
+    }
+    const next = new Map(intakeByBrief.value)
+    next.set(brief.id, record)
+    intakeByBrief.value = next
+    updateIntakeDraft(brief.id, '')
+    intakeRefresh.value += 1
+    const savedLocally = persistIntakeRecord(record)
+    if (!savedLocally) updateIntakeMessage(brief.id, '需求表已创建，但浏览器无法保存管理密钥。当前页面仍可查看和补充备注，请先复制链接并避免刷新。')
+    void refreshIntakes()
+  } catch (error) {
+    updateIntakeMessage(brief.id, error?.message || '需求收集页面创建失败，请稍后重试。')
+  } finally {
+    markIntakeBusy(brief.id, false)
+  }
+}
+
+async function saveBriefIntakeNotes(briefId) {
+  if (intakeNotesBusy.value.has(briefId)) return
+  const record = intakeFor(briefId)
+  if (!record) return
+  markIntakeNotesBusy(briefId, true)
+  updateIntakeMessage(briefId, '')
+  try {
+    const notes = intakeNotesDrafts.value.get(briefId) ?? record.notes ?? ''
+    const updated = await saveIntakeNotes(record.token, record.editorKey, notes)
+    const nextRecord = { ...record, ...updated, briefId: String(briefId), token: record.token, editorKey: record.editorKey }
+    const next = new Map(intakeByBrief.value)
+    next.set(briefId, nextRecord)
+    intakeByBrief.value = next
+    updateIntakeDraft(briefId, nextRecord.notes)
+    updateIntakeMessage(briefId, persistIntakeRecord(nextRecord)
+      ? '内部备注已保存。'
+      : '内部备注已保存，但浏览器无法保存管理密钥。请避免刷新页面。')
+  } catch (error) {
+    updateIntakeMessage(briefId, error?.message || '内部备注保存失败，请稍后重试。')
+  } finally {
+    markIntakeNotesBusy(briefId, false)
+  }
+}
+
+async function refreshIntakes(event) {
+  if (event && event.type !== 'focus' && event.key !== null) return
+  const requestId = ++intakeRequestId
+  const records = props.briefs.map(brief => ({ brief, record: intakeFor(brief.id) })).filter(item => item.record)
+  const latest = new Map()
+  await Promise.all(records.map(async ({ brief, record }) => {
+    try {
+      const intake = await getIntake(record.token, { owner: true, editorKey: record.editorKey })
+      if (!intake) return
+      const updated = { ...record, ...intake, briefId: String(brief.id), token: record.token, editorKey: record.editorKey }
+      persistIntakeRecord(updated)
+      latest.set(brief.id, updated)
+      if (!intakeNotesDrafts.value.has(brief.id)) updateIntakeDraft(brief.id, updated.notes)
+    } catch {
+      // Keep the last saved answers visible while the shared service is unavailable.
+    }
+  }))
+  if (requestId !== intakeRequestId || !latest.size) return
+  intakeByBrief.value = new Map([...intakeByBrief.value, ...latest])
+  intakeRefresh.value += 1
+}
+
+function intakeNotes(briefId, record) {
+  intakeRefresh.value
+  return intakeNotesDrafts.value.has(briefId) ? intakeNotesDrafts.value.get(briefId) : record?.notes || ''
+}
+
+function answerValue(record, question) {
+  const answer = record?.answers?.[question.id]
+  return typeof answer === 'string' && answer.trim() ? answer : '未填写'
+}
+
+watch(() => props.pricing?.artworkTypes?.map(option => option.id).join('|'), () => {
+  if (!props.pricing?.artworkTypes?.some(option => option.id === intakeType.value)) {
+    intakeType.value = props.pricing?.artworkTypes?.[0]?.id || ''
+  }
+})
+
+onMounted(() => {
+  window.addEventListener('focus', refreshIntakes)
+  void refreshIntakes()
+  intakeTimer = window.setInterval(() => void refreshIntakes(), 5000)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', refreshIntakes)
+  window.clearInterval(intakeTimer)
+})
 </script>
 
 <template>
@@ -178,6 +345,30 @@ function saveMilestones(briefId, milestones) {
       </div>
       <p>{{ tr('在这里整理收到的创作想法。', 'Review incoming ideas and keep each request moving.', '届いたアイデアを確認して進めましょう。') }}</p>
     </div>
+
+    <section class="intake-settings clay-card" data-testid="intake-settings-panel">
+      <div class="intake-settings-heading">
+        <div>
+          <h3>{{ tr('客户需求收集', 'Client intake forms', '依頼内容の聞き取り') }}</h3>
+          <p>{{ tr('按委托类型保存问题，生成链接后即可请客户补充需求。', 'Save questions by commission type, then share a form with each client.', '依頼タイプごとに質問を保存し、専用フォームを共有できます。') }}</p>
+        </div>
+        <button class="delivery-link" type="button" data-testid="intake-settings" :aria-expanded="intakeSettingsOpen" @click="intakeSettingsOpen = !intakeSettingsOpen">
+          {{ intakeSettingsOpen ? tr('收起问题设置', 'Hide questions', '質問設定を閉じる') : tr('设置需求问题', 'Set intake questions', '質問を設定') }}
+        </button>
+      </div>
+      <div v-if="intakeSettingsOpen" class="intake-settings-body">
+        <label class="intake-type-control">
+          <span>{{ tr('委托类型', 'Commission type', '依頼タイプ') }}</span>
+          <select v-model="intakeType" data-testid="intake-type">
+            <option v-for="option in pricing?.artworkTypes || []" :key="option.id" :value="option.id">{{ option.label }}</option>
+          </select>
+        </label>
+        <IntakeTemplateEditor v-if="intakeType" :key="intakeType" :artwork-type="intakeType" />
+        <p v-if="!isIntakeApiConfigured()" class="intake-config-hint" role="status">
+          {{ tr('共享服务尚未配置。配置 VITE_COMMISSION_APPROVALS_API_URL 后即可生成客户页面。', 'The shared service is not configured. Set VITE_COMMISSION_APPROVALS_API_URL to create client pages.', '共有サービスが未設定です。VITE_COMMISSION_APPROVALS_API_URL を設定するとフォームを作成できます。') }}
+        </p>
+      </div>
+    </section>
 
     <div class="inbox-tabs" role="tablist" :aria-label="tr('按进度筛选', 'Filter by status', 'ステータスで絞り込む')">
       <button
@@ -270,6 +461,53 @@ function saveMilestones(briefId, milestones) {
             制作选图册 →
           </RouterLink>
         </div>
+        <section class="intake-commission" :data-testid="`intake-commission-${brief.id}`">
+          <template v-if="intakeFor(brief.id)">
+            <div class="intake-commission-heading">
+              <div>
+                <strong>{{ tr('委托需求收集', 'Client intake', '依頼内容の聞き取り') }}</strong>
+                <span>{{ tr('客户可通过此链接补充需求', 'Share this link with the client', 'このリンクを依頼者に共有') }}</span>
+              </div>
+              <a class="delivery-link" :href="intakeShareUrl(intakeFor(brief.id).token)" target="_blank" rel="noopener noreferrer" :data-testid="`intake-open-${brief.id}`">
+                {{ tr('打开填写页面', 'Open form', 'フォームを開く') }} →
+              </a>
+            </div>
+            <label class="intake-share-field">
+              <span>{{ tr('分享链接', 'Share link', '共有リンク') }}</span>
+              <input :value="intakeShareUrl(intakeFor(brief.id).token)" readonly data-testid="intake-share-url" @focus="$event.target.select()" />
+            </label>
+            <dl v-if="intakeFor(brief.id).questions?.length" class="intake-answer-list">
+              <div v-for="question in intakeFor(brief.id).questions" :key="question.id">
+                <dt>{{ question.label }}</dt>
+                <dd :data-testid="`intake-answer-value-${question.id}`">{{ answerValue(intakeFor(brief.id), question) }}</dd>
+              </div>
+            </dl>
+            <label class="intake-notes-field">
+              <span>{{ tr('创作者内部备注', 'Internal notes for the artist', 'アーティスト用メモ') }}</span>
+              <textarea
+                :value="intakeNotes(brief.id, intakeFor(brief.id))"
+                data-testid="intake-internal-notes"
+                maxlength="4000"
+                rows="3"
+                :placeholder="tr('记录只供自己查看的沟通重点。', 'Keep private notes for your own reference.', '自分だけが見るメモを記録します。')"
+                @input="updateIntakeDraft(brief.id, $event.target.value)"
+              ></textarea>
+            </label>
+            <div class="intake-notes-actions">
+              <button class="delivery-link" type="button" data-testid="intake-notes-save" :disabled="intakeNotesBusy.has(brief.id)" @click="saveBriefIntakeNotes(brief.id)">
+                {{ intakeNotesBusy.has(brief.id) ? tr('正在保存…', 'Saving…', '保存中…') : tr('保存内部备注', 'Save internal notes', 'メモを保存') }}
+              </button>
+              <p v-if="intakeMessages.get(brief.id)" class="intake-message" role="status">{{ intakeMessages.get(brief.id) }}</p>
+            </div>
+          </template>
+          <div v-else class="intake-create-row">
+            <p>{{ tr('创建专属需求页面，让客户补充创作方向和交付要求。', 'Create a private form for the client to clarify their creative direction and delivery needs.', '専用フォームを作成し、制作の希望や納品条件を確認します。') }}</p>
+            <button class="delivery-link" type="button" data-testid="intake-create" :disabled="intakeBusy.has(brief.id)" @click="createBriefIntake(brief)">
+              {{ intakeBusy.has(brief.id) ? tr('正在创建…', 'Creating…', '作成中…') : tr('生成需求收集页面', 'Create intake form', '聞き取りフォームを作成') }} →
+            </button>
+            <p v-if="intakeMessages.get(brief.id)" class="intake-message" role="alert">{{ intakeMessages.get(brief.id) }}</p>
+          </div>
+        </section>
         <time v-if="brief.createdAt" class="brief-date" :datetime="brief.createdAt">{{ tr('收到', 'Received', '受信') }} · {{ dateLabel(brief.createdAt) }}</time>
         <section
           v-if="deliveryFeedbackByBrief.get(brief.id)"
@@ -393,6 +631,23 @@ function saveMilestones(briefId, milestones) {
 .contact-sheet-link { background: var(--c-secondary-soft); }
 .delivery-link:hover { filter: brightness(.97); }
 .delivery-link:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
+.intake-settings, .intake-commission { display: grid; gap: .8rem; margin-top: 1rem; padding: 1rem; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-bg-soft); }
+.intake-settings-heading, .intake-commission-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.intake-settings-heading h3 { margin: 0; font-size: 1rem; }
+.intake-settings-heading p, .intake-commission-heading span, .intake-create-row p { margin: .25rem 0 0; color: var(--c-muted); font-size: .84rem; line-height: 1.5; }
+.intake-settings-body, .intake-create-row { display: grid; gap: .8rem; }
+.intake-type-control, .intake-share-field, .intake-notes-field { display: grid; gap: .35rem; font-size: .82rem; font-weight: 800; }
+.intake-type-control select, .intake-share-field input, .intake-notes-field textarea { box-sizing: border-box; width: 100%; padding: .65rem .75rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-card); color: var(--c-text); font: inherit; }
+.intake-notes-field textarea { resize: vertical; line-height: 1.5; }
+.intake-config-hint, .intake-message { margin: 0; color: var(--c-primary-deep); font-size: .82rem; line-height: 1.5; }
+.intake-commission-heading strong { display: block; font-size: .92rem; }
+.intake-share-field input { color: var(--c-muted); font-size: .8rem; }
+.intake-answer-list { display: grid; gap: .55rem; margin: 0; }
+.intake-answer-list > div { padding: .7rem .8rem; border-radius: 12px; background: var(--c-card); }
+.intake-answer-list dt { color: var(--c-muted); font-size: .78rem; font-weight: 800; }
+.intake-answer-list dd { margin: .25rem 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.intake-notes-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+.intake-create-row .delivery-link { justify-self: start; }
 .brief-date { display: block; margin-top: .75rem; color: var(--c-muted); font-size: .75rem; }
 .inbox-empty { display: grid; justify-items: center; gap: .4rem; padding: 3rem 1rem; text-align: center; }
 .inbox-empty > span { color: var(--c-primary); font-size: 2rem; }
@@ -405,5 +660,7 @@ function saveMilestones(briefId, milestones) {
   .delivery-feedback-history-heading { align-items: start; flex-direction: column; gap: .15rem; }
   .brief-bottomline { align-items: stretch; flex-direction: column; }
   .status-control select { width: 100%; }
+  .intake-settings-heading, .intake-commission-heading { align-items: stretch; flex-direction: column; }
+  .intake-commission-heading .delivery-link { align-self: start; }
 }
 </style>

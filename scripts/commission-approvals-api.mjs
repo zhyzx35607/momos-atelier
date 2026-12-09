@@ -8,6 +8,7 @@ const port = Number(process.env.APPROVALS_API_PORT || 4174)
 const dataFile = resolve(process.env.APPROVALS_DATA_FILE || '.data/commission-approvals.json')
 const corsOrigin = process.env.APPROVALS_CORS_ORIGIN || '*'
 const maxBodyLength = 128 * 1024
+const maxIntakeAnswersBodyLength = 1024 * 1024
 const maxDeliveryBodyLength = 20 * 1024 * 1024
 
 function readRecords() {
@@ -31,7 +32,7 @@ function send(response, statusCode, value) {
   response.writeHead(statusCode, {
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Delivery-Editor-Key',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Delivery-Editor-Key, X-Intake-Editor-Key',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
@@ -110,6 +111,52 @@ function validApproval(value) {
     typeof value.solution?.description === 'string' && value.solution.description.length <= 2000
 }
 
+function validIntake(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  if (typeof value.briefId !== 'string' || !value.briefId.trim() || value.briefId.length > 160) return false
+  if (typeof value.clientName !== 'string' || value.clientName.length > 100) return false
+  if (typeof value.artworkType !== 'string' || value.artworkType.length > 100) return false
+  if (!Array.isArray(value.questions) || value.questions.length < 1 || value.questions.length > 30) return false
+
+  const ids = new Set()
+  return value.questions.every(question => {
+    if (!question || typeof question !== 'object' || Array.isArray(question)) return false
+    if (typeof question.id !== 'string' || !/^[a-z0-9_-]{1,80}$/i.test(question.id)) return false
+    if (ids.has(question.id)) return false
+    ids.add(question.id)
+    return typeof question.label === 'string' && question.label.trim().length > 0 && question.label.length <= 200 &&
+      (question.type === undefined || typeof question.type === 'string' && question.type.length <= 32) &&
+      (question.required === undefined || typeof question.required === 'boolean')
+  })
+}
+
+function publicIntake(intake) {
+  return {
+    briefId: intake.briefId,
+    clientName: intake.clientName,
+    artworkType: intake.artworkType,
+    questions: intake.questions,
+    answers: intake.answers || {},
+    submittedAt: intake.submittedAt || '',
+    status: intake.submittedAt ? 'submitted' : 'pending',
+  }
+}
+
+function ownerIntake(intake) {
+  return { ...publicIntake(intake), notes: intake.notes || '' }
+}
+
+function validIntakeAnswers(answers, questions) {
+  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return false
+  const questionIds = new Set(questions.map(question => question.id))
+  if (Object.keys(answers).some(id => !questionIds.has(id))) return false
+  return questions.every(question => {
+    const answer = answers[question.id] ?? ''
+    if (typeof answer !== 'string' || answer.length > 4000) return false
+    return !question.required || answer.trim().length > 0
+  })
+}
+
 const server = createServer(async (request, response) => {
   if (request.method === 'OPTIONS') {
     send(response, 204, {})
@@ -118,6 +165,135 @@ const server = createServer(async (request, response) => {
 
   if (request.method === 'GET' && request.url === '/health') {
     send(response, 200, { ok: true })
+    return
+  }
+
+  if (request.method === 'POST' && request.url === '/api/intakes') {
+    try {
+      const input = await readBody(request)
+      if (!validIntake(input)) {
+        send(response, 400, { error: '需求表内容无效' })
+        return
+      }
+      const records = readRecords()
+      if (!records.intakes || typeof records.intakes !== 'object' || Array.isArray(records.intakes)) records.intakes = {}
+      const token = randomBytes(32).toString('hex')
+      const editorKey = randomBytes(32).toString('hex')
+      const intake = {
+        token,
+        editorKey,
+        briefId: input.briefId.trim(),
+        clientName: input.clientName.trim(),
+        artworkType: input.artworkType.trim(),
+        questions: input.questions.map(question => ({
+          id: question.id,
+          label: question.label.trim(),
+          type: question.type || 'textarea',
+          required: question.required === true,
+        })),
+        answers: {},
+        notes: '',
+        submittedAt: '',
+        createdAt: new Date().toISOString(),
+      }
+      records.intakes[token] = intake
+      writeRecords(records)
+      send(response, 201, { token, editorKey })
+    } catch (error) {
+      send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+    }
+    return
+  }
+
+  const intakeRoute = request.url.match(/^\/api\/intakes\/([^/?]+)(?:\/(answers|owner))?$/)
+  if (intakeRoute && ((request.method === 'GET' && (!intakeRoute[2] || intakeRoute[2] === 'owner')) ||
+    (request.method === 'POST' && intakeRoute[2] === 'answers') ||
+    (request.method === 'PUT' && intakeRoute[2] === 'owner'))) {
+    let token
+    try {
+      token = decodeURIComponent(intakeRoute[1])
+    } catch {
+      send(response, 404, { error: '找不到这份需求表' })
+      return
+    }
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      send(response, 404, { error: '找不到这份需求表' })
+      return
+    }
+
+    const records = readRecords()
+    const intake = records.intakes?.[token]
+    if (!intake) {
+      send(response, 404, { error: '找不到这份需求表' })
+      return
+    }
+
+    if ((request.method === 'GET' || request.method === 'PUT') && intakeRoute[2] === 'owner' && request.headers['x-intake-editor-key'] !== intake.editorKey) {
+      send(response, 403, { error: '只有需求表创建者可以查看提交内容' })
+      return
+    }
+
+    if (request.method === 'GET') {
+      send(response, 200, intakeRoute[2] === 'owner' ? ownerIntake(intake) : publicIntake(intake))
+      return
+    }
+
+    if (request.method === 'PUT') {
+      try {
+        const input = await readBody(request)
+        if (!input || typeof input.notes !== 'string' || input.notes.length > 4000) {
+          send(response, 400, { error: '内部备注无效，最多可填写 4000 个字符' })
+          return
+        }
+        const latestRecords = readRecords()
+        const latestIntake = latestRecords.intakes?.[token]
+        if (!latestIntake) {
+          send(response, 404, { error: '找不到这份需求表' })
+          return
+        }
+        if (request.headers['x-intake-editor-key'] !== latestIntake.editorKey) {
+          send(response, 403, { error: '只有需求表创建者可以更新内部备注' })
+          return
+        }
+        const updated = { ...latestIntake, notes: input.notes }
+        latestRecords.intakes[token] = updated
+        writeRecords(latestRecords)
+        send(response, 200, ownerIntake(updated))
+      } catch (error) {
+        send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+      }
+      return
+    }
+
+    if (intake.submittedAt) {
+      send(response, 409, { error: '这份需求表已经提交' })
+      return
+    }
+    try {
+      const input = await readBody(request, maxIntakeAnswersBodyLength)
+      if (!validIntakeAnswers(input?.answers, intake.questions)) {
+        send(response, 400, { error: '需求表回答无效，请检查必填项和内容长度' })
+        return
+      }
+      const latestRecords = readRecords()
+      const latestIntakes = latestRecords.intakes
+      const latestIntake = latestIntakes?.[token]
+      if (!latestIntake) {
+        send(response, 404, { error: '找不到这份需求表' })
+        return
+      }
+      if (latestIntake.submittedAt) {
+        send(response, 409, { error: '这份需求表已经提交' })
+        return
+      }
+      const answers = Object.fromEntries(latestIntake.questions.map(question => [question.id, input.answers[question.id] ?? '']))
+      const submittedAt = new Date().toISOString()
+      latestIntakes[token] = { ...latestIntake, answers, submittedAt }
+      writeRecords(latestRecords)
+      send(response, 200, { status: 'submitted', submittedAt })
+    } catch (error) {
+      send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+    }
     return
   }
 
