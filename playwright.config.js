@@ -5,7 +5,7 @@ const chromium = {
   launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] },
 }
 const artworkRevisionSmoke = process.env.ARTWORK_REVISION_SMOKE === '1'
-const testPort = artworkRevisionSmoke ? 4189 : 4190
+const testPort = Number(process.env.PLAYWRIGHT_TEST_PORT || (artworkRevisionSmoke ? 4189 : 4190))
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,

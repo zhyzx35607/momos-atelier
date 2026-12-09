@@ -50,6 +50,7 @@ async function stop(child) {
 await mkdir(join(root, '.data'), { recursive: true })
 const runtimeDirectory = await mkdtemp(join(root, '.data', 'commission-intake-smoke-'))
 const apiPort = await unusedPort()
+const browserPort = await unusedPort()
 const apiUrl = `http://127.0.0.1:${apiPort}`
 const apiProcess = spawn(process.execPath, [join(root, 'scripts/commission-approvals-api.mjs')], {
   cwd: root,
@@ -58,7 +59,7 @@ const apiProcess = spawn(process.execPath, [join(root, 'scripts/commission-appro
     APPROVALS_API_HOST: '127.0.0.1',
     APPROVALS_API_PORT: String(apiPort),
     APPROVALS_DATA_FILE: join(runtimeDirectory, 'records.json'),
-    APPROVALS_CORS_ORIGIN: 'http://127.0.0.1:4190',
+    APPROVALS_CORS_ORIGIN: `http://127.0.0.1:${browserPort}`,
   },
   stdio: 'inherit',
 })
@@ -71,7 +72,11 @@ try {
     'run', 'test:e2e', '--', 'e2e/commission-intake.spec.js', '--project=desktop-chromium',
   ], {
     cwd: root,
-    env: { ...process.env, VITE_COMMISSION_APPROVALS_API_URL: apiUrl },
+    env: {
+      ...process.env,
+      PLAYWRIGHT_TEST_PORT: String(browserPort),
+      VITE_COMMISSION_APPROVALS_API_URL: apiUrl,
+    },
     stdio: 'inherit',
   })
   const result = await new Promise((resolve, reject) => {
