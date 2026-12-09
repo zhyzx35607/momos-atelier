@@ -13,6 +13,7 @@ export const routes = [
   { path: '/commission-inbox', name: 'commission-inbox', component: () => import('../views/CommissionInboxView.vue'), meta: { labels: ['委托工作台', 'Commission workspace', '依頼ワークスペース'] } },
   { path: '/commission-quotes/:id', name: 'commission-quote-editor', component: () => import('../features/commission-quotes/QuoteEditorView.vue'), meta: { labels: ['委托报价', 'Commission quote', '依頼の見積もり'] } },
   { path: '/commission-quotes/:id/print/:versionId', name: 'commission-quote-print', component: () => import('../features/commission-quotes/QuotePrintView.vue'), meta: { labels: ['报价单', 'Quote', '見積書'] } },
+  { path: '/commission-approvals/:token', name: 'commission-approval', component: () => import('../features/commission-approvals/CustomerApprovalView.vue'), meta: { labels: ['委托方案确认', 'Commission approval', '依頼内容の確認'] } },
   { path: '/commission-payments/:id', name: 'commission-payments', component: () => import('../features/commission-payments/CommissionPaymentsView.vue'), meta: { labels: ['委托收款记录', 'Commission payments', '依頼の入金記録'] } },
   { path: '/commission-payments/:id/print', name: 'commission-payments-print', component: () => import('../features/commission-payments/PaymentPrintView.vue'), meta: { labels: ['收款记录', 'Payment record', '入金記録'] } },
   { path: '/client-portal/:id', name: 'client-portal', component: () => import('../features/client-portal/ClientPortalView.vue'), meta: { labels: ['客户委托页面', 'Client commission portal', '依頼者ポータル'] } },

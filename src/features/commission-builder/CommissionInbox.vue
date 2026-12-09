@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
+import CommissionApprovalManager from '../commission-approvals/CommissionApprovalManager.vue'
 import { getPortal } from '../client-portal/store.js'
 import { getQuoteVersions } from '../commission-quotes/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
@@ -200,6 +201,7 @@ function saveMilestones(briefId, milestones) {
           @send-quote="sendQuote(brief, $event)"
           @save-milestones="saveMilestones(brief.id, $event)"
         />
+        <CommissionApprovalManager :brief="brief" />
         <RevisionPinBoard
           :brief-id="brief.id"
           :author="tr('艺术家', 'Artist', 'アーティスト')"
