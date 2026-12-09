@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getQuoteVersions } from '../commission-quotes/model.js'
-import { COMMISSION_APPROVALS_KEY, createApproval, getApprovalsByBrief, syncApprovals } from './store.js'
+import { createSharedApproval, fetchSharedApproval, sharedApprovalsEnabled } from './api.js'
+import { COMMISSION_APPROVALS_KEY, createApproval, getApprovalsByBrief, removeApproval, saveApproval, syncApprovals } from './store.js'
 
 const props = defineProps({
   brief: { type: Object, required: true },
@@ -15,6 +16,7 @@ const title = ref('委托方案')
 const description = ref('')
 const message = ref('')
 const history = ref([])
+const creating = ref(false)
 
 const shareUrl = computed(() => {
   const record = history.value[0]
@@ -23,18 +25,31 @@ const shareUrl = computed(() => {
   return new URL(route.href, window.location.href).href
 })
 
-function refresh() {
+async function refresh() {
   versions.value = getQuoteVersions(props.brief.id)
   if (!versions.value.some(version => version.id === selectedVersionId.value)) {
     selectedVersionId.value = versions.value.at(-1)?.id || ''
   }
-  history.value = getApprovalsByBrief(props.brief.id)
+  const briefId = props.brief.id
+  const current = getApprovalsByBrief(briefId)
+  history.value = current
+  if (!sharedApprovalsEnabled) return
+
+  await Promise.all(current.filter(record => record.status === 'pending').map(async record => {
+    try {
+      const latest = await fetchSharedApproval(record.token)
+      if (latest) saveApproval(latest)
+    } catch {
+      // Keep the last locally saved status while the shared service is unavailable.
+    }
+  }))
+  if (props.brief.id === briefId) history.value = getApprovalsByBrief(briefId)
 }
 
 function handleStorage(event) {
   if (event.key !== COMMISSION_APPROVALS_KEY && event.key !== null) return
   syncApprovals()
-  refresh()
+  void refresh()
 }
 
 watch(() => props.brief.id, () => {
@@ -42,21 +57,32 @@ watch(() => props.brief.id, () => {
   title.value = '委托方案'
   message.value = ''
   selectedVersionId.value = ''
-  refresh()
+  void refresh()
 }, { immediate: true })
 
-onMounted(() => window.addEventListener('storage', handleStorage))
-onBeforeUnmount(() => window.removeEventListener('storage', handleStorage))
+let refreshTimer
+onMounted(() => {
+  window.addEventListener('storage', handleStorage)
+  window.addEventListener('focus', refresh)
+  refreshTimer = window.setInterval(refresh, 5000)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', handleStorage)
+  window.removeEventListener('focus', refresh)
+  window.clearInterval(refreshTimer)
+})
 
 function money(cents, currency = 'CNY') {
   return new Intl.NumberFormat('zh-CN', { style: 'currency', currency }).format(Number(cents || 0) / 100)
 }
 
 function statusLabel(status) {
-  return ({ pending: '等待客户确认', approved: '客户已确认', 'change-requested': '客户提出修改' })[status] || status
+  return ({ pending: '等待客户确认', approved: '客户已确认', 'change-requested': '客户提出修改', expired: '链接已替换' })[status] || status
 }
 
-function createShare() {
+async function createShare() {
+  if (creating.value) return
+  creating.value = true
   const record = createApproval(props.brief, {
     title: title.value,
     description: description.value,
@@ -64,10 +90,20 @@ function createShare() {
   })
   if (!record) {
     message.value = '请填写方案标题和说明，并选择一个有效的报价版本。'
+    creating.value = false
     return
   }
-  refresh()
-  message.value = '方案确认页面已生成，可以复制链接发给客户。'
+  try {
+    if (sharedApprovalsEnabled) saveApproval(await createSharedApproval(record))
+    await refresh()
+    message.value = '方案确认页面已生成，可以复制链接发给客户。'
+  } catch (error) {
+    removeApproval(record.token)
+    await refresh()
+    message.value = `共享服务暂时不可用，未生成链接。${error.message}`
+  } finally {
+    creating.value = false
+  }
 }
 
 async function copyLink() {
@@ -118,7 +154,7 @@ function approvalLink(token) {
         </select>
       </label>
       <p v-if="!versions.length" class="approval-hint">请先为此委托生成一版报价。</p>
-      <button type="submit" data-testid="approval-create-share" :disabled="!versions.length">生成客户确认页面</button>
+      <button type="submit" data-testid="approval-create-share" :disabled="!versions.length || creating">{{ creating ? '正在生成…' : '生成客户确认页面' }}</button>
     </form>
 
     <div v-if="shareUrl" class="approval-share-link">
@@ -128,7 +164,7 @@ function approvalLink(token) {
 
     <p v-if="message" class="approval-message" role="status">{{ message }}</p>
     <ol v-if="history.length" class="approval-history" aria-label="方案确认记录">
-      <li v-for="record in history" :key="record.token">
+        <li v-for="record in history" :key="record.token" :class="{ 'approval-expired': record.status === 'expired' }">
         <div>
           <strong>{{ record.solution.title }} · 第 {{ record.quoteVersion.version }} 版</strong>
           <span>{{ statusLabel(record.status) }} · {{ dateLabel(record.decisionAt || record.createdAt) }}</span>

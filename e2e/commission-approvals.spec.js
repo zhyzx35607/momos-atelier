@@ -39,4 +39,16 @@ test('客户可查看选定方案和报价版本并提交修改意见，委托�
   await expect(updatedManager.locator('.approval-status')).toContainText('客户提出修改')
   await expect(updatedManager.locator('.approval-history')).toContainText('第 1 版')
   await expect(updatedManager.locator('.approval-history')).toContainText(changeRequest)
+
+  await updatedManager.getByTestId('approval-solution-title').fill('樱花旅人插画方案（确认版）')
+  await updatedManager.getByTestId('approval-create-share').click()
+  const confirmationUrl = await updatedManager.getByTestId('approval-share-url').inputValue()
+  await page.goto(confirmationUrl)
+  await page.getByTestId('approval-confirm').click()
+  await expect(page.getByTestId('approval-result')).toContainText('你已确认这份方案')
+
+  await page.goto('./#/commission-inbox')
+  const confirmedManager = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
+  await expect(confirmedManager.locator('.approval-status')).toContainText('客户已确认')
+  await expect(confirmedManager.locator('.approval-history')).toContainText('客户提出修改')
 })

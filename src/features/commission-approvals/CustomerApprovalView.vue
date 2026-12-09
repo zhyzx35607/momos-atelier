@@ -1,17 +1,26 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { getApprovalByToken, submitApproval } from './store.js'
+import { fetchSharedApproval, sharedApprovalsEnabled, submitSharedApproval } from './api.js'
+import { getApprovalByToken, saveApproval, submitApproval } from './store.js'
 
 const route = useRoute()
 const approval = ref(null)
 const changeRequest = ref('')
 const message = ref('')
+const submitting = ref(false)
 
-watch(() => route.params.token, token => {
-  approval.value = getApprovalByToken(token)
+watch(() => route.params.token, async token => {
+  approval.value = null
   changeRequest.value = ''
   message.value = ''
+  try {
+    const record = sharedApprovalsEnabled ? await fetchSharedApproval(token) : getApprovalByToken(token)
+    approval.value = record
+    if (record && sharedApprovalsEnabled) saveApproval(record)
+  } catch {
+    message.value = '暂时无法连接共享服务，请稍后刷新页面。'
+  }
 }, { immediate: true })
 
 const calculation = computed(() => approval.value?.quoteVersion?.calculation || {})
@@ -30,14 +39,24 @@ function dateLabel(value) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' }).format(date)
 }
 
-function decide(decision) {
-  const updated = submitApproval(route.params.token, decision, changeRequest.value)
-  if (!updated) {
-    message.value = decision === 'change-requested' ? '请先填写希望调整的内容。' : '此确认链接已失效，请联系画师获取最新链接。'
-    return
+async function decide(decision) {
+  if (submitting.value) return
+  submitting.value = true
+  try {
+    const updated = sharedApprovalsEnabled
+      ? await submitSharedApproval(route.params.token, decision, changeRequest.value)
+      : submitApproval(route.params.token, decision, changeRequest.value)
+    if (!updated) {
+      message.value = decision === 'change-requested' ? '请先填写希望调整的内容。' : '此确认链接已失效，请联系画师获取最新链接。'
+      return
+    }
+    approval.value = updated
+    if (sharedApprovalsEnabled) saveApproval(updated)
+  } catch (error) {
+    message.value = error.message || '提交失败，请稍后重试。'
+  } finally {
+    submitting.value = false
   }
-  approval.value = updated
-  message.value = decision === 'approved' ? '已确认这份方案与报价。' : '修改意见已提交给画师。'
 }
 </script>
 
@@ -89,15 +108,15 @@ function decide(decision) {
         <div><span class="section-kicker">请确认</span><h2 id="decision-heading">这份方案符合你的想法吗？</h2><p>确认后，画师会按此方案和报价继续沟通；如需调整，请留下具体意见。</p></div>
         <label>修改意见<textarea v-model="changeRequest" data-testid="approval-change-request" maxlength="1200" rows="4" placeholder="例如：希望将背景改为室内场景，并把交付日期调整到 8 月底。"></textarea></label>
         <div class="decision-actions">
-          <button type="button" class="change-button" data-testid="approval-submit-change" @click="decide('change-requested')">提交修改意见</button>
-          <button type="button" class="approve-button" data-testid="approval-confirm" @click="decide('approved')">确认方案与报价</button>
+          <button type="button" class="change-button" data-testid="approval-submit-change" :disabled="submitting" @click="decide('change-requested')">提交修改意见</button>
+          <button type="button" class="approve-button" data-testid="approval-confirm" :disabled="submitting" @click="decide('approved')">确认方案与报价</button>
         </div>
         <p v-if="message" class="approval-message" role="status">{{ message }}</p>
       </section>
 
       <section v-else class="approval-card decision-result" role="status" data-testid="approval-result">
         <span class="section-kicker">已收到你的回复</span>
-        <h2>{{ approval.status === 'approved' ? '你已确认这份方案' : '修改意见已发送给画师' }}</h2>
+        <h2>{{ approval.status === 'approved' ? '你已确认这份方案' : approval.status === 'change-requested' ? '修改意见已发送给画师' : '这份链接已被新方案替换' }}</h2>
         <p v-if="approval.status === 'change-requested'">{{ approval.changeRequest }}</p>
         <time :datetime="approval.decisionAt">{{ dateLabel(approval.decisionAt) }}</time>
       </section>
@@ -106,7 +125,7 @@ function decide(decision) {
     <section v-else class="approval-card unavailable" role="status">
       <span class="section-kicker">页面不可用</span>
       <h1>找不到这份方案确认页面</h1>
-      <p>请检查分享链接，或联系画师获取最新链接。</p>
+      <p>{{ message || '请检查分享链接，或联系画师获取最新链接。' }}</p>
     </section>
   </main>
 </template>

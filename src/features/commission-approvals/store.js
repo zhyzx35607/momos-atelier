@@ -44,7 +44,7 @@ function snapshotQuoteVersion(value) {
 }
 
 function normalizeApproval(value = {}) {
-  const status = ['pending', 'approved', 'change-requested'].includes(value.status) ? value.status : 'pending'
+  const status = ['pending', 'approved', 'change-requested', 'expired'].includes(value.status) ? value.status : 'pending'
   const brief = value.brief && typeof value.brief === 'object' ? value.brief : {}
   const solution = value.solution && typeof value.solution === 'object' ? value.solution : {}
   const quoteVersion = snapshotQuoteVersion(value.quoteVersion)
@@ -155,4 +155,16 @@ export function submitApproval(token, decision, note = '', storage = globalThis.
   const updated = { ...current, status: decision, decisionAt: now(), changeRequest: decision === 'change-requested' ? changeRequest : '' }
   const next = records(storage).map(record => record.token === current.token ? updated : record)
   return persist(next, storage) ? updated : null
+}
+
+export function saveApproval(value, storage = globalThis.localStorage) {
+  const approval = normalizeApproval(value)
+  if (!approval) return null
+  const next = [approval, ...records(storage).filter(record => record.token !== approval.token)]
+  return persist(next, storage) ? approval : null
+}
+
+export function removeApproval(token, storage = globalThis.localStorage) {
+  const next = records(storage).filter(record => record.token !== String(token || ''))
+  return persist(next, storage)
 }
