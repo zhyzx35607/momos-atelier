@@ -11,6 +11,7 @@ export const routes = [
   { path: '/journal-editor/:id?', name: 'journal-editor', component: () => import('../views/JournalEditorView.vue'), meta: { labels: ['手帐编辑器', 'Journal editor', '日記エディター'] } },
   { path: '/commission', name: 'commission', component: () => import('../views/CommissionBriefView.vue'), meta: { labels: ['委托需求', 'Commission brief', '依頼ブリーフ'] } },
   { path: '/commission-inbox', name: 'commission-inbox', component: () => import('../views/CommissionInboxView.vue'), meta: { labels: ['委托工作台', 'Commission workspace', '依頼ワークスペース'] } },
+  { path: '/commission-intake/:token', name: 'commission-intake', component: () => import('../features/commission-intake/IntakeForm.vue'), meta: { labels: ['委托需求收集', 'Commission intake', '依頼内容の聞き取り'] } },
   { path: '/commission-quotes/:id', name: 'commission-quote-editor', component: () => import('../features/commission-quotes/QuoteEditorView.vue'), meta: { labels: ['委托报价', 'Commission quote', '依頼の見積もり'] } },
   { path: '/commission-quotes/:id/print/:versionId', name: 'commission-quote-print', component: () => import('../features/commission-quotes/QuotePrintView.vue'), meta: { labels: ['报价单', 'Quote', '見積書'] } },
   { path: '/commission-approvals/:token', name: 'commission-approval', component: () => import('../features/commission-approvals/CustomerApprovalView.vue'), meta: { labels: ['委托方案确认', 'Commission approval', '依頼内容の確認'] } },

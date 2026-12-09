@@ -15,6 +15,7 @@
     "smoke:commission-builder": "playwright test e2e/commission-builder.spec.js --project=desktop-chromium",
     "smoke:commission-quotes": "playwright test e2e/commission-quotes.spec.js --project=desktop-chromium",
     "smoke:commission-approvals": "playwright test e2e/commission-approvals.spec.js --project=desktop-chromium",
+    "smoke:commission-intake": "node scripts/smoke-commission-intake.mjs",
     "smoke:commission-payments": "node scripts/smoke-commission-payments.mjs",
     "smoke:contact-sheets": "node scripts/smoke-contact-sheets.mjs",
     "smoke:artwork-revisions": "ARTWORK_REVISION_SMOKE=1 playwright test e2e/artwork-revisions.spec.js --project=desktop-chromium",
