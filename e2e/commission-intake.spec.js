@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('客户提交委托需求后，创作者可查看回答并保存内部备注', async ({ browser, page }) => {
+  test.setTimeout(90_000)
   test.skip(test.info().project.name !== 'desktop-chromium', '委托需求收集流程在桌面 Chromium 中检查。')
   test.skip(!process.env.VITE_COMMISSION_APPROVALS_API_URL, '需要启动委托共享 API；通过 npm run smoke:commission-intake 实跑。')
 
@@ -18,11 +19,16 @@ test('客户提交委托需求后，创作者可查看回答并保存内部备�
   await expect(shareUrlInput).toBeVisible()
   const shareUrl = await shareUrlInput.inputValue()
   expect(shareUrl).toMatch(/https?:\/\//)
+  const intakeToken = new URL(shareUrl).hash.split('/').at(-1)
+  const apiUrl = process.env.VITE_COMMISSION_APPROVALS_API_URL
 
   const clientContext = await browser.newContext()
   try {
     const clientPage = await clientContext.newPage()
     await clientPage.goto(shareUrl)
+    const unauthorizedOwnerStatus = await clientPage.evaluate(async url => (await fetch(url)).status, `${apiUrl}/api/intakes/${intakeToken}/owner`)
+    expect(unauthorizedOwnerStatus).toBe(403)
+
     const answer = clientPage.locator('[data-testid^="intake-answer-"]').first()
     await expect(answer).toBeVisible()
     const answerTestId = await answer.getAttribute('data-testid')
@@ -31,6 +37,16 @@ test('客户提交委托需求后，创作者可查看回答并保存内部备�
     const clientAnswer = '安静、温暖，带一点春日的期待。'
     await answer.fill(clientAnswer)
     await clientPage.getByTestId('intake-submit').click()
+    await expect(clientPage.getByTestId('intake-submitted')).toBeVisible()
+    const repeatedSubmissionStatus = await clientPage.evaluate(async ({ url, answers }) => {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers }),
+      })
+      return response.status
+    }, { url: `${apiUrl}/api/intakes/${intakeToken}/answers`, answers: { [questionId]: clientAnswer } })
+    expect(repeatedSubmissionStatus).toBe(409)
 
     const updatedCommission = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
     await expect(updatedCommission.getByTestId(`intake-answer-value-${questionId}`)).toContainText(clientAnswer, { timeout: 15_000 })
