@@ -259,6 +259,14 @@ function saveMilestones(briefId, milestones) {
           <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
             {{ tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
           </RouterLink>
+          <RouterLink
+            v-if="latestQuotes.get(brief.id)"
+            class="delivery-link quote-print-link"
+            :to="`/commission-quotes/${encodeURIComponent(brief.id)}/print/${encodeURIComponent(latestQuotes.get(brief.id).id)}`"
+            :data-testid="`quote-print-latest-${brief.id}`"
+          >
+            {{ tr(`打印第 ${latestQuotes.get(brief.id).version} 版报价单`, `Print quote v${latestQuotes.get(brief.id).version}`, `第${latestQuotes.get(brief.id).version}版見積書を印刷`) }} →
+          </RouterLink>
           <RouterLink class="delivery-link quote-link" :to="`/commission-payments/${encodeURIComponent(brief.id)}`" data-testid="commission-payments-link">
             {{ tr('收款记录', 'Payment records', '入金記録') }} →
           </RouterLink>
