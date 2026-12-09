@@ -1,23 +1,30 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
+import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
+const root = fileURLToPath(new URL('../', import.meta.url))
 const examplePath = fileURLToPath(new URL('../public/artwork-delivery-example.svg', import.meta.url))
 const exampleBytes = await readFile(examplePath)
 const briefId = 'commission-delivery-smoke'
+const changeNote = 'Please brighten the window lights before final approval.'
 
-function argument(name) {
-  const index = process.argv.indexOf(name)
-  return index < 0 ? '' : process.argv[index + 1] || ''
+function suppliedAppUrl() {
+  const argumentIndex = process.argv.indexOf('--base-url')
+  return process.env.DELIVERY_GALLERY_BASE_URL || (argumentIndex >= 0 ? process.argv[argumentIndex + 1] : '')
 }
 
-function appPath(baseUrl) {
-  const url = new URL(baseUrl)
+function appUrl(supplied = '') {
+  const port = process.env.DELIVERY_GALLERY_SMOKE_PORT || '4175'
+  const url = new URL(supplied || `http://127.0.0.1:${port}/momos-atelier/`)
   const path = url.pathname.replace(/\/+$/, '')
-  const mountPath = path.endsWith('/momos-atelier') ? path : `${path}/momos-atelier`
-  return `${url.origin}${mountPath}/`
+  if (!path.endsWith('/momos-atelier')) url.pathname = `${path}/momos-atelier/`.replace(/^\/+/, '/')
+  else url.pathname = `${path}/`
+  return url.toString()
 }
 
 function readZipEntries(zip) {
@@ -49,21 +56,43 @@ function readZipEntries(zip) {
   return entries
 }
 
-const suppliedBaseUrl = argument('--base-url')
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.log('用法：node scripts/smoke-delivery-gallery.mjs --base-url <本地服务地址>')
+  console.log('用法：node scripts/smoke-delivery-gallery.mjs [--base-url <本地服务地址>]')
   process.exit(0)
 }
-assert.ok(suppliedBaseUrl, '缺少必需参数 --base-url。用法：node scripts/smoke-delivery-gallery.mjs --base-url <本地服务地址>')
 
-const appUrl = appPath(suppliedBaseUrl)
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: ['--no-sandbox'],
-})
+const supplied = suppliedAppUrl()
+const baseUrl = appUrl(supplied)
+const server = supplied ? null : spawn(process.execPath, [
+  join(root, 'node_modules/vite/bin/vite.js'),
+  '--host', '127.0.0.1',
+  '--port', process.env.DELIVERY_GALLERY_SMOKE_PORT || '4175',
+  '--strictPort',
+  '--bypass-lock',
+], { cwd: root, stdio: 'inherit' })
+let browser
 
 try {
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--no-sandbox'],
+  })
+  const deadline = Date.now() + 30_000
+  let ready = false
+  while (Date.now() < deadline) {
+    if (server && server.exitCode !== null) throw new Error(`Vite exited with code ${server.exitCode}`)
+    try {
+      const response = await fetch(baseUrl)
+      if (response.ok) {
+        ready = true
+        break
+      }
+    } catch { /* Vite is still starting. */ }
+    await delay(250)
+  }
+  assert.equal(ready, true, `The booted app is reachable at ${baseUrl}`)
+
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } })
   await context.addInitScript((id) => {
     const key = 'momo-commission-briefs-v1'
@@ -84,19 +113,15 @@ try {
   }, briefId)
 
   const page = await context.newPage()
-  await page.goto(`${appUrl}#/commission-inbox`)
+  await page.goto(`${baseUrl}#/commission-inbox`)
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   await page.getByTestId('inbox-filter-accepted').click()
   await page.getByTestId(`delivery-editor-${briefId}`).click()
   await page.getByTestId('delivery-editor').waitFor({ state: 'visible' })
 
-  await page.goto(`${appUrl}#/artwork-review`)
-  await page.getByTestId('review-brief-link').selectOption(briefId)
-  await page.getByTestId('artwork-upload-input').setInputFiles(examplePath)
-  await page.getByTestId('artwork-image').waitFor({ state: 'visible' })
+  await page.goto(`${baseUrl}#/delivery-editor/${briefId}`)
 
-  await page.goto(`${appUrl}#/delivery-editor/${briefId}`)
-
+  await page.getByTestId('delivery-upload-input').setInputFiles(examplePath)
   const fileSelect = page.getByTestId('delivery-file-select')
   await fileSelect.waitFor({ state: 'visible' })
   await fileSelect.check()
@@ -115,7 +140,7 @@ try {
   assert.match(await preview.innerText(), /Moonlit studio window/)
   assert.match(await preview.innerText(), /Personal use only/)
 
-  await page.goto(`${appUrl}#/delivery-editor/${briefId}`)
+  await page.goto(`${baseUrl}#/delivery-editor/${briefId}`)
   await page.getByTestId('delivery-publish').click()
   const shareLink = page.getByTestId('delivery-share-link')
   await shareLink.waitFor({ state: 'visible' })
@@ -131,6 +156,33 @@ try {
   assert.match(await gallery.innerText(), /\d+(?:\.\d+)?\s?(?:B|KB|MB)/)
   assert.ok(await gallery.locator('img').count(), 'The client view includes an image preview')
 
+  const feedbackNote = page.getByTestId('delivery-feedback-note')
+  await feedbackNote.fill(changeNote)
+  await page.getByTestId('delivery-feedback-changes').click()
+  await expectFeedbackSubmission(page, 0, 'Changes requested', changeNote)
+
+  await page.goto(`${baseUrl}#/commission-inbox`)
+  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByTestId('inbox-filter-accepted').click()
+  const creatorFeedback = page.getByTestId(`delivery-feedback-summary-${briefId}`)
+  await creatorFeedback.waitFor({ state: 'visible' })
+  await expectCreatorFeedback(creatorFeedback, 'Changes requested', changeNote)
+
+  await page.goto(`${baseUrl}#/delivery/${briefId}`)
+  await page.getByTestId('delivery-gallery').waitFor({ state: 'visible' })
+  await page.getByTestId('delivery-feedback-note').fill('')
+  await page.getByTestId('delivery-feedback-approve').click()
+  await expectFeedbackSubmission(page, 1, 'Approved', 'No additional note was provided.')
+
+  await page.goto(`${baseUrl}#/commission-inbox`)
+  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByTestId('inbox-filter-accepted').click()
+  const acceptedFeedback = page.getByTestId(`delivery-feedback-summary-${briefId}`)
+  await acceptedFeedback.waitFor({ state: 'visible' })
+  await expectCreatorFeedback(acceptedFeedback, 'Delivery approved', 'The client approved the finished artwork.')
+
+  await page.goto(`${baseUrl}#/delivery/${briefId}`)
+  await page.getByTestId('delivery-gallery').waitFor({ state: 'visible' })
   const individualDownload = page.getByTestId('delivery-item-download').first()
   const [originalDownload] = await Promise.all([
     page.waitForEvent('download'),
@@ -153,7 +205,25 @@ try {
   assert.match(entries[0].name, /artwork-delivery-example\.svg$/)
 
   await context.close()
-  process.stdout.write('Delivery gallery smoke passed at desktop and mobile widths. Individual and ZIP downloads match the uploaded artwork.\n')
+  process.stdout.write('Delivery gallery smoke passed. It published the gallery, recorded client changes and approval, and showed both outcomes in the creator inbox.\n')
 } finally {
-  await browser.close()
+  await browser?.close()
+  if (server?.exitCode === null) {
+    server.kill('SIGTERM')
+    await Promise.race([new Promise((resolve) => server.once('exit', resolve)), delay(5_000)])
+    if (server.exitCode === null) server.kill('SIGKILL')
+  }
+}
+
+async function expectFeedbackSubmission(page, index, status, content) {
+  const entry = page.getByTestId(`delivery-feedback-submission-${index}`)
+  await entry.waitFor({ state: 'visible' })
+  assert.match(await entry.getByTestId(`delivery-feedback-submission-status-${index}`).innerText(), new RegExp(status))
+  assert.equal((await entry.getByTestId(`delivery-feedback-submission-content-${index}`).innerText()).trim(), content)
+}
+
+async function expectCreatorFeedback(summary, status, content) {
+  assert.match(await summary.getByTestId(`delivery-feedback-status-${briefId}`).innerText(), new RegExp(status))
+  assert.equal((await summary.getByTestId(`delivery-feedback-content-${briefId}`).innerText()).trim(), content)
+  assert.ok(await summary.getByTestId(`delivery-feedback-submitted-at-${briefId}`).getAttribute('datetime'))
 }

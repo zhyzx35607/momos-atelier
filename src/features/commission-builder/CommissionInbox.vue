@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
@@ -8,6 +8,7 @@ import { getPortal } from '../client-portal/store.js'
 import { getQuoteVersions } from '../commission-quotes/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
+import { getDeliveryFeedback, DELIVERY_FEEDBACK_KEY } from '../client-delivery-gallery/store.js'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
@@ -15,6 +16,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['status-change', 'send-quote', 'save-milestones'])
 const portalRefresh = ref(0)
+const feedbackRefresh = ref(0)
 
 const filters = [
   { id: 'new', label: ['新请求', 'New', '新規'] },
@@ -24,6 +26,26 @@ const filters = [
 const activeFilter = ref('new')
 const visibleBriefs = computed(() => props.briefs.filter(brief => (brief.status || 'new') === activeFilter.value))
 const latestQuotes = computed(() => new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null])))
+const deliveryFeedbackByBrief = computed(() => {
+  feedbackRefresh.value
+  return new Map(props.briefs.map(brief => [brief.id, getDeliveryFeedback(brief.id)]))
+})
+
+function refreshDeliveryFeedback(event) {
+  if (!event || event.type === 'focus' || event.key === DELIVERY_FEEDBACK_KEY || event.key === null) {
+    feedbackRefresh.value += 1
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('storage', refreshDeliveryFeedback)
+  window.addEventListener('focus', refreshDeliveryFeedback)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', refreshDeliveryFeedback)
+  window.removeEventListener('focus', refreshDeliveryFeedback)
+})
 
 function statusLabel(status) {
   const match = filters.find(filter => filter.id === status)
@@ -52,6 +74,13 @@ function dateLabel(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
+}
+
+function dateTimeLabel(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 function optionLabel(group, value) {
@@ -195,6 +224,26 @@ function saveMilestones(briefId, milestones) {
           </RouterLink>
         </div>
         <time v-if="brief.createdAt" class="brief-date" :datetime="brief.createdAt">{{ tr('收到', 'Received', '受信') }} · {{ dateLabel(brief.createdAt) }}</time>
+        <section
+          v-if="deliveryFeedbackByBrief.get(brief.id)"
+          class="delivery-feedback-summary"
+          :data-testid="`delivery-feedback-summary-${brief.id}`"
+          :aria-label="tr('客户最近交付反馈', 'Latest client delivery feedback', 'クライアントからの最新納品フィードバック')"
+        >
+          <div class="delivery-feedback-summary-heading">
+            <strong :data-testid="`delivery-feedback-status-${brief.id}`">
+              {{ tr('最近反馈', 'Latest feedback', '最新のフィードバック') }} ·
+              {{ deliveryFeedbackByBrief.get(brief.id).status === 'approved' ? tr('已确认成品', 'Delivery approved', '納品確認済み') : tr('需要修改', 'Changes requested', '修正依頼あり') }}
+            </strong>
+            <time
+              :datetime="deliveryFeedbackByBrief.get(brief.id).submittedAt"
+              :data-testid="`delivery-feedback-submitted-at-${brief.id}`"
+            >{{ dateTimeLabel(deliveryFeedbackByBrief.get(brief.id).submittedAt) }}</time>
+          </div>
+          <p :data-testid="`delivery-feedback-content-${brief.id}`">
+            {{ deliveryFeedbackByBrief.get(brief.id).feedback || tr('客户已确认成品。', 'The client approved the finished artwork.', 'クライアントが完成作品を確認しました。') }}
+          </p>
+        </section>
         <ArtistQuoteControls
           :brief="brief"
           :portal="portalFor(brief.id)"
@@ -246,6 +295,11 @@ function saveMilestones(briefId, milestones) {
 .status-discussing { background: color-mix(in srgb, var(--c-sky) 45%, var(--c-card)); }
 .status-accepted { background: color-mix(in srgb, var(--c-mint) 55%, var(--c-card)); }
 .brief-idea { margin: 1rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.delivery-feedback-summary { display: grid; gap: .5rem; margin-top: 1rem; padding: .85rem 1rem; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-bg-soft); }
+.delivery-feedback-summary-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
+.delivery-feedback-summary-heading strong { color: var(--c-primary-deep); font-size: .88rem; }
+.delivery-feedback-summary-heading time { color: var(--c-muted); font-size: .76rem; }
+.delivery-feedback-summary p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .brief-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; padding: .85rem; border-radius: 16px; background: var(--c-bg-soft); }
 .brief-details div { min-width: 0; }
 .brief-details dt { color: var(--c-muted); font-size: .72rem; font-weight: 800; }
@@ -274,6 +328,7 @@ function saveMilestones(briefId, milestones) {
   .inbox-heading { display: grid; }
   .brief-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brief-topline { align-items: start; }
+  .delivery-feedback-summary-heading { align-items: start; flex-direction: column; gap: .25rem; }
   .brief-bottomline { align-items: stretch; flex-direction: column; }
   .status-control select { width: 100%; }
 }

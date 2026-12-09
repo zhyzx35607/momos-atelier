@@ -5,6 +5,7 @@ import { briefs } from '../commission-builder/store.js'
 import { createZip, getDelivery } from './store.js'
 import { getClientShortlist, saveShortlistDraft, submitShortlist } from '../client-shortlists/store.js'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
+import { getDeliveryFeedback, submitDeliveryFeedback } from '../client-delivery-gallery/store.js'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
@@ -13,6 +14,18 @@ const notice = ref('')
 const shortlist = ref(null)
 const selectedArtworkIds = ref([])
 const shortlistNote = ref('')
+const deliveryFeedback = ref(null)
+const deliveryFeedbackText = ref('')
+const deliveryFeedbackSubmissions = computed(() => {
+  const record = deliveryFeedback.value
+  if (!record) return []
+  if (record.submissions?.length) return record.submissions
+  return [{
+    decision: record.status,
+    feedback: record.feedback,
+    submittedAt: record.submittedAt,
+  }]
+})
 const onlySelected = ref(false)
 const isPreview = computed(() => route.query.preview === '1')
 const project = computed(() => briefs.find((brief) => brief.id === route.params.id) ?? null)
@@ -25,6 +38,8 @@ const displayedDeliverables = computed(() => visibleDelivery.value?.deliverables
 function loadDelivery() {
   const projectId = String(route.params.id ?? '')
   delivery.value = getDelivery(projectId)
+  deliveryFeedback.value = getDeliveryFeedback(projectId)
+  deliveryFeedbackText.value = deliveryFeedback.value?.feedback || ''
   if (delivery.value?.published && !isPreview.value) {
     shortlist.value = getClientShortlist(projectId, projectId)
     const currentArtworkIds = new Set(delivery.value.deliverables.map((file) => file.id))
@@ -37,6 +52,23 @@ function loadDelivery() {
     selectedArtworkIds.value = []
     shortlistNote.value = ''
   }
+}
+
+function sendDeliveryFeedback(decision) {
+  const projectId = String(route.params.id ?? '')
+  const result = submitDeliveryFeedback({
+    projectId,
+    decision,
+    feedback: deliveryFeedbackText.value,
+  })
+  if (!result) {
+    notice.value = tr('请填写修改意见后再提交。', 'Add a note before requesting changes.', '修正依頼を送信する前に内容を記入してください。')
+    return
+  }
+  deliveryFeedback.value = result
+  notice.value = decision === 'approved'
+    ? tr('已确认成品，感谢你的委托。', 'Delivery approved. Thank you for your commission.', '納品を確認しました。ご依頼ありがとうございます。')
+    : tr('修改意见已发送给艺术家。', 'Your change request has been sent to the artist.', '修正依頼をアーティストに送信しました。')
 }
 
 watch(() => [route.params.id, route.query.preview], loadDelivery, { immediate: true })
@@ -112,6 +144,13 @@ function formatBytes(value) {
   if (size < 1024) return `${size} B`
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
   return `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function formatFeedbackDate(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? String(value || '')
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 async function downloadOriginal(file) {
@@ -200,6 +239,51 @@ function downloadAll() {
         </div>
       </article>
     </div>
+    <section v-if="!isPreview" class="gallery-delivery-feedback clay-card" data-testid="delivery-feedback" aria-labelledby="delivery-feedback-heading">
+      <div class="delivery-feedback-heading">
+        <div>
+          <span class="delivery-kicker">{{ tr('交付确认', 'DELIVERY REVIEW', '納品確認') }}</span>
+          <h2 id="delivery-feedback-heading">{{ tr('成品符合你的期待吗？', 'Does the finished artwork look right?', '完成した作品はいかがですか？') }}</h2>
+          <p>{{ tr('确认成品，或写下需要调整的地方。', 'Approve the delivery or describe any changes you would like.', '作品を確認するか、修正してほしい箇所を記入してください。') }}</p>
+        </div>
+        <span v-if="deliveryFeedback" class="delivery-feedback-status" :class="`feedback-${deliveryFeedback.status}`" data-testid="delivery-feedback-status">
+          {{ deliveryFeedback.status === 'approved' ? tr('已确认成品', 'Approved', '確認済み') : tr('需要修改', 'Changes requested', '修正依頼あり') }}
+        </span>
+      </div>
+      <label class="delivery-feedback-note" for="delivery-feedback-note">
+        {{ tr('给艺术家的意见', 'Note for the artist', 'アーティストへのコメント') }}
+        <textarea id="delivery-feedback-note" v-model="deliveryFeedbackText" data-testid="delivery-feedback-note" maxlength="2000" rows="4" :placeholder="tr('如需修改，请具体描述希望调整的内容。', 'For changes, describe what you would like adjusted.', '修正を希望する場合は、変更してほしい内容を記入してください。')"></textarea>
+      </label>
+      <div class="delivery-feedback-actions">
+        <button class="feedback-approve" data-testid="delivery-feedback-approve" type="button" @click="sendDeliveryFeedback('approved')">{{ tr('确认成品', 'Approve delivery', '作品を確認する') }}</button>
+        <button class="feedback-changes" data-testid="delivery-feedback-changes" type="button" @click="sendDeliveryFeedback('changes-requested')">{{ tr('提交修改意见', 'Request changes', '修正を依頼する') }}</button>
+      </div>
+      <div v-if="deliveryFeedbackSubmissions.length" class="delivery-feedback-history" data-testid="delivery-feedback-history">
+        <p>{{ tr(`共提交 ${deliveryFeedbackSubmissions.length} 次反馈`, `${deliveryFeedbackSubmissions.length} feedback submission(s)`, `フィードバック送信 ${deliveryFeedbackSubmissions.length} 回`) }}</p>
+        <ol class="delivery-feedback-submissions">
+          <li
+            v-for="(submission, index) in deliveryFeedbackSubmissions"
+            :key="`${submission.submittedAt}-${index}`"
+            :data-testid="`delivery-feedback-submission-${index}`"
+          >
+            <div class="delivery-feedback-submission-heading">
+              <strong
+                :class="`feedback-${submission.decision}`"
+                :data-testid="`delivery-feedback-submission-status-${index}`"
+              >
+                {{ submission.decision === 'approved' ? tr('已确认成品', 'Approved', '確認済み') : tr('需要修改', 'Changes requested', '修正依頼あり') }}
+              </strong>
+              <time :datetime="submission.submittedAt" :data-testid="`delivery-feedback-submission-date-${index}`">
+                {{ formatFeedbackDate(submission.submittedAt) }}
+              </time>
+            </div>
+            <p :data-testid="`delivery-feedback-submission-content-${index}`">
+              {{ submission.feedback || tr('未填写补充意见。', 'No additional note was provided.', '追加コメントはありません。') }}
+            </p>
+          </li>
+        </ol>
+      </div>
+    </section>
     <section v-if="project" class="gallery-revision-review" data-testid="client-revision-review" :aria-label="tr('作品修改意见审阅', 'Artwork revision review', '作品修正の確認')">
       <RevisionPinBoard
         :brief-id="project.id"
@@ -235,6 +319,27 @@ function downloadAll() {
 .gallery-download-all span { color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .gallery-items { display: grid; gap: 1.1rem; }
 .gallery-shortlist { display: grid; gap: .85rem; margin-bottom: 1.1rem; }
+.gallery-delivery-feedback { display: grid; gap: .9rem; margin-top: 2rem; padding: clamp(1rem, 3vw, 1.5rem); }
+.delivery-feedback-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+.delivery-feedback-heading h2 { margin: .3rem 0; font-size: clamp(1.25rem, 3vw, 1.7rem); }
+.delivery-feedback-heading p { margin: 0; color: var(--c-muted); }
+.delivery-feedback-status { flex: 0 0 auto; padding: .35rem .7rem; border-radius: 999px; background: var(--c-secondary-soft); font-size: .78rem; font-weight: 900; }
+.feedback-approved { background: color-mix(in srgb, var(--c-mint) 55%, var(--c-card)); }
+.feedback-changes-requested { background: color-mix(in srgb, var(--c-peach) 55%, var(--c-card)); }
+.delivery-feedback-note { display: grid; gap: .4rem; font-size: .84rem; font-weight: 850; }
+.delivery-feedback-note textarea { width: 100%; min-height: 92px; padding: .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg-soft); color: var(--c-text); font: inherit; resize: vertical; }
+.delivery-feedback-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.delivery-feedback-actions button { min-height: 44px; padding: .65rem 1.15rem; border: 0; border-radius: 999px; font: inherit; font-weight: 900; cursor: pointer; }
+.feedback-approve { background: var(--c-primary); color: white; }
+.feedback-changes { background: var(--c-bg-soft); color: var(--c-primary-deep); }
+.delivery-feedback-history { display: grid; gap: .7rem; color: var(--c-muted); font-size: .82rem; }
+.delivery-feedback-history > p { margin: 0; font-weight: 800; }
+.delivery-feedback-submissions { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
+.delivery-feedback-submissions li { display: grid; gap: .4rem; padding: .8rem; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-bg-soft); }
+.delivery-feedback-submission-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.delivery-feedback-submission-heading strong { color: var(--c-text); }
+.delivery-feedback-submission-heading time { font-size: .76rem; }
+.delivery-feedback-submissions li p { margin: 0; color: var(--c-text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .shortlist-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .shortlist-heading h2 { margin: .25rem 0 0; font-size: clamp(1.25rem, 3vw, 1.7rem); }
 .shortlist-heading strong { color: var(--c-primary-deep); white-space: nowrap; }
@@ -266,6 +371,7 @@ function downloadAll() {
 .delivery-unavailable p { color: var(--c-muted); }
 .delivery-unavailable a { color: var(--c-primary-deep); font-weight: 850; }
 @media (max-width: 700px) {
+  .delivery-feedback-heading { flex-direction: column; }
   .gallery-item { grid-template-columns: minmax(0, 1fr); }
   .gallery-artwork { min-height: 230px; }
   .gallery-artwork img { max-height: 55vh; }
