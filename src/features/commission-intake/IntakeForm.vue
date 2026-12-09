@@ -9,6 +9,8 @@ const answers = ref({})
 const loading = ref(true)
 const submitting = ref(false)
 const message = ref('')
+let loadRequestId = 0
+let submissionId = 0
 
 const questions = computed(() => intake.value?.questions || [])
 const title = computed(() => intake.value?.artworkType ? `${intake.value.artworkType}委托需求` : '请补充委托需求')
@@ -17,12 +19,16 @@ const isSubmitted = computed(() => Boolean(
 ))
 
 watch(() => route.params.token, async (token) => {
+  const requestId = ++loadRequestId
+  submissionId += 1
+  submitting.value = false
   loading.value = true
   intake.value = null
   answers.value = {}
   message.value = ''
   try {
     const result = await getIntake(String(token || ''))
+    if (requestId !== loadRequestId) return
     if (!result) {
       message.value = '找不到这份需求收集页面，请检查链接或联系画师。'
     } else {
@@ -30,9 +36,10 @@ watch(() => route.params.token, async (token) => {
       answers.value = { ...(result.answers || {}) }
     }
   } catch {
+    if (requestId !== loadRequestId) return
     message.value = '暂时无法打开需求收集页面，请稍后刷新重试。'
   } finally {
-    loading.value = false
+    if (requestId === loadRequestId) loading.value = false
   }
 }, { immediate: true })
 
@@ -47,9 +54,12 @@ async function submit() {
     return
   }
 
+  const requestId = ++submissionId
+  const token = String(route.params.token || '')
   submitting.value = true
   try {
-    const result = await submitIntake(String(route.params.token || ''), answers.value)
+    const result = await submitIntake(token, answers.value)
+    if (requestId !== submissionId) return
     if (!result) {
       message.value = '提交没有成功，请刷新页面后重试。'
       return
@@ -62,9 +72,10 @@ async function submit() {
     else intake.value = { ...intake.value, answers: { ...answers.value }, submitted: true, submittedAt: new Date().toISOString() }
     answers.value = { ...(intake.value.answers || answers.value) }
   } catch (error) {
+    if (requestId !== submissionId) return
     message.value = error?.message || '提交失败，请稍后重试。'
   } finally {
-    submitting.value = false
+    if (requestId === submissionId) submitting.value = false
   }
 }
 </script>
