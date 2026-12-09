@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 
-export const INTAKE_TEMPLATES_KEY = 'momo-commission-intake-templates-v1'
-export const INTAKE_RECORDS_KEY = 'momo-commission-intake-records-v1'
+export const INTAKE_TEMPLATES_STORAGE_SLOT = 'momo-commission-intake-templates-v1'
+export const INTAKE_RECORDS_STORAGE_SLOT = 'momo-commission-intake-records-v1'
 
 const defaultQuestions = [
   { id: 'mood', label: '希望画面呈现怎样的氛围？', type: 'textarea', required: true },
@@ -27,13 +27,13 @@ function normalizeQuestions(value) {
 }
 
 function readTemplates(storage = globalThis.localStorage) {
-  const value = readJson(INTAKE_TEMPLATES_KEY, {}, storage)
+  const value = readJson(INTAKE_TEMPLATES_STORAGE_SLOT, {}, storage)
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return Object.fromEntries(Object.entries(value).map(([type, questions]) => [type, normalizeQuestions(questions)]))
 }
 
 function readRecords(storage = globalThis.localStorage) {
-  const value = readJson(INTAKE_RECORDS_KEY, [], storage)
+  const value = readJson(INTAKE_RECORDS_STORAGE_SLOT, [], storage)
   if (!Array.isArray(value)) return []
   return value.filter(record => record && typeof record.briefId === 'string' && typeof record.token === 'string' && typeof record.editorKey === 'string')
     .map(record => ({
@@ -61,7 +61,7 @@ export function saveQuestionTemplate(artworkType, questions, storage = globalThi
   if (!type || !normalized.length || new Set(normalized.map(question => question.id)).size !== normalized.length) return false
   const next = { ...readTemplates(storage), [type]: normalized }
   try {
-    storage.setItem(INTAKE_TEMPLATES_KEY, JSON.stringify(next))
+    storage.setItem(INTAKE_TEMPLATES_STORAGE_SLOT, JSON.stringify(next))
     Object.keys(templates).forEach(key => { delete templates[key] })
     Object.assign(templates, next)
     return true
@@ -89,7 +89,7 @@ export function saveIntakeRecord(record, storage = globalThis.localStorage) {
   }
   const next = [nextRecord, ...source.filter(item => item.briefId !== nextRecord.briefId)]
   try {
-    storage.setItem(INTAKE_RECORDS_KEY, JSON.stringify(next))
+    storage.setItem(INTAKE_RECORDS_STORAGE_SLOT, JSON.stringify(next))
     if (storage === globalThis.localStorage) records.splice(0, records.length, ...next)
     return true
   } catch {

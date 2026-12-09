@@ -154,7 +154,7 @@ GitHub Actions 的 CI 会执行 `npm ci`、`npm run lint`、`npm run typecheck`�
 
 这是一个静态单页应用。委托项目、报价草稿与版本、画廊和选片资料保存在当前浏览器的本地存储中，不会自动同步到其他浏览器或设备。打印版可由创作者在浏览器中另存为 PDF。
 
-交付图库的真实浏览器冒烟流程及最近一次运行结果记录见[交付图库冒烟记录](docs/client-delivery-gallery-smoke.md)。
+委托需求收集表的真实浏览器冒烟流程和最近一次结果见[委托需求收集表冒烟记录](docs/commission-intake-smoke.md)；交付图库的记录见[交付图库冒烟记录](docs/client-delivery-gallery-smoke.md)。
 
 ## 设计系统
 

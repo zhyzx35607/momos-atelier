@@ -49,6 +49,8 @@ test('客户提交委托需求后，创作者可查看回答并保存内部备�
     expect(repeatedSubmissionStatus).toBe(409)
 
     const updatedCommission = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
+    const intakeDetails = updatedCommission.locator('section[data-testid^="intake-commission-"]')
+    await expect(intakeDetails).toBeVisible({ timeout: 15_000 })
     await expect(updatedCommission.getByTestId(`intake-answer-value-${questionId}`)).toContainText(clientAnswer, { timeout: 15_000 })
     const notes = '客户希望保留温暖的春日氛围。'
     await updatedCommission.getByTestId('intake-internal-notes').fill(notes)
