@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
@@ -7,6 +8,7 @@ const port = Number(process.env.APPROVALS_API_PORT || 4174)
 const dataFile = resolve(process.env.APPROVALS_DATA_FILE || '.data/commission-approvals.json')
 const corsOrigin = process.env.APPROVALS_CORS_ORIGIN || '*'
 const maxBodyLength = 128 * 1024
+const maxDeliveryBodyLength = 20 * 1024 * 1024
 
 function readRecords() {
   try {
@@ -28,8 +30,8 @@ function writeRecords(records) {
 function send(response, statusCode, value) {
   response.writeHead(statusCode, {
     'Access-Control-Allow-Origin': corsOrigin,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Delivery-Editor-Key',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
@@ -37,17 +39,64 @@ function send(response, statusCode, value) {
   response.end(JSON.stringify(value))
 }
 
-async function readBody(request) {
-  let body = ''
-  for await (const chunk of request) {
-    body += chunk
-    if (body.length > maxBodyLength) throw new Error('请求内容过大')
+async function readBody(request, limit = maxBodyLength) {
+  const declaredLength = Number(request.headers['content-length'])
+  if (Number.isFinite(declaredLength) && declaredLength > limit) {
+    request.resume()
+    throw new Error('请求内容过大')
   }
+  const chunks = []
+  let length = 0
+  let tooLarge = false
+  for await (const chunk of request) {
+    length += chunk.length
+    if (length > limit) tooLarge = true
+    else if (!tooLarge) chunks.push(chunk)
+  }
+  if (tooLarge) throw new Error('请求内容过大')
   try {
-    return JSON.parse(body)
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
     throw new Error('请求内容格式无效')
   }
+}
+
+function validDelivery(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  if (typeof value.projectId !== 'string' || !value.projectId.trim() || value.projectId.length > 160) return false
+  if (typeof value.title !== 'string' || value.title.length > 160) return false
+  if (typeof value.note !== 'string' || value.note.length > 4000) return false
+  if (!Array.isArray(value.deliverables) || value.deliverables.length > 100) return false
+  return value.deliverables.every(file => file && typeof file === 'object' &&
+    typeof file.id === 'string' && file.id.length <= 160 &&
+    typeof file.name === 'string' && file.name.length <= 300 &&
+    typeof file.type === 'string' && file.type.length <= 200 &&
+    typeof file.dataUrl === 'string' && file.dataUrl.length <= maxDeliveryBodyLength &&
+    typeof file.title === 'string' && file.title.length <= 300 &&
+    typeof file.note === 'string' && file.note.length <= 2000)
+}
+
+function getDeliveries(records) {
+  if (!records.deliveries || typeof records.deliveries !== 'object' || Array.isArray(records.deliveries)) {
+    records.deliveries = {}
+  }
+  return records.deliveries
+}
+
+function publicDelivery(delivery) {
+  const visible = { ...delivery }
+  delete visible.editorKey
+  return visible
+}
+
+function cleanDeliveryGallery(input) {
+  const gallery = { ...input }
+  delete gallery.editorKey
+  return gallery
+}
+
+function validDeliveryToken(token) {
+  return /^[a-f0-9]{64}$/.test(token)
 }
 
 function validApproval(value) {
@@ -69,6 +118,153 @@ const server = createServer(async (request, response) => {
 
   if (request.method === 'GET' && request.url === '/health') {
     send(response, 200, { ok: true })
+    return
+  }
+
+  if (request.method === 'POST' && request.url === '/api/deliveries') {
+    try {
+      const input = await readBody(request, maxDeliveryBodyLength)
+      if (!validDelivery(input)) {
+        send(response, 400, { error: '交付图库内容无效' })
+        return
+      }
+      const records = readRecords()
+      const deliveries = getDeliveries(records)
+      const token = randomBytes(32).toString('hex')
+      const delivery = {
+        token,
+        editorKey: randomBytes(32).toString('hex'),
+        gallery: {
+          ...cleanDeliveryGallery(input),
+          projectId: input.projectId.trim(),
+          title: input.title.trim() || '作品交付',
+          published: true,
+          updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : new Date().toISOString(),
+        },
+        createdAt: new Date().toISOString(),
+        status: 'pending',
+        feedback: '',
+        submittedAt: '',
+        submissions: [],
+      }
+      deliveries[token] = delivery
+      writeRecords(records)
+      send(response, 201, { delivery: publicDelivery(delivery), editorKey: delivery.editorKey })
+    } catch (error) {
+      send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+    }
+    return
+  }
+
+  const deliveryRoute = request.url.match(/^\/api\/deliveries\/([^/?]+)(?:\/(feedback))?$/)
+  if (deliveryRoute && ((request.method === 'GET' && (!deliveryRoute[2] || deliveryRoute[2] === 'feedback')) || request.method === 'PUT' && !deliveryRoute[2] || request.method === 'POST' && deliveryRoute[2] === 'feedback')) {
+    let token
+    try {
+      token = decodeURIComponent(deliveryRoute[1])
+    } catch {
+      send(response, 404, { error: '找不到这份交付图库' })
+      return
+    }
+    if (!validDeliveryToken(token)) {
+      send(response, 404, { error: '找不到这份交付图库' })
+      return
+    }
+
+    const records = readRecords()
+    const deliveries = getDeliveries(records)
+    const delivery = deliveries[token]
+    if (!delivery) {
+      send(response, 404, { error: '找不到这份交付图库' })
+      return
+    }
+
+    if (request.method === 'GET') {
+      if (deliveryRoute[2] === 'feedback') {
+        send(response, 200, { feedback: {
+          status: delivery.status,
+          feedback: delivery.feedback,
+          submittedAt: delivery.submittedAt,
+          submissions: delivery.submissions,
+        } })
+        return
+      }
+      send(response, 200, { delivery: publicDelivery(delivery) })
+      return
+    }
+
+    if (request.method === 'PUT') {
+      if (request.headers['x-delivery-editor-key'] !== delivery.editorKey) {
+        send(response, 403, { error: '只有交付图库创建者可以更新内容' })
+        return
+      }
+      try {
+        const input = await readBody(request, maxDeliveryBodyLength)
+        if (!validDelivery(input)) {
+          send(response, 400, { error: '交付图库内容无效' })
+          return
+        }
+        const latestRecords = readRecords()
+        const latestDeliveries = getDeliveries(latestRecords)
+        const latestDelivery = latestDeliveries[token]
+        if (!latestDelivery) {
+          send(response, 404, { error: '找不到这份交付图库' })
+          return
+        }
+        const updated = {
+          ...latestDelivery,
+          gallery: {
+            ...cleanDeliveryGallery(input),
+            projectId: input.projectId.trim(),
+            title: input.title.trim() || '作品交付',
+            published: true,
+            updatedAt: new Date().toISOString(),
+          },
+        }
+        latestDeliveries[token] = updated
+        writeRecords(latestRecords)
+        send(response, 200, { delivery: publicDelivery(updated) })
+      } catch (error) {
+        send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+      }
+      return
+    }
+
+    try {
+      const { decision, feedback = '' } = await readBody(request, maxDeliveryBodyLength)
+      if (!['approved', 'changes-requested'].includes(decision)) {
+        send(response, 400, { error: '请选择确认成品或提交修改意见' })
+        return
+      }
+      const note = String(feedback).trim()
+      if (decision === 'changes-requested' && !note) {
+        send(response, 400, { error: '请先填写希望调整的内容' })
+        return
+      }
+      if (note.length > 1200) {
+        send(response, 400, { error: '反馈内容不能超过 1200 个字符' })
+        return
+      }
+      const latestRecords = readRecords()
+      const latestDeliveries = getDeliveries(latestRecords)
+      const latestDelivery = latestDeliveries[token]
+      if (!latestDelivery) {
+        send(response, 404, { error: '找不到这份交付图库' })
+        return
+      }
+      const submission = { decision, feedback: note, submittedAt: new Date().toISOString() }
+      const updated = {
+        ...latestDelivery,
+        status: decision,
+        feedback: note,
+        submittedAt: submission.submittedAt,
+        submissions: [...(latestDelivery.submissions || []), submission],
+      }
+      latestDeliveries[token] = updated
+      writeRecords(latestRecords)
+      send(response, 200, { delivery: publicDelivery(updated) })
+    } catch (error) {
+      send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+    }
     return
   }
 

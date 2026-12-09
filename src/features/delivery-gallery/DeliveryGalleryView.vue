@@ -6,11 +6,15 @@ import { createZip, getDelivery } from './store.js'
 import { getClientShortlist, saveShortlistDraft, submitShortlist } from '../client-shortlists/store.js'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { getDeliveryFeedback, submitDeliveryFeedback } from '../client-delivery-gallery/store.js'
+import { fetchSharedDelivery, submitSharedDeliveryFeedback } from '../client-delivery-gallery/api.js'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
 const delivery = ref(null)
 const notice = ref('')
+const deliveryError = ref('')
+const deliveryLoading = ref(false)
+const feedbackSubmitting = ref(false)
 const shortlist = ref(null)
 const selectedArtworkIds = ref([])
 const shortlistNote = ref('')
@@ -35,10 +39,41 @@ const displayedDeliverables = computed(() => visibleDelivery.value?.deliverables
   !onlySelected.value || selectedArtworkIds.value.includes(file.id)
 )) || [])
 
-function loadDelivery() {
+let deliveryLoadId = 0
+async function loadDelivery() {
+  const loadId = ++deliveryLoadId
   const projectId = String(route.params.id ?? '')
-  delivery.value = getDelivery(projectId)
-  deliveryFeedback.value = getDeliveryFeedback(projectId)
+  const token = String(route.query.token ?? '')
+  deliveryError.value = ''
+  deliveryLoading.value = Boolean(token)
+  if (token) {
+    delivery.value = null
+    deliveryFeedback.value = null
+    try {
+      const shared = await fetchSharedDelivery(token)
+      if (loadId !== deliveryLoadId) return
+      delivery.value = shared?.gallery ? { ...shared.gallery, published: true } : null
+      deliveryFeedback.value = ['approved', 'changes-requested'].includes(shared?.status)
+        ? {
+            status: shared.status,
+            feedback: String(shared.feedback || ''),
+            submittedAt: String(shared.submittedAt || ''),
+            submissions: Array.isArray(shared.submissions) ? shared.submissions : [],
+          }
+        : null
+    } catch (error) {
+      if (loadId !== deliveryLoadId) return
+      delivery.value = null
+      deliveryFeedback.value = null
+      deliveryError.value = error.message
+    } finally {
+      if (loadId === deliveryLoadId) deliveryLoading.value = false
+    }
+  } else {
+    delivery.value = getDelivery(projectId)
+    deliveryFeedback.value = getDeliveryFeedback(projectId)
+    deliveryLoading.value = false
+  }
   deliveryFeedbackText.value = deliveryFeedback.value?.feedback || ''
   if (delivery.value?.published && !isPreview.value) {
     shortlist.value = getClientShortlist(projectId, projectId)
@@ -54,8 +89,33 @@ function loadDelivery() {
   }
 }
 
-function sendDeliveryFeedback(decision) {
+async function sendDeliveryFeedback(decision) {
   const projectId = String(route.params.id ?? '')
+  if (decision === 'changes-requested' && !deliveryFeedbackText.value.trim()) {
+    notice.value = tr('请填写修改意见后再提交。', 'Add a note before requesting changes.', '修正依頼を送信する前に内容を記入してください。')
+    return
+  }
+  const token = String(route.query.token ?? '')
+  if (token) {
+    feedbackSubmitting.value = true
+    try {
+      const shared = await submitSharedDeliveryFeedback(token, decision, deliveryFeedbackText.value)
+      deliveryFeedback.value = {
+        status: shared.status,
+        feedback: String(shared.feedback || ''),
+        submittedAt: String(shared.submittedAt || ''),
+        submissions: Array.isArray(shared.submissions) ? shared.submissions : [],
+      }
+      notice.value = decision === 'approved'
+        ? tr('已确认成品，感谢你的委托。', 'Delivery approved. Thank you for your commission.', '納品を確認しました。ご依頼ありがとうございます。')
+        : tr('修改意见已发送给艺术家。', 'Your change request has been sent to the artist.', '修正依頼をアーティストに送信しました。')
+    } catch (error) {
+      notice.value = tr(`反馈未能提交：${error.message}`, `Feedback could not be submitted: ${error.message}`, `フィードバックを送信できませんでした：${error.message}`)
+    } finally {
+      feedbackSubmitting.value = false
+    }
+    return
+  }
   const result = submitDeliveryFeedback({
     projectId,
     decision,
@@ -71,7 +131,7 @@ function sendDeliveryFeedback(decision) {
     : tr('修改意见已发送给艺术家。', 'Your change request has been sent to the artist.', '修正依頼をアーティストに送信しました。')
 }
 
-watch(() => [route.params.id, route.query.preview], loadDelivery, { immediate: true })
+watch(() => [route.params.id, route.query.preview, route.query.token], loadDelivery, { immediate: true })
 async function locateArtwork(hash) {
   if (!hash) return
   await nextTick()
@@ -255,8 +315,8 @@ function downloadAll() {
         <textarea id="delivery-feedback-note" v-model="deliveryFeedbackText" data-testid="delivery-feedback-note" maxlength="2000" rows="4" :placeholder="tr('如需修改，请具体描述希望调整的内容。', 'For changes, describe what you would like adjusted.', '修正を希望する場合は、変更してほしい内容を記入してください。')"></textarea>
       </label>
       <div class="delivery-feedback-actions">
-        <button class="feedback-approve" data-testid="delivery-feedback-approve" type="button" @click="sendDeliveryFeedback('approved')">{{ tr('确认成品', 'Approve delivery', '作品を確認する') }}</button>
-        <button class="feedback-changes" data-testid="delivery-feedback-changes" type="button" @click="sendDeliveryFeedback('changes-requested')">{{ tr('提交修改意见', 'Request changes', '修正を依頼する') }}</button>
+        <button class="feedback-approve" data-testid="delivery-feedback-approve" type="button" :disabled="feedbackSubmitting" @click="sendDeliveryFeedback('approved')">{{ tr('确认成品', 'Approve delivery', '作品を確認する') }}</button>
+        <button class="feedback-changes" data-testid="delivery-feedback-changes" type="button" :disabled="feedbackSubmitting" @click="sendDeliveryFeedback('changes-requested')">{{ tr('提交修改意见', 'Request changes', '修正を依頼する') }}</button>
       </div>
       <div v-if="deliveryFeedbackSubmissions.length" class="delivery-feedback-history" data-testid="delivery-feedback-history">
         <p>{{ tr(`共提交 ${deliveryFeedbackSubmissions.length} 次反馈`, `${deliveryFeedbackSubmissions.length} feedback submission(s)`, `フィードバック送信 ${deliveryFeedbackSubmissions.length} 回`) }}</p>
@@ -298,7 +358,9 @@ function downloadAll() {
   <section v-else class="delivery-unavailable container" role="status">
     <span class="delivery-kicker">{{ tr('作品交付', 'ARTWORK DELIVERY', '作品納品') }}</span>
     <h1>{{ tr('这个画廊暂不可用', 'This gallery is not available', 'この画廊は現在ご利用いただけません') }}</h1>
-    <p>{{ tr('请检查链接，或联系艺术家获取交付画廊。', 'Check the link or contact the artist for the delivery gallery.', 'リンクを確認するか、アーティストに画廊をお問い合わせください。') }}</p>
+    <p v-if="deliveryLoading" role="status">{{ tr('正在加载交付画廊…', 'Loading the delivery gallery…', '納品ギャラリーを読み込んでいます…') }}</p>
+    <p v-else-if="deliveryError" role="status">{{ tr(`无法打开交付画廊：${deliveryError}`, `The delivery gallery could not be opened: ${deliveryError}`, `納品ギャラリーを開けませんでした：${deliveryError}`) }}</p>
+    <p v-else>{{ tr('请检查链接，或联系艺术家获取交付画廊。', 'Check the link or contact the artist for the delivery gallery.', 'リンクを確認するか、アーティストに画廊をお問い合わせください。') }}</p>
     <RouterLink v-if="isPreview" :to="{ name: 'delivery-editor', params: { id: String(route.params.id ?? '') } }">{{ tr('返回编辑器', 'Back to editor', 'エディターに戻る') }} →</RouterLink>
   </section>
 </template>
@@ -330,6 +392,7 @@ function downloadAll() {
 .delivery-feedback-note textarea { width: 100%; min-height: 92px; padding: .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg-soft); color: var(--c-text); font: inherit; resize: vertical; }
 .delivery-feedback-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 .delivery-feedback-actions button { min-height: 44px; padding: .65rem 1.15rem; border: 0; border-radius: 999px; font: inherit; font-weight: 900; cursor: pointer; }
+.delivery-feedback-actions button:disabled { opacity: .6; cursor: wait; }
 .feedback-approve { background: var(--c-primary); color: white; }
 .feedback-changes { background: var(--c-bg-soft); color: var(--c-primary-deep); }
 .delivery-feedback-history { display: grid; gap: .7rem; color: var(--c-muted); font-size: .82rem; }

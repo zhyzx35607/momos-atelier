@@ -117,6 +117,8 @@ function normalizeDelivery(delivery = {}) {
   if (!projectId) return null
   return {
     projectId,
+    shareToken: String(delivery.shareToken || ''),
+    editorKey: String(delivery.editorKey || ''),
     title: String(delivery.title || 'Artwork delivery'),
     note: String(delivery.note ?? ''),
     published: Boolean(delivery.published),

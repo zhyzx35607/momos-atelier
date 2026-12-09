@@ -9,6 +9,8 @@ import { getQuoteVersions } from '../commission-quotes/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { getDeliveryFeedback, DELIVERY_FEEDBACK_KEY } from '../client-delivery-gallery/store.js'
+import { fetchSharedDeliveryFeedback, sharedDeliveryGalleryEnabled } from '../client-delivery-gallery/api.js'
+import { getDelivery, DELIVERIES_KEY } from '../delivery-gallery/store.js'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
@@ -17,6 +19,9 @@ const props = defineProps({
 const emit = defineEmits(['status-change', 'send-quote', 'save-milestones'])
 const portalRefresh = ref(0)
 const feedbackRefresh = ref(0)
+const remoteDeliveryFeedback = ref(new Map())
+let feedbackRequestId = 0
+let feedbackTimer
 
 const filters = [
   { id: 'new', label: ['新请求', 'New', '新規'] },
@@ -28,23 +33,48 @@ const visibleBriefs = computed(() => props.briefs.filter(brief => (brief.status 
 const latestQuotes = computed(() => new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null])))
 const deliveryFeedbackByBrief = computed(() => {
   feedbackRefresh.value
-  return new Map(props.briefs.map(brief => [brief.id, getDeliveryFeedback(brief.id)]))
+  return new Map(props.briefs.map(brief => [
+    brief.id,
+    remoteDeliveryFeedback.value.has(brief.id)
+      ? remoteDeliveryFeedback.value.get(brief.id)
+      : getDeliveryFeedback(brief.id),
+  ]))
 })
 
-function refreshDeliveryFeedback(event) {
-  if (!event || event.type === 'focus' || event.key === DELIVERY_FEEDBACK_KEY || event.key === null) {
-    feedbackRefresh.value += 1
-  }
+async function refreshDeliveryFeedback(event) {
+  if (event && event.type !== 'focus' && event.key !== DELIVERY_FEEDBACK_KEY && event.key !== DELIVERIES_KEY && event.key !== null) return
+  feedbackRefresh.value += 1
+  const requestId = ++feedbackRequestId
+  if (!sharedDeliveryGalleryEnabled) return
+
+  const deliveries = props.briefs
+    .map(brief => ({ briefId: brief.id, shareToken: getDelivery(brief.id)?.shareToken }))
+    .filter(delivery => delivery.shareToken)
+  const latest = new Map()
+  await Promise.all(deliveries.map(async ({ briefId, shareToken }) => {
+    try {
+      const feedback = await fetchSharedDeliveryFeedback(shareToken)
+      latest.set(briefId, feedback ? { projectId: briefId, ...feedback } : null)
+    } catch {
+      // Keep displaying the last successful remote result while the API is unavailable.
+    }
+  }))
+  if (requestId !== feedbackRequestId) return
+  remoteDeliveryFeedback.value = new Map([...remoteDeliveryFeedback.value, ...latest])
+  feedbackRefresh.value += 1
 }
 
 onMounted(() => {
   window.addEventListener('storage', refreshDeliveryFeedback)
   window.addEventListener('focus', refreshDeliveryFeedback)
+  void refreshDeliveryFeedback()
+  feedbackTimer = window.setInterval(() => void refreshDeliveryFeedback(), 5000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('storage', refreshDeliveryFeedback)
   window.removeEventListener('focus', refreshDeliveryFeedback)
+  window.clearInterval(feedbackTimer)
 })
 
 function statusLabel(status) {
@@ -81,6 +111,23 @@ function dateTimeLabel(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+
+function deliveryFeedbackHistory(briefId) {
+  const feedback = deliveryFeedbackByBrief.value.get(briefId)
+  if (!feedback) return []
+  if (feedback.submissions.length) return feedback.submissions
+  return [{
+    decision: feedback.status,
+    feedback: feedback.feedback,
+    submittedAt: feedback.submittedAt,
+  }]
+}
+
+function deliveryFeedbackDecisionLabel(decision) {
+  return decision === 'approved'
+    ? tr('已确认成品', 'Delivery approved', '納品確認済み')
+    : tr('提出修改', 'Changes requested', '修正依頼あり')
 }
 
 function optionLabel(group, value) {
@@ -243,6 +290,24 @@ function saveMilestones(briefId, milestones) {
           <p :data-testid="`delivery-feedback-content-${brief.id}`">
             {{ deliveryFeedbackByBrief.get(brief.id).feedback || tr('客户已确认成品。', 'The client approved the finished artwork.', 'クライアントが完成作品を確認しました。') }}
           </p>
+          <details v-if="deliveryFeedbackHistory(brief.id).length" class="delivery-feedback-history">
+            <summary>{{ tr('查看反馈历史', 'View feedback history', 'フィードバック履歴を見る') }} ({{ deliveryFeedbackHistory(brief.id).length }})</summary>
+            <ol :data-testid="`delivery-feedback-history-${brief.id}`">
+              <li
+                v-for="(submission, index) in deliveryFeedbackHistory(brief.id)"
+                :key="`${submission.submittedAt}-${index}`"
+                :data-testid="`delivery-feedback-history-entry-${brief.id}-${index}`"
+              >
+                <div class="delivery-feedback-history-heading">
+                  <strong :data-testid="`delivery-feedback-history-status-${brief.id}-${index}`">{{ deliveryFeedbackDecisionLabel(submission.decision) }}</strong>
+                  <time v-if="submission.submittedAt" :datetime="submission.submittedAt">{{ dateTimeLabel(submission.submittedAt) }}</time>
+                </div>
+                <p :data-testid="`delivery-feedback-history-content-${brief.id}-${index}`">
+                  {{ submission.feedback || tr('客户已确认成品。', 'The client approved the finished artwork.', 'クライアントが完成作品を確認しました。') }}
+                </p>
+              </li>
+            </ol>
+          </details>
         </section>
         <ArtistQuoteControls
           :brief="brief"
@@ -300,6 +365,14 @@ function saveMilestones(briefId, milestones) {
 .delivery-feedback-summary-heading strong { color: var(--c-primary-deep); font-size: .88rem; }
 .delivery-feedback-summary-heading time { color: var(--c-muted); font-size: .76rem; }
 .delivery-feedback-summary p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.delivery-feedback-history { border-top: 1px solid var(--c-line); padding-top: .65rem; }
+.delivery-feedback-history summary { width: fit-content; color: var(--c-primary-deep); cursor: pointer; font-size: .84rem; font-weight: 650; }
+.delivery-feedback-history ol { display: grid; gap: .7rem; margin: .75rem 0 0; padding-left: 1.2rem; }
+.delivery-feedback-history li { padding-left: .2rem; }
+.delivery-feedback-history-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.delivery-feedback-history-heading strong { font-size: .82rem; }
+.delivery-feedback-history-heading time { color: var(--c-muted); font-size: .74rem; }
+.delivery-feedback-summary .delivery-feedback-history p { margin-top: .25rem; }
 .brief-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; padding: .85rem; border-radius: 16px; background: var(--c-bg-soft); }
 .brief-details div { min-width: 0; }
 .brief-details dt { color: var(--c-muted); font-size: .72rem; font-weight: 800; }
@@ -329,6 +402,7 @@ function saveMilestones(briefId, milestones) {
   .brief-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brief-topline { align-items: start; }
   .delivery-feedback-summary-heading { align-items: start; flex-direction: column; gap: .25rem; }
+  .delivery-feedback-history-heading { align-items: start; flex-direction: column; gap: .15rem; }
   .brief-bottomline { align-items: stretch; flex-direction: column; }
   .status-control select { width: 100%; }
 }

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { addProjectFiles, getDelivery, getProjectFiles, saveDelivery } from './store.js'
+import { createSharedDelivery, sharedDeliveryGalleryEnabled, SHARED_DELIVERY_MAX_REQUEST_BYTES, updateSharedDelivery } from '../client-delivery-gallery/api.js'
 import WatermarkedPreviewDialog from '../watermarked-previews/WatermarkedPreviewDialog.vue'
 import { tr } from '../../i18n.js'
 
@@ -21,8 +22,16 @@ const delivery = ref(savedDelivery || {
 })
 const notice = ref('')
 
-const shareLink = computed(() => `${window.location.origin}${window.location.pathname}#/delivery/${encodeURIComponent(projectId)}`)
+const shareLink = computed(() => {
+  if (!delivery.value.published) return ''
+  const token = delivery.value.shareToken
+  if (sharedDeliveryGalleryEnabled && !token) return ''
+  const query = token ? `?token=${encodeURIComponent(token)}` : ''
+  return `${window.location.origin}${window.location.pathname}#/delivery/${encodeURIComponent(projectId)}${query}`
+})
 const selectedFileIds = computed(() => new Set(delivery.value.deliverables.map((file) => file.id)))
+const deliveryRequestBytes = computed(() => new Blob([JSON.stringify(galleryPayload())]).size)
+const deliveryRequestTooLarge = computed(() => sharedDeliveryGalleryEnabled && deliveryRequestBytes.value > SHARED_DELIVERY_MAX_REQUEST_BYTES)
 const previewFiles = computed(() => availableFiles.value
   .filter((file) => selectedFileIds.value.has(file.id) && file.type.startsWith('image/') && file.dataUrl)
   .map((file) => ({ id: file.id, name: file.name, dataUrl: file.dataUrl })))
@@ -30,6 +39,11 @@ const previewDialogOpen = ref(false)
 
 function saveDraft() {
   delivery.value = saveDelivery({ ...delivery.value, projectId })
+}
+
+function galleryPayload() {
+  const { editorKey, ...galleryContent } = delivery.value
+  return { ...galleryContent, projectId, published: true, updatedAt: new Date().toISOString() }
 }
 
 function formatBytes(value) {
@@ -128,16 +142,41 @@ function openPreview() {
   router.push({ name: 'delivery-gallery', params: { id: projectId }, query: { preview: '1' } })
 }
 
-function publish() {
+async function publish() {
   if (!delivery.value.deliverables.length) {
     notice.value = tr('请先选择要交付的文件。', 'Select at least one file to deliver.', '納品するファイルを選んでください。')
     return
   }
-  delivery.value = saveDelivery({ ...delivery.value, projectId, published: true })
-  notice.value = tr('作品交付链接已准备好。', 'Your delivery gallery is ready to share.', '納品ギャラリーのリンクを共有できます。')
+  if (deliveryRequestTooLarge.value) {
+    notice.value = tr('交付内容超过共享服务单次 20 MiB 限制（包括文件编码内容），请移除部分文件后再发布。', 'The delivery exceeds the shared service’s 20 MiB request limit, including encoded files. Remove some files before publishing.', '納品内容が共有サービスの1回あたり20 MiBの上限を超えています（ファイルのエンコード後）。一部のファイルを外してから公開してください。')
+    return
+  }
+  const gallery = galleryPayload()
+  const { editorKey } = delivery.value
+  if (sharedDeliveryGalleryEnabled) {
+    try {
+      const shared = delivery.value.shareToken
+        ? await updateSharedDelivery(delivery.value.shareToken, gallery, editorKey)
+        : await createSharedDelivery(gallery)
+      if (!shared?.token) throw new Error('共享服务没有返回交付令牌。')
+      delivery.value = saveDelivery({
+        ...gallery,
+        shareToken: shared.token,
+        editorKey: shared.editorKey || editorKey,
+        published: true,
+      })
+      notice.value = tr('作品交付画廊已发布，链接可在其他设备打开。', 'The delivery gallery is published and its link works on other devices.', '納品ギャラリーを公開しました。リンクは別の端末からも開けます。')
+    } catch (error) {
+      notice.value = tr(`发布失败：${error.message}`, `Publishing failed: ${error.message}`, `公開できませんでした：${error.message}`)
+    }
+    return
+  }
+  delivery.value = saveDelivery(gallery)
+  notice.value = tr('交付画廊已保存在此浏览器。链接只能在保存这些文件的同一浏览器中打开。', 'The delivery gallery is saved in this browser. Its link only works in this browser.', '納品ギャラリーをこのブラウザーに保存しました。リンクは保存した同じブラウザーでのみ開けます。')
 }
 
 async function copyLink() {
+  if (!shareLink.value) return
   try {
     await navigator.clipboard.writeText(shareLink.value)
     notice.value = tr('链接已复制。', 'Gallery link copied.', 'リンクをコピーしました。')
@@ -248,13 +287,20 @@ async function copyLink() {
         <p>{{ tr('客户可以预览每个作品、下载原文件，或一次下载全部文件。', 'Clients can preview each item, download the original file, or download everything together.', 'クライアントは作品をプレビューし、個別またはまとめてダウンロードできます。') }}</p>
       </div>
       <div class="delivery-share-controls">
-        <label>
+        <label v-if="shareLink">
           <span>{{ tr('客户画廊链接', 'Client gallery link', 'クライアント画廊リンク') }}</span>
           <input data-testid="delivery-share-link" :value="shareLink" readonly @focus="$event.target.select()" />
         </label>
-        <button type="button" class="share-copy" @click="copyLink">{{ tr('复制链接', 'Copy link', 'リンクをコピー') }}</button>
-        <button data-testid="delivery-publish" type="button" class="publish-button" :disabled="!delivery.deliverables.length" @click="publish">{{ delivery.published ? tr('更新交付画廊', 'Update delivery gallery', '納品画廊を更新') : tr('发布交付画廊', 'Publish delivery gallery', '納品画廊を公開') }} →</button>
-        <RouterLink v-if="delivery.published" data-testid="delivery-client-view" class="client-view-link" :to="{ name: 'delivery-gallery', params: { id: projectId } }">{{ tr('打开客户画廊', 'Open client gallery', 'クライアント画廊を開く') }} ↗</RouterLink>
+        <p v-else-if="sharedDeliveryGalleryEnabled" class="delivery-share-hint">{{ tr('发布成功后会生成可跨设备访问的客户链接。', 'Publish the gallery to create a client link that works on other devices.', '公開すると別の端末からも開けるリンクが作成されます。') }}</p>
+        <p v-else class="delivery-share-hint">{{ tr('当前使用本地存储，链接只能在保存这些文件的同一浏览器中打开。', 'This gallery uses local storage, so its link only works in the browser that holds the files.', '現在はローカル保存です。リンクはファイルを保存した同じブラウザーでのみ開けます。') }}</p>
+        <p v-if="sharedDeliveryGalleryEnabled" class="delivery-share-hint" :class="{ 'delivery-size-warning': deliveryRequestTooLarge }" data-testid="delivery-size-limit">
+          {{ deliveryRequestTooLarge
+            ? tr(`交付内容约 ${formatBytes(deliveryRequestBytes)}，超过 20 MiB 单次上限，请移除部分文件。`, `Delivery content is about ${formatBytes(deliveryRequestBytes)}, above the 20 MiB request limit. Remove some files.`, `納品内容は約 ${formatBytes(deliveryRequestBytes)} で、1回あたりの20 MiB制限を超えています。一部のファイルを外してください。`)
+            : tr(`本次交付内容约 ${formatBytes(deliveryRequestBytes)}（共享服务单次上限 20 MiB）。`, `This delivery is about ${formatBytes(deliveryRequestBytes)} (20 MiB shared service limit).`, `今回の納品内容は約 ${formatBytes(deliveryRequestBytes)} です（共有サービスの1回あたりの上限は20 MiB）。`) }}
+        </p>
+        <button type="button" class="share-copy" :disabled="!shareLink" @click="copyLink">{{ tr('复制链接', 'Copy link', 'リンクをコピー') }}</button>
+        <button data-testid="delivery-publish" type="button" class="publish-button" :disabled="!delivery.deliverables.length || deliveryRequestTooLarge" @click="publish">{{ delivery.published && (!sharedDeliveryGalleryEnabled || delivery.shareToken) ? tr('更新交付画廊', 'Update delivery gallery', '納品画廊を更新') : tr('发布交付画廊', 'Publish delivery gallery', '納品画廊を公開') }} →</button>
+        <RouterLink v-if="shareLink" data-testid="delivery-client-view" class="client-view-link" :to="{ name: 'delivery-gallery', params: { id: projectId }, query: delivery.shareToken ? { token: delivery.shareToken } : {} }">{{ tr('打开客户画廊', 'Open client gallery', 'クライアント画廊を開く') }} ↗</RouterLink>
       </div>
       <p v-if="notice" class="delivery-notice" role="status">{{ notice }}</p>
     </section>
@@ -287,9 +333,12 @@ async function copyLink() {
 .delivery-files, .selected-deliverables { min-width: 0; }
 .delivery-section-heading { align-items: flex-start; }
 .delivery-section-heading h2, .delivery-share h2 { margin: .3rem 0 0; font-size: 1.25rem; }
+.delivery-share-hint { max-width: 26rem; margin: 0; color: var(--c-muted); font-size: .8rem; line-height: 1.5; }
+.delivery-size-warning { color: #a33b32; font-weight: 850; }
 .delivery-upload, .example-button, .preview-button, .share-copy, .publish-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: .55rem .85rem; border: 0; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-deep); font: inherit; font-size: .78rem; font-weight: 900; cursor: pointer; transition: transform .18s ease, filter .18s ease; }
 .preview-export-action { min-height: 40px; padding: .55rem .85rem; border: 0; border-radius: 999px; background: var(--c-primary); color: #fff; font: inherit; font-size: .78rem; font-weight: 900; cursor: pointer; }
 .preview-export-action:disabled { opacity: .55; cursor: not-allowed; }
+.share-copy:disabled { opacity: .55; cursor: not-allowed; }
 .delivery-upload:hover, .example-button:hover, .preview-button:not(:disabled):hover, .share-copy:hover, .publish-button:not(:disabled):hover { filter: brightness(.97); transform: translateY(-1px); }
 .delivery-upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .delivery-upload:focus-within { outline: 3px solid var(--c-primary); outline-offset: 3px; }
