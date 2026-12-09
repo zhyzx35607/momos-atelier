@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test('records, edits, and deletes commission payments, preserves them after reload, and prints matching details', async ({ page }) => {
-  test.setTimeout(90_000)
+test('records, edits, and deletes receipts and refunds, preserves them after reload, and prints matching details', async ({ page }) => {
+  test.setTimeout(150_000)
   test.skip(test.info().project.name !== 'desktop-chromium', '委托收款流程在桌面 Chromium 中检查。')
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -93,6 +93,16 @@ test('records, edits, and deletes commission payments, preserves them after relo
   await page.getByTestId('payment-save').click()
   await expect(page.getByTestId('payments-net-total')).toHaveText('¥800.00')
   await expect(page.getByTestId('payments-remaining')).toHaveText('¥200.00')
+  await page.getByTestId('payment-row').filter({ hasText: '退款' }).getByRole('button', { name: '编辑' }).click()
+  await page.getByTestId('payment-amount').fill('80.00')
+  await page.getByTestId('payment-save').click()
+  await expect(page.getByTestId('payments-refunded-total')).toHaveText('¥80.00')
+  await expect(page.getByTestId('payments-net-total')).toHaveText('¥820.00')
+  await expect(page.getByTestId('payments-remaining')).toHaveText('¥180.00')
+  await page.getByTestId('payment-row').filter({ hasText: '退款' }).getByRole('button', { name: '编辑' }).click()
+  await page.getByTestId('payment-amount').fill('100.00')
+  await page.getByTestId('payment-save').click()
+  await expect(page.getByTestId('payments-refunded-total')).toHaveText('¥100.00')
   const projectPaymentDetails = await page.getByTestId('payment-row').evaluateAll(rows => rows.map(row => {
     const details = row.cloneNode(true)
     details.querySelectorAll('button').forEach(button => button.remove())
@@ -122,6 +132,11 @@ test('records, edits, and deletes commission payments, preserves them after relo
   await expect(page.getByTestId('payments-refunded-total')).toHaveText('¥0.00')
   await expect(page.getByTestId('payments-net-total')).toHaveText('¥900.00')
   await expect(page.getByTestId('payments-remaining')).toHaveText('¥100.00')
+  await page.getByTestId('payment-row').filter({ hasText: '定金' }).getByRole('button', { name: '删除' }).click()
+  await expect(page.getByTestId('payment-row')).toHaveCount(2)
+  await expect(page.getByTestId('payments-received-total')).toHaveText('¥600.00')
+  await expect(page.getByTestId('payments-net-total')).toHaveText('¥600.00')
+  await expect(page.getByTestId('payments-remaining')).toHaveText('¥400.00')
 
   await page.goto(`./#/commission-quotes/${encodeURIComponent(projectId)}`)
   const quoteVersions = page.locator('.quote-version-card')
