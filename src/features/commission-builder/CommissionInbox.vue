@@ -5,6 +5,7 @@ import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import CommissionApprovalManager from '../commission-approvals/CommissionApprovalManager.vue'
 import CommissionStages from '../commission-milestones/CommissionStages.vue'
+import ProofGallerySummary from '../client-proof-gallery/ProofGallerySummary.vue'
 import { getPortal } from '../client-portal/store.js'
 import { getQuoteVersions } from '../commission-quotes/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
@@ -708,6 +709,7 @@ onBeforeUnmount(() => {
             </ol>
           </details>
         </section>
+        <ProofGallerySummary :project-id="brief.id" />
         <ArtistQuoteControls
           :brief="brief"
           :portal="portalFor(brief.id)"

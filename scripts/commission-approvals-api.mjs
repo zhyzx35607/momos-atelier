@@ -32,7 +32,7 @@ function send(response, statusCode, value) {
   response.writeHead(statusCode, {
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Client-Portal-Editor-Key, X-Delivery-Editor-Key, X-Intake-Editor-Key',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Client-Portal-Editor-Key, X-Delivery-Editor-Key, X-Intake-Editor-Key, X-Proof-Gallery-Editor-Key',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
@@ -125,6 +125,52 @@ function cleanDeliveryGallery(input) {
 
 function validDeliveryToken(token) {
   return /^[a-f0-9]{64}$/.test(token)
+}
+
+function validProofGalleryToken(token) {
+  return /^[a-f0-9]{64}$/.test(token)
+}
+
+function validProofGalleryInput(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  if (typeof value.projectId !== 'string' || !value.projectId.trim() || value.projectId.length > 160) return false
+  if (typeof value.title !== 'string' || value.title.length > 160) return false
+  if (!Array.isArray(value.files) || value.files.length < 1 || value.files.length > 100) return false
+
+  const ids = new Set()
+  return value.files.every(file => {
+    if (!file || typeof file !== 'object' || Array.isArray(file)) return false
+    if (typeof file.id !== 'string' || !file.id.trim() || file.id.length > 160 || ids.has(file.id)) return false
+    ids.add(file.id)
+    return typeof file.name === 'string' && file.name.length > 0 && file.name.length <= 300 &&
+      typeof file.type === 'string' && file.type.length <= 200 &&
+      Number.isSafeInteger(file.size) && file.size >= 0 && file.size <= maxDeliveryBodyLength &&
+      typeof file.dataUrl === 'string' && file.dataUrl.startsWith('data:') && file.dataUrl.length <= maxDeliveryBodyLength
+  })
+}
+
+function getProofGalleries(records) {
+  if (!records.proofGalleries || typeof records.proofGalleries !== 'object' || Array.isArray(records.proofGalleries)) {
+    records.proofGalleries = {}
+  }
+  return records.proofGalleries
+}
+
+function publicProofGallery(gallery) {
+  return {
+    token: gallery.token,
+    projectId: gallery.projectId,
+    title: gallery.title,
+    files: gallery.files,
+    feedback: gallery.feedback,
+    createdAt: gallery.createdAt,
+  }
+}
+
+function validProofGalleryFeedback(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) &&
+    typeof value.artworkId === 'string' && value.artworkId.trim().length > 0 && value.artworkId.length <= 160 &&
+    ['liked', 'changes-requested', 'selected', 'none'].includes(value.status)
 }
 
 function validApproval(value) {
@@ -227,6 +273,138 @@ const server = createServer(async (request, response) => {
 
   if (request.method === 'GET' && request.url === '/health') {
     send(response, 200, { ok: true })
+    return
+  }
+
+  if (request.method === 'POST' && request.url === '/api/proof-galleries') {
+    try {
+      const input = await readBody(request, maxDeliveryBodyLength)
+      if (!validProofGalleryInput(input)) {
+        send(response, 400, { error: '校稿画廊内容无效' })
+        return
+      }
+      const records = readRecords()
+      const galleries = getProofGalleries(records)
+      const gallery = {
+        token: randomBytes(32).toString('hex'),
+        editorKey: randomBytes(32).toString('hex'),
+        projectId: input.projectId.trim(),
+        title: input.title.trim() || '作品校稿',
+        files: input.files,
+        feedback: [],
+        createdAt: new Date().toISOString(),
+      }
+      galleries[gallery.token] = gallery
+      writeRecords(records)
+      send(response, 201, { gallery: publicProofGallery(gallery), editorKey: gallery.editorKey })
+    } catch (error) {
+      send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+    }
+    return
+  }
+
+  const proofGalleryRoute = request.url.match(/^\/api\/proof-galleries\/([^/?]+)(?:\/(feedback))?$/)
+  if (proofGalleryRoute && (
+    request.method === 'GET' && (!proofGalleryRoute[2] || proofGalleryRoute[2] === 'feedback') ||
+    request.method === 'PUT' && !proofGalleryRoute[2] ||
+    request.method === 'POST' && proofGalleryRoute[2] === 'feedback'
+  )) {
+    let token
+    try {
+      token = decodeURIComponent(proofGalleryRoute[1])
+    } catch {
+      send(response, 404, { error: '找不到这份校稿画廊' })
+      return
+    }
+    if (!validProofGalleryToken(token)) {
+      send(response, 404, { error: '找不到这份校稿画廊' })
+      return
+    }
+
+    const records = readRecords()
+    const galleries = getProofGalleries(records)
+    const gallery = galleries[token]
+    if (!gallery) {
+      send(response, 404, { error: '找不到这份校稿画廊' })
+      return
+    }
+
+    if (request.method === 'GET') {
+      if (proofGalleryRoute[2] === 'feedback') {
+        send(response, 200, { feedback: gallery.feedback || [] })
+        return
+      }
+      send(response, 200, { gallery: publicProofGallery(gallery) })
+      return
+    }
+
+    if (request.method === 'PUT') {
+      if (request.headers['x-proof-gallery-editor-key'] !== gallery.editorKey) {
+        send(response, 403, { error: '只有校稿画廊创建者可以更新内容' })
+        return
+      }
+      try {
+        const input = await readBody(request, maxDeliveryBodyLength)
+        if (!validProofGalleryInput(input)) {
+          send(response, 400, { error: '校稿画廊内容无效' })
+          return
+        }
+        const latestRecords = readRecords()
+        const latestGalleries = getProofGalleries(latestRecords)
+        const latestGallery = latestGalleries[token]
+        if (!latestGallery) {
+          send(response, 404, { error: '找不到这份校稿画廊' })
+          return
+        }
+        if (request.headers['x-proof-gallery-editor-key'] !== latestGallery.editorKey) {
+          send(response, 403, { error: '只有校稿画廊创建者可以更新内容' })
+          return
+        }
+        const fileIds = new Set(input.files.map(file => file.id))
+        const updated = {
+          ...latestGallery,
+          projectId: input.projectId.trim(),
+          title: input.title.trim() || '作品校稿',
+          files: input.files,
+          feedback: (latestGallery.feedback || []).filter(entry => fileIds.has(entry.artworkId)),
+        }
+        latestGalleries[token] = updated
+        writeRecords(latestRecords)
+        send(response, 200, { gallery: publicProofGallery(updated) })
+      } catch (error) {
+        send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+      }
+      return
+    }
+
+    try {
+      const input = await readBody(request, maxBodyLength)
+      if (!validProofGalleryFeedback(input)) {
+        send(response, 400, { error: '校稿反馈内容无效' })
+        return
+      }
+      const latestRecords = readRecords()
+      const latestGalleries = getProofGalleries(latestRecords)
+      const latestGallery = latestGalleries[token]
+      if (!latestGallery) {
+        send(response, 404, { error: '找不到这份校稿画廊' })
+        return
+      }
+      if (!latestGallery.files.some(file => file.id === input.artworkId)) {
+        send(response, 400, { error: '这件作品不属于当前校稿画廊' })
+        return
+      }
+      const previousFeedback = (latestGallery.feedback || []).filter(entry => entry.artworkId !== input.artworkId)
+      const feedback = input.status === 'none'
+        ? previousFeedback
+        : [...previousFeedback, { artworkId: input.artworkId, status: input.status, submittedAt: new Date().toISOString() }]
+      const updated = { ...latestGallery, feedback }
+      latestGalleries[token] = updated
+      writeRecords(latestRecords)
+      send(response, 200, { gallery: publicProofGallery(updated) })
+    } catch (error) {
+      send(response, error.message === '请求内容过大' ? 413 : 400, { error: error.message })
+    }
     return
   }
 
