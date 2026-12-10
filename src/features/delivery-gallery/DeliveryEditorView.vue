@@ -62,6 +62,16 @@ function toggleFile(file, event) {
   saveDraft()
 }
 
+function setFinalFile(file, event) {
+  const isFinal = event.target.checked
+  const deliverables = delivery.value.deliverables.map((item) => ({
+    ...item,
+    isFinal: isFinal ? item.id === file.id : item.id === file.id ? false : item.isFinal,
+  }))
+  delivery.value = { ...delivery.value, deliverables }
+  saveDraft()
+}
+
 function moveFile(index, offset) {
   const next = [...delivery.value.deliverables]
   const target = index + offset
@@ -275,6 +285,15 @@ async function copyLink() {
               <span>{{ tr('使用说明', 'Usage note', '使用メモ') }}</span>
               <textarea v-model="file.note" data-testid="delivery-file-note" rows="2" maxlength="600" :placeholder="tr('例如：个人社交媒体使用，需标注作者。', 'For example: Personal social use with artist credit.', '例：個人のSNSで使用できます。作者名を表記してください。')" @input="saveDraft"></textarea>
             </label>
+            <label class="deliverable-final-toggle">
+              <input
+                data-testid="delivery-file-final"
+                type="checkbox"
+                :checked="file.isFinal"
+                @change="setFinalFile(file, $event)"
+              />
+              <span>{{ tr('标记为最终版本', 'Mark as final version', '最終版としてマーク') }}</span>
+            </label>
           </div>
         </article>
       </section>
@@ -366,6 +385,8 @@ async function copyLink() {
 .deliverable-order-actions button:disabled { opacity: .4; cursor: default; }
 .deliverable-edit-content label { font-size: .72rem; }
 .deliverable-edit-content input, .deliverable-edit-content textarea { padding: .5rem .6rem; font-size: .82rem; }
+.deliverable-edit-content .deliverable-final-toggle { display: flex; align-items: center; gap: .45rem; color: var(--c-text); cursor: pointer; }
+.deliverable-edit-content .deliverable-final-toggle input { width: 1rem; height: 1rem; padding: 0; margin: 0; accent-color: var(--c-primary); }
 .delivery-share { align-items: flex-start; flex-wrap: wrap; }
 .delivery-share-copy { flex: 1 1 260px; }
 .delivery-share-copy p { max-width: 480px; font-size: .85rem; line-height: 1.5; }

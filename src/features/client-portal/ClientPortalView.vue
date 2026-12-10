@@ -3,12 +3,15 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { loadBoard } from '../artwork-revisions/board.js'
+import { getDelivery } from '../delivery-gallery/store.js'
+import CommissionDeliverablesList from '../commission-deliverables/CommissionDeliverablesList.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { decideQuote, exportReceipt, getPortal } from './store.js'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
 const portal = ref(null)
+const delivery = ref(null)
 const board = ref({ briefId: '', image: { name: '' }, requests: [], assets: [] })
 const changeNote = ref('')
 const notice = ref('')
@@ -19,6 +22,7 @@ const deliveryAssets = computed(() => (board.value.assets || []).filter((asset) 
 
 function refresh() {
   portal.value = getPortal(String(route.params.id ?? ''))
+  delivery.value = getDelivery(String(route.params.id ?? ''))
   const linkedBoard = loadBoard()
   board.value = linkedBoard.briefId === route.params.id
     ? linkedBoard
@@ -192,6 +196,8 @@ function downloadDeliveryAsset(asset) {
           </li>
         </ol>
       </section>
+
+      <CommissionDeliverablesList :project-id="brief.id" :delivery="delivery" />
 
       <section class="portal-card" data-testid="delivery-gallery" aria-labelledby="delivery-gallery-title">
         <div class="section-title">

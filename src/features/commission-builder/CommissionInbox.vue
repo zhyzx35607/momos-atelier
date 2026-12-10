@@ -114,6 +114,22 @@ function deliveryStatus(brief) {
   return getDeliveryStatus(brief.deliveryDate, completed)
 }
 
+function commissionDelivery(briefId) {
+  feedbackRefresh.value
+  return getDelivery(briefId)
+}
+
+function commissionDeliveryLabel(briefId) {
+  const delivery = commissionDelivery(briefId)
+  if (delivery?.published) {
+    const count = delivery.deliverables.length
+    return tr(`已交付 · ${count} 个文件`, `Delivered · ${count} file${count === 1 ? '' : 's'}`, `納品済み · ${count} 点`)
+  }
+  return delivery?.deliverables.length
+    ? tr('交付文件待发布', 'Delivery files not published', '納品ファイルは未公開')
+    : tr('尚未交付', 'Not delivered yet', '未納品')
+}
+
 function deliveryStatusLabel(brief) {
   const labels = {
     unscheduled: ['未设置日期', 'Unscheduled', '日付未設定'],
@@ -524,6 +540,13 @@ onBeforeUnmount(() => {
             </span>
           </div>
           <p class="delivery-remaining" :data-testid="`delivery-remaining-${brief.id}`">{{ deliveryRemaining(brief) }}</p>
+          <p
+            class="commission-delivery-status"
+            :class="{ 'is-delivered': commissionDelivery(brief.id)?.published }"
+            data-testid="commission-delivery-status"
+          >
+            {{ commissionDeliveryLabel(brief.id) }}
+          </p>
           <div class="delivery-date-editor">
             <label :for="`delivery-date-${brief.id}`">{{ tr('设置或修改交付日期', 'Set or change the delivery date', '納期を設定または変更') }}</label>
             <input
@@ -762,6 +785,8 @@ onBeforeUnmount(() => {
 .delivery-status-overdue { background: color-mix(in srgb, #e89a9a 45%, var(--c-card)); }
 .delivery-status-completed { background: color-mix(in srgb, var(--c-mint) 65%, var(--c-card)); }
 .delivery-remaining { margin: 0; color: var(--c-primary-deep); font-size: .85rem; font-weight: 800; }
+.commission-delivery-status { width: fit-content; margin: 0; padding: .3rem .65rem; border-radius: 999px; background: var(--c-secondary-soft); color: var(--c-muted); font-size: .78rem; font-weight: 800; }
+.commission-delivery-status.is-delivered { background: color-mix(in srgb, var(--c-mint) 65%, var(--c-card)); color: var(--c-text); }
 .delivery-date-editor { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
 .delivery-date-editor label { flex: 1 1 100%; color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .delivery-date-editor input { min-height: 42px; padding: .5rem .7rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-card); color: var(--c-text); font: inherit; }

@@ -85,7 +85,7 @@ function getDeliveries(records) {
 }
 
 function publicDelivery(delivery) {
-  const visible = { ...delivery }
+  const visible = { ...delivery, gallery: cleanDeliveryGallery(delivery.gallery) }
   delete visible.editorKey
   return visible
 }
@@ -93,6 +93,19 @@ function publicDelivery(delivery) {
 function cleanDeliveryGallery(input) {
   const gallery = { ...input }
   delete gallery.editorKey
+  const timestamp = Date.parse(gallery.updatedAt)
+  gallery.updatedAt = Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : new Date().toISOString()
+  let finalMarked = false
+  gallery.deliverables = (gallery.deliverables || []).map(file => {
+    const submittedAt = Date.parse(file.submittedAt || gallery.updatedAt)
+    const isFinal = file.isFinal === true && !finalMarked
+    if (isFinal) finalMarked = true
+    return {
+      ...file,
+      submittedAt: Number.isFinite(submittedAt) ? new Date(submittedAt).toISOString() : gallery.updatedAt,
+      isFinal,
+    }
+  })
   return gallery
 }
 
@@ -310,13 +323,13 @@ const server = createServer(async (request, response) => {
       const delivery = {
         token,
         editorKey: randomBytes(32).toString('hex'),
-        gallery: {
-          ...cleanDeliveryGallery(input),
+        gallery: cleanDeliveryGallery({
+          ...input,
           projectId: input.projectId.trim(),
           title: input.title.trim() || '作品交付',
           published: true,
           updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : new Date().toISOString(),
-        },
+        }),
         createdAt: new Date().toISOString(),
         status: 'pending',
         feedback: '',
@@ -388,13 +401,13 @@ const server = createServer(async (request, response) => {
         }
         const updated = {
           ...latestDelivery,
-          gallery: {
-            ...cleanDeliveryGallery(input),
+          gallery: cleanDeliveryGallery({
+            ...input,
             projectId: input.projectId.trim(),
             title: input.title.trim() || '作品交付',
             published: true,
             updatedAt: new Date().toISOString(),
-          },
+          }),
         }
         latestDeliveries[token] = updated
         writeRecords(latestRecords)

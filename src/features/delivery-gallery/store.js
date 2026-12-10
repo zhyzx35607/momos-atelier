@@ -97,8 +97,9 @@ export function addProjectFiles(projectId, files, storage = globalThis.localStor
   return getProjectFiles(id, storage)
 }
 
-function normalizeDeliverable(file = {}, index = 0) {
+function normalizeDeliverable(file = {}, index = 0, submittedAt = '') {
   const normalized = normalizeFile(file, index)
+  const timestamp = Date.parse(file.submittedAt || submittedAt)
   return {
     id: normalized.id,
     name: normalized.name,
@@ -109,12 +110,23 @@ function normalizeDeliverable(file = {}, index = 0) {
     versionLabel: normalized.versionLabel,
     title: String(file.title || normalized.name),
     note: String(file.note ?? ''),
+    submittedAt: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : '',
+    isFinal: file.isFinal === true,
   }
 }
 
 function normalizeDelivery(delivery = {}) {
   const projectId = String(delivery.projectId || '')
   if (!projectId) return null
+  const timestamp = Date.parse(delivery.updatedAt)
+  const updatedAt = Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : new Date().toISOString()
+  let finalMarked = false
+  const deliverables = (Array.isArray(delivery.deliverables) ? delivery.deliverables : []).map((file, index) => {
+    const normalized = normalizeDeliverable(file, index, delivery.published ? updatedAt : '')
+    normalized.isFinal = normalized.isFinal && !finalMarked
+    if (normalized.isFinal) finalMarked = true
+    return normalized
+  })
   return {
     projectId,
     shareToken: String(delivery.shareToken || ''),
@@ -122,10 +134,8 @@ function normalizeDelivery(delivery = {}) {
     title: String(delivery.title || 'Artwork delivery'),
     note: String(delivery.note ?? ''),
     published: Boolean(delivery.published),
-    deliverables: Array.isArray(delivery.deliverables)
-      ? delivery.deliverables.map(normalizeDeliverable)
-      : [],
-    updatedAt: String(delivery.updatedAt || new Date().toISOString()),
+    deliverables,
+    updatedAt,
   }
 }
 

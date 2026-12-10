@@ -249,6 +249,9 @@ function downloadAll() {
       <span class="delivery-kicker">{{ isPreview ? tr('客户画廊预览', 'CLIENT GALLERY PREVIEW', 'クライアント画廊プレビュー') : tr('作品交付', 'ARTWORK DELIVERY', '作品納品') }}</span>
       <h1>{{ visibleDelivery.title }}</h1>
       <p v-if="project" class="gallery-client">{{ tr('为', 'Prepared for', '宛') }} {{ project.clientName }}</p>
+      <p v-if="visibleDelivery.published && !isPreview" class="gallery-delivery-status" data-testid="delivery-published-status">
+        {{ tr(`已交付 ${visibleDelivery.deliverables.length} 个文件`, `${visibleDelivery.deliverables.length} files delivered`, `${visibleDelivery.deliverables.length} ファイルを納品済み`) }}
+      </p>
       <p v-if="visibleDelivery.note" class="gallery-note">{{ visibleDelivery.note }}</p>
       <div v-if="isPreview" class="preview-banner" role="status">
         {{ tr('这是客户看到的画廊预览。', 'You are previewing the gallery as your client will see it.', 'クライアントに表示される画廊をプレビューしています。') }}
@@ -293,7 +296,14 @@ function downloadAll() {
             {{ tr('加入选片单', 'Add to shortlist', '選択リストに追加') }}
           </label>
           <h2>{{ file.title || file.name }}</h2>
-          <p class="gallery-filename">{{ file.name }} <span>· {{ formatBytes(file.size) }}</span></p>
+          <p class="gallery-filename" data-testid="delivery-item-filename">{{ tr('原文件：', 'Original file: ', '元ファイル：') }}{{ file.name }} <span>· {{ formatBytes(file.size) }}</span></p>
+          <div class="gallery-file-version">
+            <span v-if="file.isFinal" class="gallery-final-badge" data-testid="delivery-item-final">{{ tr('最终版本', 'Final version', '最終版') }}</span>
+            <span v-if="file.submittedAt" class="gallery-submitted-at">
+              {{ tr('提交于', 'Submitted', '提出日時') }}
+              <time :datetime="file.submittedAt" data-testid="delivery-item-submitted-at">{{ formatFeedbackDate(file.submittedAt) }}</time>
+            </span>
+          </div>
           <p v-if="file.note" class="gallery-item-note">{{ file.note }}</p>
           <button class="original-download" data-testid="delivery-item-download" type="button" @click="downloadOriginal(file)">{{ tr('下载原文件', 'Download original', 'オリジナルをダウンロード') }} ↓</button>
         </div>
@@ -372,6 +382,7 @@ function downloadAll() {
 .gallery-welcome h1 { margin: .45rem 0; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.06; overflow-wrap: anywhere; }
 .gallery-client, .gallery-note { color: var(--c-muted); }
 .gallery-client { margin: .55rem 0; font-weight: 800; }
+.gallery-delivery-status { display: inline-block; margin: .4rem 0; padding: .35rem .75rem; border-radius: 999px; background: color-mix(in srgb, var(--c-mint) 55%, var(--c-card)); font-size: .82rem; font-weight: 850; }
 .gallery-note { max-width: 620px; margin: .8rem auto; white-space: pre-wrap; line-height: 1.6; }
 .preview-banner { display: inline-flex; align-items: center; gap: .55rem; margin: .5rem auto; padding: .45rem .8rem; border-radius: 999px; background: var(--c-secondary-soft); color: var(--c-text); font-size: .76rem; font-weight: 850; }
 .preview-banner a { color: var(--c-primary-deep); white-space: nowrap; }
@@ -425,6 +436,9 @@ function downloadAll() {
 .gallery-number { color: var(--c-primary-deep); font-family: var(--font-heading); font-size: .8rem; font-weight: 900; letter-spacing: .1em; }
 .gallery-item-copy h2 { margin: .35rem 0; font-size: clamp(1.35rem, 3vw, 2rem); overflow-wrap: anywhere; }
 .gallery-filename { margin: 0; color: var(--c-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.gallery-file-version { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .6rem; font-size: .76rem; }
+.gallery-final-badge { padding: .25rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--c-mint) 55%, var(--c-card)); font-weight: 850; }
+.gallery-submitted-at { color: var(--c-muted); }
 .gallery-item-note { margin: 1rem 0; white-space: pre-wrap; line-height: 1.55; }
 .original-download { margin-top: 1.2rem; background: var(--c-bg-soft); color: var(--c-primary-deep); }
 .gallery-notice { text-align: center; color: var(--c-primary-deep); font-weight: 850; }
