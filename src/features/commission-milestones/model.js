@@ -18,7 +18,19 @@ export function normalizeProjectStage(stage = {}, index = 0) {
 }
 
 export function normalizeProjectStages(stages) {
-  return Array.isArray(stages) ? stages.map(normalizeProjectStage) : []
+  if (!Array.isArray(stages)) return []
+
+  const usedIds = new Set()
+  return stages.map((stage, index) => {
+    const normalized = normalizeProjectStage(stage, index)
+    if (usedIds.has(normalized.id)) {
+      const baseId = normalized.id
+      let suffix = 2
+      while (usedIds.has(normalized.id)) normalized.id = `${baseId}-${suffix++}`
+    }
+    usedIds.add(normalized.id)
+    return normalized
+  })
 }
 
 export function createProjectStage(stage = {}) {

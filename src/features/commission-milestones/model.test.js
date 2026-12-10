@@ -13,6 +13,17 @@ describe('委托项目阶段', () => {
     expect(normalizeProjectStages(null)).toEqual([])
   })
 
+  it('修复重复阶段 ID，保证重排后仍能稳定区分阶段', () => {
+    const stages = normalizeProjectStages([
+      { id: 'draft', name: '草稿' },
+      { id: 'draft', name: '审核' },
+    ])
+
+    expect(stages.map(({ name }) => name)).toEqual(['草稿', '审核'])
+    expect(new Set(stages.map(({ id }) => id)).size).toBe(2)
+    expect(stages[0].id).toBe('draft')
+  })
+
   it('为新阶段生成独立 ID 并规范用户输入', () => {
     const first = createProjectStage({ name: ' 初稿 ', date: ' 2027-02-01 ', description: ' 待审核 ' })
     const second = createProjectStage()

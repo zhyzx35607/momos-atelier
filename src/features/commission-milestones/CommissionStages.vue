@@ -27,9 +27,10 @@ watch(() => JSON.stringify(props.stages), (stages) => {
   draft.value = copyStages(JSON.parse(stages || '[]'))
 }, { immediate: true })
 
-const completeCount = computed(() => props.stages.filter((stage) => stage.status === 'complete').length)
-const nextStage = computed(() => props.stages.find((stage) => stage.status !== 'complete'))
-const progress = computed(() => props.stages.length ? Math.round((completeCount.value / props.stages.length) * 100) : 0)
+const visibleStages = computed(() => props.editable ? draft.value : props.stages)
+const completeCount = computed(() => visibleStages.value.filter((stage) => stage.status === 'complete').length)
+const nextStage = computed(() => visibleStages.value.find((stage) => stage.status !== 'complete'))
+const progress = computed(() => visibleStages.value.length ? Math.round((completeCount.value / visibleStages.value.length) * 100) : 0)
 
 function dateLabel(value) {
   if (!value) return '尚未安排日期'
@@ -65,11 +66,16 @@ function saveStages() {
         <span class="eyebrow">项目进度</span>
         <h2>委托阶段</h2>
       </div>
-      <span v-if="stages.length" class="progress-count" data-testid="stage-progress-count">已完成 {{ completeCount }} / {{ stages.length }}</span>
+      <span v-if="visibleStages.length" class="progress-count" data-testid="stage-progress-count">已完成 {{ completeCount }} / {{ visibleStages.length }}</span>
+    </div>
+
+    <div v-if="visibleStages.length" class="progress-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" :aria-label="`委托阶段进度 ${progress}%`">
+      <span :style="{ width: `${progress}%` }"></span>
     </div>
 
     <template v-if="editable">
       <p class="stages-intro">添加并排序阶段，保存后客户可查看更新。</p>
+      <p v-if="nextStage" class="next-stage" data-testid="stage-next-step"><strong>下一步：</strong>{{ nextStage.name || '未命名阶段' }}<span v-if="nextStage.date"> · {{ dateLabel(nextStage.date) }}</span></p>
       <ol v-if="draft.length" class="stage-list stage-editor-list" data-testid="commission-stage-editor">
         <li v-for="(stage, index) in draft" :key="stage.id" class="stage-item" data-testid="stage-editor-row">
           <div class="stage-number" aria-hidden="true">{{ index + 1 }}</div>
@@ -109,9 +115,6 @@ function saveStages() {
     </template>
 
     <template v-else>
-      <div v-if="stages.length" class="progress-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" :aria-label="`委托阶段进度 ${progress}%`">
-        <span :style="{ width: `${progress}%` }"></span>
-      </div>
       <p v-if="nextStage" class="next-stage" data-testid="stage-next-step"><strong>下一步：</strong>{{ nextStage.name || '未命名阶段' }}<span v-if="nextStage.date"> · {{ dateLabel(nextStage.date) }}</span></p>
       <ol v-if="stages.length" class="stage-list client-stage-list" data-testid="project-stage-list">
         <li v-for="(stage, index) in stages" :key="stage.id" class="stage-item" :class="{ 'is-complete': stage.status === 'complete' }" data-testid="project-stage-row">
