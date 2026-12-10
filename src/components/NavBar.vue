@@ -59,7 +59,7 @@ onBeforeUnmount(() => {
       </ul>
 
       <div class="actions">
-        <select :value="locale" :aria-label="tr('语言', 'Language', '言語')" @change="setLocale($event.target.value)">
+        <select data-testid="language-selector" :value="locale" :aria-label="tr('语言', 'Language', '言語')" @change="setLocale($event.target.value)">
           <option v-for="(label, code) in languages" :key="code" :value="code">{{ label }}</option>
         </select>
         <button class="search-btn" :aria-label="tr('快速搜索', 'Quick search', 'クイック検索')" aria-keyshortcuts="Control+K Meta+K" @click="$emit('commands')">⌕</button>
