@@ -8,6 +8,7 @@ import CommissionStages from '../commission-milestones/CommissionStages.vue'
 import ProofGallerySummary from '../client-proof-gallery/ProofGallerySummary.vue'
 import { getPortal } from '../client-portal/store.js'
 import { getQuoteVersions } from '../commission-quotes/model.js'
+import { getInvoice } from '../commission-invoice/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { getDeliveryFeedback, DELIVERY_FEEDBACK_KEY } from '../client-delivery-gallery/store.js'
@@ -614,6 +615,9 @@ onBeforeUnmount(() => {
           </RouterLink>
           <RouterLink class="delivery-link quote-link" :to="`/commission-payments/${encodeURIComponent(brief.id)}`" data-testid="commission-payments-link">
             {{ tr('收款记录', 'Payment records', '入金記録') }} →
+          </RouterLink>
+          <RouterLink class="delivery-link quote-link" :to="`/commission-invoices/${encodeURIComponent(brief.id)}`" :data-testid="`commission-invoice-link-${brief.id}`">
+            {{ getInvoice(brief.id) ? tr('编辑收款单', 'Edit invoice', '請求書を編集') : tr('生成收款单', 'Create invoice', '請求書を作成') }} →
           </RouterLink>
           <RouterLink
             class="delivery-link contact-sheet-link"

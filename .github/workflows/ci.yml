@@ -31,6 +31,7 @@ jobs:
       - run: npm run smoke:image-feedback
       - run: npm run smoke:delivery-gallery
       - run: npm run smoke:client-proof-gallery
+      - run: npm run smoke:commission-invoices
       - run: npm run test:e2e
       - run: npm run build
 
