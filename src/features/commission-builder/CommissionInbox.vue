@@ -20,6 +20,7 @@ import { getDaysUntilDelivery, getDeliveryStatus } from '../commission-deadlines
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
   pricing: { type: Object, default: null },
+  stageSaveStates: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['status-change', 'send-quote', 'save-milestones', 'save-project-stages', 'save-delivery-date'])
 const portalRefresh = ref(0)
@@ -716,6 +717,7 @@ onBeforeUnmount(() => {
         <CommissionStages
           :stages="portalFor(brief.id)?.projectStages || []"
           editable
+          :save-state="props.stageSaveStates[brief.id]"
           @save="saveProjectStages(brief.id, $event)"
         />
         <CommissionApprovalManager :brief="brief" />

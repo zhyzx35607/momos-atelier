@@ -5,10 +5,12 @@ import CommissionInbox from '../features/commission-builder/CommissionInbox.vue'
 import { loadPricing, savePricing } from '../features/commission-builder/pricing.js'
 import { briefs, saveBrief, updateBriefDeliveryDate, updateBriefStatus } from '../features/commission-builder/store.js'
 import { saveMilestones, saveProjectStages, sendQuote } from '../features/client-portal/store.js'
+import { saveSharedClientPortal, sharedClientPortalsEnabled } from '../features/client-portal/api.js'
 import { tr } from '../i18n.js'
 
 const pricing = reactive(loadPricing())
 const saved = ref(false)
+const stageSaveStates = reactive({})
 
 function addExampleCommission() {
   if (briefs.some(brief => brief.example === 'sakura-traveler')) return
@@ -34,9 +36,37 @@ function saveBriefMilestones({ briefId, milestones }) {
   saveMilestones(briefId, milestones)
 }
 
-function saveBriefProjectStages({ briefId, stages }) {
+async function saveBriefProjectStages({ briefId, stages }) {
   const brief = briefs.find((item) => item.id === briefId)
-  saveProjectStages(briefId, stages, brief)
+  stageSaveStates[briefId] = { saving: true, status: '', message: '' }
+  try {
+    const portal = saveProjectStages(briefId, stages, brief)
+    if (!portal) throw new Error('阶段未能保存在此浏览器。')
+    if (!sharedClientPortalsEnabled) {
+      stageSaveStates[briefId] = {
+        saving: false,
+        status: 'error',
+        message: '阶段仅保存在此浏览器。配置共享委托 API 后，客户才能在其他设备查看。',
+      }
+      return
+    }
+    await saveSharedClientPortal({
+      briefId: portal.briefId,
+      brief: portal.brief,
+      projectStages: portal.projectStages,
+    })
+    stageSaveStates[briefId] = {
+      saving: false,
+      status: 'success',
+      message: '阶段已同步到共享委托，客户打开链接即可查看最新进度。',
+    }
+  } catch (error) {
+    stageSaveStates[briefId] = {
+      saving: false,
+      status: 'error',
+      message: `阶段已保存在此浏览器，但未同步到共享委托。${error.message || '请检查共享服务后重试。'}`,
+    }
+  }
 }
 
 function saveSettings() {
@@ -96,6 +126,7 @@ function saveSettings() {
     <CommissionInbox
       :briefs="briefs"
       :pricing="pricing"
+      :stage-save-states="stageSaveStates"
       @status-change="updateBriefStatus($event.id, $event.status)"
       @save-delivery-date="updateBriefDeliveryDate($event.briefId, $event.deliveryDate)"
       @send-quote="sendQuoteToClient"

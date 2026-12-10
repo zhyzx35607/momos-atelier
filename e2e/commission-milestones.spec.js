@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test('创作者更新委托阶段后，客户门户显示相同的顺序、日期、说明和完成状态', async ({ page }) => {
+test('创作者更新委托阶段后，独立客户会话从共享 API 读取最新进度', async ({ browser, page }) => {
+  test.skip(!process.env.VITE_COMMISSION_APPROVALS_API_URL, '需要委托共享 API；通过 npm run smoke:commission-milestones 实跑。')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/commission-inbox')
   await page.getByTestId('add-quote-example').click()
@@ -47,22 +48,37 @@ test('创作者更新委托阶段后，客户门户显示相同的顺序、日�
   await expect(refreshedEditor.getByTestId('stage-note-1')).toHaveValue('完成首轮草图并发送客户确认。')
 
   const shareUrl = await refreshedBrief.getByTestId('share-link').inputValue()
-  await page.goto(shareUrl)
+  const clientContext = await browser.newContext()
+  try {
+    const clientPage = await clientContext.newPage()
+    await clientPage.goto(shareUrl)
+    const clientStorage = await clientPage.evaluate(() => ({
+      briefs: JSON.parse(localStorage.getItem('momo-commission-briefs-v1') || '[]'),
+      portals: JSON.parse(localStorage.getItem('momo-client-portals-v1') || '[]'),
+    }))
+    expect(clientStorage.briefs).toEqual([])
+    expect(clientStorage.portals).toEqual([])
 
-  const customerStages = page.getByTestId('project-stage-list')
-  const stageRows = customerStages.getByTestId('project-stage-row')
-  await expect(stageRows).toHaveCount(2)
-  await expect.poll(() => stageRows.locator('h3').allTextContents()).toEqual(['最终交付', '草稿'])
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
-  await expect(page.getByTestId('stage-next-step')).toContainText('草稿')
+    await expect(clientPage.getByTestId('client-portal')).toBeVisible()
+    await expect(clientPage.locator('#brief-title')).toHaveText('小满（示例客户）')
 
-  const delivery = stageRows.nth(0)
-  await expect(delivery).toContainText('已完成')
-  await expect(delivery).toContainText('整理高分辨率文件并发送交付链接。')
-  await expect(delivery.locator('time')).toHaveAttribute('datetime', '2027-03-19')
+    const customerStages = clientPage.getByTestId('project-stage-list')
+    const stageRows = customerStages.getByTestId('project-stage-row')
+    await expect(stageRows).toHaveCount(2)
+    await expect.poll(() => stageRows.locator('h3').allTextContents()).toEqual(['最终交付', '草稿'])
+    await expect(clientPage.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
+    await expect(clientPage.getByTestId('stage-next-step')).toContainText('草稿')
 
-  const draft = stageRows.nth(1)
-  await expect(draft).toContainText('待进行')
-  await expect(draft).toContainText('完成首轮草图并发送客户确认。')
-  await expect(draft.locator('time')).toHaveAttribute('datetime', '2027-03-05')
+    const delivery = stageRows.nth(0)
+    await expect(delivery).toContainText('已完成')
+    await expect(delivery).toContainText('整理高分辨率文件并发送交付链接。')
+    await expect(delivery.locator('time')).toHaveAttribute('datetime', '2027-03-19')
+
+    const draft = stageRows.nth(1)
+    await expect(draft).toContainText('待进行')
+    await expect(draft).toContainText('完成首轮草图并发送客户确认。')
+    await expect(draft.locator('time')).toHaveAttribute('datetime', '2027-03-05')
+  } finally {
+    await clientContext.close()
+  }
 })

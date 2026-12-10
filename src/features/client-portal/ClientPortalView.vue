@@ -8,6 +8,7 @@ import CommissionDeliverablesList from '../commission-deliverables/CommissionDel
 import CommissionStages from '../commission-milestones/CommissionStages.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { decideQuote, exportReceipt, getPortal } from './store.js'
+import { fetchSharedClientPortal, sharedClientPortalsEnabled } from './api.js'
 import { tr } from '../../i18n.js'
 
 const route = useRoute()
@@ -16,18 +17,40 @@ const delivery = ref(null)
 const board = ref({ briefId: '', image: { name: '' }, requests: [], assets: [] })
 const changeNote = ref('')
 const notice = ref('')
+const sharedPortalLoading = ref(false)
+const sharedPortalError = ref(false)
+let sharedPortalRequestId = 0
 
-const brief = computed(() => briefs.find((item) => item.id === route.params.id) ?? portal.value?.brief ?? null)
+const brief = computed(() => portal.value?.brief ?? briefs.find((item) => item.id === route.params.id) ?? null)
 const quote = computed(() => portal.value?.quote ?? null)
 const deliveryAssets = computed(() => (board.value.assets || []).filter((asset) => asset.selectedForDelivery))
 
+async function refreshSharedPortal(briefId) {
+  const requestId = ++sharedPortalRequestId
+  if (!sharedClientPortalsEnabled) return
+
+  sharedPortalLoading.value = true
+  sharedPortalError.value = false
+  try {
+    const sharedPortal = await fetchSharedClientPortal(briefId)
+    if (requestId !== sharedPortalRequestId || !sharedPortal) return
+    portal.value = { ...(getPortal(briefId) || {}), ...sharedPortal }
+  } catch {
+    if (requestId === sharedPortalRequestId) sharedPortalError.value = true
+  } finally {
+    if (requestId === sharedPortalRequestId) sharedPortalLoading.value = false
+  }
+}
+
 function refresh() {
-  portal.value = getPortal(String(route.params.id ?? ''))
-  delivery.value = getDelivery(String(route.params.id ?? ''))
+  const briefId = String(route.params.id ?? '')
+  portal.value = getPortal(briefId)
+  delivery.value = getDelivery(briefId)
   const linkedBoard = loadBoard()
-  board.value = linkedBoard.briefId === route.params.id
+  board.value = linkedBoard.briefId === briefId
     ? linkedBoard
-    : { briefId: String(route.params.id ?? ''), image: { name: '' }, requests: [], assets: [] }
+    : { briefId, image: { name: '' }, requests: [], assets: [] }
+  void refreshSharedPortal(briefId)
 }
 
 watch(() => route.params.id, refresh, { immediate: true })
@@ -125,6 +148,7 @@ function downloadDeliveryAsset(asset) {
 <template>
   <section class="client-portal container" data-testid="client-portal">
     <template v-if="brief">
+      <p v-if="sharedPortalError" class="portal-sync-message" role="status">{{ tr('暂时无法读取共享委托的最新阶段，当前显示此浏览器中已保存的内容。', 'The latest shared project stages could not be loaded. Showing content saved in this browser.', '共有依頼の最新の進行状況を読み込めません。こちらのブラウザーに保存された内容を表示しています。') }}</p>
       <header class="portal-heading">
         <span class="portal-kicker">{{ tr('客户委托页面', 'CLIENT COMMISSION PORTAL', '依頼者用ポータル') }}</span>
         <h1>{{ tr('委托进度与报价', 'Your commission', 'ご依頼の内容') }}</h1>
@@ -243,6 +267,9 @@ function downloadDeliveryAsset(asset) {
         <p v-else class="muted-copy">{{ tr('报价、客户决定和里程碑更新会记录在这里。', 'Quote decisions and milestone updates will be recorded here.', '見積もりの決定やマイルストーンの更新がここに記録されます。') }}</p>
       </section>
     </template>
+    <section v-else-if="sharedPortalLoading" class="portal-card empty-card" role="status">
+      <p>{{ tr('正在读取委托详情…', 'Loading commission details…', '依頼内容を読み込み中…') }}</p>
+    </section>
     <section v-else class="portal-card empty-card" role="status">
       <span class="eyebrow">{{ tr('页面不可用', 'PORTAL UNAVAILABLE', 'ページを表示できません') }}</span>
       <h1>{{ tr('找不到这份委托需求', 'Commission brief not found', '依頼ブリーフが見つかりません') }}</h1>
@@ -258,6 +285,7 @@ function downloadDeliveryAsset(asset) {
 .portal-heading h1 { margin: .45rem 0; font-size: clamp(2rem, 5vw, 3rem); }
 .portal-heading p, .muted-copy { color: var(--c-muted); }
 .portal-card { min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--c-line); border-radius: 22px; background: var(--c-card); box-shadow: var(--shadow-soft, 0 10px 28px rgba(70, 46, 67, .06)); }
+.portal-sync-message { padding: .75rem 1rem; border: 1px solid var(--c-line); border-radius: 14px; color: var(--c-muted); font-size: .88rem; }
 .card-heading, .section-title { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .card-heading h2, .section-title h2, .empty-card h2 { margin-top: .2rem; font-size: clamp(1.25rem, 3vw, 1.65rem); }
 .status-pill { display: inline-flex; align-items: center; padding: .32rem .72rem; border-radius: 999px; background: var(--c-secondary-soft); color: var(--c-text); font-size: .76rem; font-weight: 900; white-space: nowrap; }

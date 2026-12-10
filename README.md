@@ -93,7 +93,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://你的服务器地址:4174 npm run dev 
 2. 用“上移”或“下移”调整阶段顺序；需要更改安排时直接编辑日期和说明。阶段完成后，将完成状态切换为“已完成”，再点击“保存阶段”。保存后，创作者视图会显示完成数量、进度和下一步安排。
 3. 客户打开该委托的分享链接，即可看到相同顺序的阶段、日期、说明和完成状态；客户无需注册。
 
-委托阶段和客户门户数据保存在当前浏览器的本地存储中；现有共享服务不会同步阶段。因此，客户需要在保存阶段的同一浏览器配置中打开链接查看。运行 `npm run smoke:commission-milestones` 可检查新增阶段、编辑、排序、完成状态，以及客户页面的进度展示。
+保存阶段时，阶段和客户门户信息会写入共享委托 API。创作者和客户设备需使用双方均可访问的 `VITE_COMMISSION_APPROVALS_API_URL`；API 会将记录持久化到 `APPROVALS_DATA_FILE` 指定的数据文件，默认路径为 `.data/commission-approvals.json`。客户打开分享链接后会从 API 读取最新委托详情和阶段进度，无需使用创作者的浏览器配置。运行 `npm run smoke:commission-milestones` 可启动临时共享 API，并在独立客户浏览器会话中检查保存后的最新顺序、日期、说明、完成状态与进度。
 
 ## 管理委托交付文件
 
@@ -146,7 +146,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 npm run smoke:commission-builder  # 委托需求提交与工作台流程
 npm run smoke:commission-quotes   # 报价保存重开、预览、部分收款与待收余额
 npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托详情状态
-npm run smoke:commission-milestones # 创建委托阶段并核对客户页面进度
+npm run smoke:commission-milestones # 共享持久化及独立客户会话中的阶段进度
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
 npm run smoke:commission-payments -- --help # 查看收款冒烟检查说明
 npm run smoke:artwork-revisions   # 作品修改意见的版本固定行为

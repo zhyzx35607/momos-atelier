@@ -32,7 +32,7 @@ function send(response, statusCode, value) {
   response.writeHead(statusCode, {
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Delivery-Editor-Key, X-Intake-Editor-Key',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Client-Portal-Editor-Key, X-Delivery-Editor-Key, X-Intake-Editor-Key',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
@@ -44,7 +44,9 @@ async function readBody(request, limit = maxBodyLength) {
   const declaredLength = Number(request.headers['content-length'])
   if (Number.isFinite(declaredLength) && declaredLength > limit) {
     request.resume()
-    throw new Error('请求内容过大')
+    const error = new Error('请求内容过大')
+    error.statusCode = 413
+    throw error
   }
   const chunks = []
   let length = 0
@@ -54,12 +56,24 @@ async function readBody(request, limit = maxBodyLength) {
     if (length > limit) tooLarge = true
     else if (!tooLarge) chunks.push(chunk)
   }
-  if (tooLarge) throw new Error('请求内容过大')
+  if (tooLarge) {
+    const error = new Error('请求内容过大')
+    error.statusCode = 413
+    throw error
+  }
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
-    throw new Error('请求内容格式无效')
+    const error = new Error('请求内容格式无效')
+    error.statusCode = 400
+    throw error
   }
+}
+
+function sendClientPortalError(response, error) {
+  const statusCode = error.statusCode || 500
+  const message = statusCode === 500 ? '委托共享记录暂时无法保存' : error.message
+  send(response, statusCode, { error: message })
 }
 
 function validDelivery(value) {
@@ -170,6 +184,41 @@ function validIntakeAnswers(answers, questions) {
   })
 }
 
+function validClientPortal(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  if (typeof value.briefId !== 'string' || !value.briefId.trim() || value.briefId.length > 160 || value.briefId.includes('/')) return false
+  if (!value.brief || typeof value.brief !== 'object' || Array.isArray(value.brief) || value.brief.id !== value.briefId) return false
+  const briefFields = ['clientName', 'idea', 'artworkType', 'size', 'usage', 'deadline']
+  if (!briefFields.every(field => typeof value.brief[field] === 'string' && value.brief[field].length <= 4000)) return false
+  if (!Array.isArray(value.projectStages) || value.projectStages.length > 100) return false
+  const stageIds = new Set()
+  return value.projectStages.every(stage => {
+    if (!stage || typeof stage !== 'object' || Array.isArray(stage)) return false
+    if (typeof stage.id !== 'string' || !stage.id.trim() || stage.id.length > 160 || stageIds.has(stage.id)) return false
+    stageIds.add(stage.id)
+    return typeof stage.name === 'string' && stage.name.length <= 200 &&
+      typeof stage.date === 'string' && stage.date.length <= 80 &&
+      typeof stage.description === 'string' && stage.description.length <= 2000 &&
+      ['pending', 'complete'].includes(stage.status)
+  })
+}
+
+function getClientPortals(records) {
+  if (!records.clientPortals || typeof records.clientPortals !== 'object' || Array.isArray(records.clientPortals)) {
+    records.clientPortals = {}
+  }
+  return records.clientPortals
+}
+
+function publicClientPortal(portal) {
+  return {
+    briefId: portal.briefId,
+    brief: portal.brief,
+    projectStages: portal.projectStages,
+    updatedAt: portal.updatedAt,
+  }
+}
+
 const server = createServer(async (request, response) => {
   if (request.method === 'OPTIONS') {
     send(response, 204, {})
@@ -178,6 +227,122 @@ const server = createServer(async (request, response) => {
 
   if (request.method === 'GET' && request.url === '/health') {
     send(response, 200, { ok: true })
+    return
+  }
+
+  if (request.method === 'POST' && request.url === '/api/client-portals') {
+    try {
+      const input = await readBody(request)
+      if (!validClientPortal(input)) {
+        send(response, 400, { error: '委托阶段内容无效' })
+        return
+      }
+      const editorKey = request.headers['x-client-portal-editor-key']
+      if (!validDeliveryToken(editorKey)) {
+        send(response, 400, { error: '委托编辑密钥无效' })
+        return
+      }
+      const records = readRecords()
+      const clientPortals = getClientPortals(records)
+      if (clientPortals[input.briefId]) {
+        if (clientPortals[input.briefId].editorKey !== editorKey) {
+          send(response, 409, { error: '委托共享记录已存在' })
+          return
+        }
+        send(response, 200, { portal: publicClientPortal(clientPortals[input.briefId]) })
+        return
+      }
+      const portal = {
+        briefId: input.briefId.trim(),
+        brief: Object.fromEntries(['id', 'clientName', 'idea', 'artworkType', 'size', 'usage', 'deadline'].map(field => [field, input.brief[field]])),
+        projectStages: input.projectStages.map(stage => ({
+          id: stage.id,
+          name: stage.name,
+          date: stage.date,
+          description: stage.description,
+          status: stage.status,
+        })),
+        editorKey,
+        updatedAt: new Date().toISOString(),
+      }
+      clientPortals[portal.briefId] = portal
+      writeRecords(records)
+      send(response, 201, { portal: publicClientPortal(portal) })
+    } catch (error) {
+      sendClientPortalError(response, error)
+    }
+    return
+  }
+
+  const clientPortalRoute = request.url.match(/^\/api\/client-portals\/([^/?]+)$/)
+  if (clientPortalRoute && (request.method === 'GET' || request.method === 'PUT')) {
+    let briefId
+    try {
+      briefId = decodeURIComponent(clientPortalRoute[1])
+    } catch {
+      send(response, 404, { error: '找不到这份委托' })
+      return
+    }
+    if (!briefId.trim() || briefId.length > 160 || briefId.includes('/')) {
+      send(response, 404, { error: '找不到这份委托' })
+      return
+    }
+
+    let portal
+    try {
+      portal = getClientPortals(readRecords())[briefId]
+    } catch (error) {
+      sendClientPortalError(response, error)
+      return
+    }
+    if (!portal) {
+      send(response, 404, { error: '找不到这份委托' })
+      return
+    }
+    if (request.method === 'GET') {
+      send(response, 200, { portal: publicClientPortal(portal) })
+      return
+    }
+    if (request.headers['x-client-portal-editor-key'] !== portal.editorKey) {
+      send(response, 403, { error: '只有委托创建者可以更新阶段' })
+      return
+    }
+
+    try {
+      const input = await readBody(request)
+      if (!validClientPortal(input) || input.briefId !== briefId) {
+        send(response, 400, { error: '委托阶段内容无效' })
+        return
+      }
+      const latestRecords = readRecords()
+      const latestPortals = getClientPortals(latestRecords)
+      const latestPortal = latestPortals[briefId]
+      if (!latestPortal) {
+        send(response, 404, { error: '找不到这份委托' })
+        return
+      }
+      if (request.headers['x-client-portal-editor-key'] !== latestPortal.editorKey) {
+        send(response, 403, { error: '只有委托创建者可以更新阶段' })
+        return
+      }
+      const updated = {
+        ...latestPortal,
+        brief: Object.fromEntries(['id', 'clientName', 'idea', 'artworkType', 'size', 'usage', 'deadline'].map(field => [field, input.brief[field]])),
+        projectStages: input.projectStages.map(stage => ({
+          id: stage.id,
+          name: stage.name,
+          date: stage.date,
+          description: stage.description,
+          status: stage.status,
+        })),
+        updatedAt: new Date().toISOString(),
+      }
+      latestPortals[briefId] = updated
+      writeRecords(latestRecords)
+      send(response, 200, { portal: publicClientPortal(updated) })
+    } catch (error) {
+      sendClientPortalError(response, error)
+    }
     return
   }
 

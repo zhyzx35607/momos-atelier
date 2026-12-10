@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 const props = defineProps({
   stages: { type: Array, default: () => [] },
   editable: { type: Boolean, default: false },
+  saveState: { type: Object, default: () => ({}) },
 })
 
 const emit = defineEmits(['save'])
@@ -110,8 +111,11 @@ function saveStages() {
       <p v-else class="empty-copy">还没有阶段，添加后即可安排草稿、审核和交付等进度。</p>
       <div class="editor-footer">
         <button class="secondary-button" type="button" data-testid="stage-add" @click="addStage">添加阶段</button>
-        <button class="save-button" type="button" data-testid="stage-save" @click="saveStages">保存阶段</button>
+        <button class="save-button" type="button" data-testid="stage-save" :disabled="saveState.saving" @click="saveStages">
+          {{ saveState.saving ? '保存中…' : '保存阶段' }}
+        </button>
       </div>
+      <p v-if="saveState.message" class="save-message" :class="`save-${saveState.status}`" role="status" data-testid="stage-save-state">{{ saveState.message }}</p>
     </template>
 
     <template v-else>
@@ -160,6 +164,10 @@ function saveStages() {
 .remove-button { color: #a14b62; }
 .editor-footer { justify-content: flex-start; margin-top: .85rem; }
 .save-button { margin-left: auto; }
+.save-button:disabled { cursor: wait; opacity: .65; }
+.save-message { margin-top: .65rem; font-size: .85rem; line-height: 1.5; }
+.save-success { color: #28764d; }
+.save-error { color: #a14b62; }
 .progress-track { height: .55rem; overflow: hidden; margin-top: 1rem; border-radius: 999px; background: var(--c-bg-soft); }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); transition: width .2s ease; }
 .next-stage { margin-top: .75rem; color: var(--c-muted); line-height: 1.5; }
