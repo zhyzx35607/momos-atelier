@@ -120,6 +120,13 @@ try {
     args: ['--no-sandbox'],
   })
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  context.on('page', (diagnosticPage) => {
+    diagnosticPage.on('pageerror', (error) => console.error('[pageerror]', error.stack || error.message))
+    diagnosticPage.on('console', (message) => {
+      if (message.type() === 'error') console.error('[console error]', message.text())
+    })
+    diagnosticPage.on('requestfailed', (request) => console.error('[request failed]', request.url(), request.failure()?.errorText))
+  })
   const page = await context.newPage()
 
   await page.goto(`${appUrl}#/commission`)
@@ -225,6 +232,12 @@ try {
   await waitForApp(restartedApp.server, restartedApp.getOutput)
   await clientPage.goto(deliveryShareLink)
   await selectEnglish(clientPage)
+  console.error('[restart diagnostic]', JSON.stringify(await clientPage.evaluate(() => ({
+    href: location.href,
+    main: document.querySelector('main')?.innerText,
+    storageKeys: Object.keys(localStorage),
+    html: document.querySelector('main')?.innerHTML,
+  }))))
   await expect(secondClientThread).toBeVisible()
   await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(1)
   await clientVersionSelect.selectOption(versionOneId)
