@@ -198,7 +198,7 @@ function validIntake(value) {
     if (ids.has(question.id)) return false
     ids.add(question.id)
     return typeof question.label === 'string' && question.label.trim().length > 0 && question.label.length <= 200 &&
-      (question.type === undefined || typeof question.type === 'string' && question.type.length <= 32) &&
+      ['text', 'textarea'].includes(question.type) &&
       (question.required === undefined || typeof question.required === 'boolean')
   })
 }
@@ -225,7 +225,8 @@ function validIntakeAnswers(answers, questions) {
   if (Object.keys(answers).some(id => !questionIds.has(id))) return false
   return questions.every(question => {
     const answer = answers[question.id] ?? ''
-    if (typeof answer !== 'string' || answer.length > 4000) return false
+    const limit = question.type === 'text' ? 1000 : 4000
+    if (typeof answer !== 'string' || answer.length > limit) return false
     return !question.required || answer.trim().length > 0
   })
 }
