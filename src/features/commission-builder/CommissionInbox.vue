@@ -18,6 +18,7 @@ import IntakeTemplateEditor from '../commission-intake/IntakeTemplateEditor.vue'
 import { createIntake, getIntake, isIntakeApiConfigured, saveIntakeNotes } from '../commission-intake/api.js'
 import { getIntakeRecord, getQuestionTemplate, saveIntakeRecord } from '../commission-intake/store.js'
 import { getDaysUntilDelivery, getDeliveryStatus } from '../commission-deadlines/model.js'
+import CommissionDeliveryPanel from '../commission-delivery/CommissionDeliveryPanel.vue'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
@@ -46,6 +47,7 @@ const filters = [
   { id: 'new', label: ['新请求', 'New', '新規'] },
   { id: 'discussing', label: ['沟通中', 'Discussing', '相談中'] },
   { id: 'accepted', label: ['已接受', 'Accepted', '受注済み'] },
+  { id: 'completed', label: ['已完成', 'Completed', '完了'] },
 ]
 const activeFilter = ref('new')
 const activeDeliveryFilter = ref('all')
@@ -121,17 +123,6 @@ function deliveryStatus(brief) {
 function commissionDelivery(briefId) {
   feedbackRefresh.value
   return getDelivery(briefId)
-}
-
-function commissionDeliveryLabel(briefId) {
-  const delivery = commissionDelivery(briefId)
-  if (delivery?.published) {
-    const count = delivery.deliverables.length
-    return tr(`已交付 · ${count} 个文件`, `Delivered · ${count} file${count === 1 ? '' : 's'}`, `納品済み · ${count} 点`)
-  }
-  return delivery?.deliverables.length
-    ? tr('交付文件待发布', 'Delivery files not published', '納品ファイルは未公開')
-    : tr('尚未交付', 'Not delivered yet', '未納品')
 }
 
 function deliveryStatusLabel(brief) {
@@ -549,13 +540,12 @@ onBeforeUnmount(() => {
             </span>
           </div>
           <p class="delivery-remaining" :data-testid="`delivery-remaining-${brief.id}`">{{ deliveryRemaining(brief) }}</p>
-          <p
-            class="commission-delivery-status"
-            :class="{ 'is-delivered': commissionDelivery(brief.id)?.published }"
-            data-testid="commission-delivery-status"
-          >
-            {{ commissionDeliveryLabel(brief.id) }}
-          </p>
+          <CommissionDeliveryPanel
+            :project-id="brief.id"
+            :delivery="commissionDelivery(brief.id)"
+            :completed="brief.status === 'completed'"
+            @complete="updateStatus(brief, 'completed')"
+          />
           <div class="delivery-date-editor">
             <label :for="`delivery-date-${brief.id}`">{{ tr('设置或修改交付日期', 'Set or change the delivery date', '納期を設定または変更') }}</label>
             <input
@@ -599,9 +589,6 @@ onBeforeUnmount(() => {
               <option v-for="filter in filters" :key="filter.id" :value="filter.id">{{ tr(...filter.label) }}</option>
             </select>
           </label>
-          <RouterLink class="delivery-link" :to="`/delivery-editor/${encodeURIComponent(brief.id)}`" :data-testid="`delivery-editor-${brief.id}`">
-            {{ tr('准备交付', 'Prepare delivery', '納品を準備') }} →
-          </RouterLink>
           <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
             {{ tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
           </RouterLink>
@@ -774,6 +761,7 @@ onBeforeUnmount(() => {
 .status-new { background: color-mix(in srgb, var(--c-peach) 45%, var(--c-card)); }
 .status-discussing { background: color-mix(in srgb, var(--c-sky) 45%, var(--c-card)); }
 .status-accepted { background: color-mix(in srgb, var(--c-mint) 55%, var(--c-card)); }
+.status-completed { background: color-mix(in srgb, var(--c-mint) 72%, var(--c-card)); }
 .brief-idea { margin: 1rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .delivery-feedback-summary { display: grid; gap: .5rem; margin-top: 1rem; padding: .85rem 1rem; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-bg-soft); }
 .delivery-feedback-summary-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
@@ -804,8 +792,6 @@ onBeforeUnmount(() => {
 .delivery-status-overdue { background: color-mix(in srgb, #e89a9a 45%, var(--c-card)); }
 .delivery-status-completed { background: color-mix(in srgb, var(--c-mint) 65%, var(--c-card)); }
 .delivery-remaining { margin: 0; color: var(--c-primary-deep); font-size: .85rem; font-weight: 800; }
-.commission-delivery-status { width: fit-content; margin: 0; padding: .3rem .65rem; border-radius: 999px; background: var(--c-secondary-soft); color: var(--c-muted); font-size: .78rem; font-weight: 800; }
-.commission-delivery-status.is-delivered { background: color-mix(in srgb, var(--c-mint) 65%, var(--c-card)); color: var(--c-text); }
 .delivery-date-editor { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
 .delivery-date-editor label { flex: 1 1 100%; color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .delivery-date-editor input { min-height: 42px; padding: .5rem .7rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-card); color: var(--c-text); font: inherit; }
