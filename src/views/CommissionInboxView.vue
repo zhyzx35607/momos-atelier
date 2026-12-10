@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import CommissionInbox from '../features/commission-builder/CommissionInbox.vue'
 import { loadPricing, savePricing } from '../features/commission-builder/pricing.js'
 import { briefs, saveBrief, updateBriefDeliveryDate, updateBriefStatus } from '../features/commission-builder/store.js'
-import { saveMilestones, sendQuote } from '../features/client-portal/store.js'
+import { saveMilestones, saveProjectStages, sendQuote } from '../features/client-portal/store.js'
 import { tr } from '../i18n.js'
 
 const pricing = reactive(loadPricing())
@@ -32,6 +32,11 @@ function sendQuoteToClient({ brief, quote }) {
 
 function saveBriefMilestones({ briefId, milestones }) {
   saveMilestones(briefId, milestones)
+}
+
+function saveBriefProjectStages({ briefId, stages }) {
+  const brief = briefs.find((item) => item.id === briefId)
+  saveProjectStages(briefId, stages, brief)
 }
 
 function saveSettings() {
@@ -95,6 +100,7 @@ function saveSettings() {
       @save-delivery-date="updateBriefDeliveryDate($event.briefId, $event.deliveryDate)"
       @send-quote="sendQuoteToClient"
       @save-milestones="saveBriefMilestones"
+      @save-project-stages="saveBriefProjectStages"
     />
   </section>
 </template>

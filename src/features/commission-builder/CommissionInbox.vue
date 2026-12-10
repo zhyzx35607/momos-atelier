@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import CommissionApprovalManager from '../commission-approvals/CommissionApprovalManager.vue'
+import CommissionStages from '../commission-milestones/CommissionStages.vue'
 import { getPortal } from '../client-portal/store.js'
 import { getQuoteVersions } from '../commission-quotes/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
@@ -20,7 +21,7 @@ const props = defineProps({
   briefs: { type: Array, default: () => [] },
   pricing: { type: Object, default: null },
 })
-const emit = defineEmits(['status-change', 'send-quote', 'save-milestones', 'save-delivery-date'])
+const emit = defineEmits(['status-change', 'send-quote', 'save-milestones', 'save-project-stages', 'save-delivery-date'])
 const portalRefresh = ref(0)
 const feedbackRefresh = ref(0)
 const remoteDeliveryFeedback = ref(new Map())
@@ -254,6 +255,11 @@ function sendQuote(brief, quote) {
 
 function saveMilestones(briefId, milestones) {
   emit('save-milestones', { briefId, milestones })
+  portalRefresh.value += 1
+}
+
+function saveProjectStages(briefId, stages) {
+  emit('save-project-stages', { briefId, stages })
   portalRefresh.value += 1
 }
 
@@ -706,6 +712,11 @@ onBeforeUnmount(() => {
           :portal="portalFor(brief.id)"
           @send-quote="sendQuote(brief, $event)"
           @save-milestones="saveMilestones(brief.id, $event)"
+        />
+        <CommissionStages
+          :stages="portalFor(brief.id)?.projectStages || []"
+          editable
+          @save="saveProjectStages(brief.id, $event)"
         />
         <CommissionApprovalManager :brief="brief" />
         <RevisionPinBoard

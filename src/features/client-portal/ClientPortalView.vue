@@ -5,6 +5,7 @@ import { briefs } from '../commission-builder/store.js'
 import { loadBoard } from '../artwork-revisions/board.js'
 import { getDelivery } from '../delivery-gallery/store.js'
 import CommissionDeliverablesList from '../commission-deliverables/CommissionDeliverablesList.vue'
+import CommissionStages from '../commission-milestones/CommissionStages.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
 import { decideQuote, exportReceipt, getPortal } from './store.js'
 import { tr } from '../../i18n.js'
@@ -68,6 +69,7 @@ function activityLabel(event) {
   if (event.type === 'quote-approved' || event.type === 'approved') return tr('客户已批准报价', 'Quote approved by client', '見積もりが承認されました')
   if (event.type === 'quote-change-requested' || event.type === 'change-requested') return tr('客户请求修改报价', 'Client requested a quote change', '見積もりの変更依頼')
   if (event.type === 'milestone-updated' || event.type === 'milestone-removed') return event.summary || tr('付款或交付里程碑已更新', 'Payment or delivery milestone updated', '支払い・納品マイルストーンを更新')
+  if (event.type === 'project-stage-updated' || event.type === 'project-stage-removed') return event.summary || tr('委托阶段已更新', 'Project stage updated', 'プロジェクト段階を更新')
   return event.summary || event.title || event.label || tr('工作流更新', 'Workflow update', '進行状況を更新')
 }
 
@@ -180,6 +182,11 @@ function downloadDeliveryAsset(asset) {
         <h2 id="quote-title">{{ tr('报价尚未发送', 'Quote not sent yet', '見積もりはまだ届いていません') }}</h2>
         <p>{{ tr('艺术家确认需求并发送报价后，详细范围和批准选项会显示在这里。', 'The artist will add the scope and send a quote here for your review.', 'アーティストが内容を確認して見積もりを送ると、こちらに表示されます。') }}</p>
       </section>
+
+      <CommissionStages
+        v-if="portal?.projectStages?.length"
+        :stages="portal.projectStages"
+      />
 
       <section v-if="portal?.milestones?.length" class="portal-card" aria-labelledby="milestones-title">
         <div class="section-title">

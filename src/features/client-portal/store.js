@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { normalizeProjectStages } from '../commission-milestones/model.js'
 
 export const CLIENT_PORTAL_KEY = 'momo-client-portals-v1'
 
@@ -76,6 +77,7 @@ function normalizePortal(portal = {}) {
     brief: normalizeBrief({ ...portal.brief, id: briefId }),
     quote: normalizeQuote(portal.quote),
     milestones: Array.isArray(portal.milestones) ? portal.milestones.map(normalizeMilestone) : [],
+    projectStages: normalizeProjectStages(portal.projectStages),
     activity: Array.isArray(portal.activity) ? portal.activity.map(normalizeActivity) : [],
     revisionReview: portal.revisionReview ?? null,
     createdAt: String(portal.createdAt || ''),
@@ -115,16 +117,23 @@ export function updatePortal(briefId, patch) {
   const existing = getPortal(id)
   const timestamp = now()
   const record = existing
-    ? { ...existing, ...patch, updatedAt: timestamp }
+    ? {
+      ...existing,
+      ...patch,
+      projectStages: normalizeProjectStages(patch.projectStages ?? existing.projectStages),
+      updatedAt: timestamp,
+    }
     : {
       briefId: id,
       brief: normalizeBrief({ id }),
       quote: normalizeQuote(),
       milestones: [],
+      projectStages: [],
       activity: [],
       createdAt: timestamp,
       updatedAt: timestamp,
       ...patch,
+      projectStages: normalizeProjectStages(patch.projectStages),
     }
   persist([record, ...portals.filter((portal) => portal.briefId !== id)])
   return record
@@ -136,7 +145,7 @@ export function sendQuote(brief, quote) {
   const timestamp = now()
   const record = existing
     ? { ...existing, brief: briefSummary }
-    : { briefId: briefSummary.id, brief: briefSummary, quote: {}, milestones: [], activity: [], createdAt: timestamp }
+    : { briefId: briefSummary.id, brief: briefSummary, quote: {}, milestones: [], projectStages: [], activity: [], createdAt: timestamp }
   const previousCreatedAt = record.quote?.createdAt || timestamp
   record.quote = {
     ...normalizeQuote(quote),
@@ -195,6 +204,47 @@ export function saveMilestones(briefId, milestones) {
   }
 
   persist(portals.map((portal) => portal.briefId === briefId ? record : portal))
+  return record
+}
+
+export function saveProjectStages(briefId, stages, brief = {}) {
+  const id = String(briefId || '')
+  if (!id) return false
+  const timestamp = now()
+  const existing = getPortal(id)
+  const record = existing
+    ? { ...existing, activity: [...existing.activity], updatedAt: timestamp }
+    : {
+      briefId: id,
+      brief: normalizeBrief({ ...brief, id }),
+      quote: normalizeQuote(),
+      milestones: [],
+      projectStages: [],
+      activity: [],
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }
+  const nextStages = normalizeProjectStages(stages)
+  const previousStages = existing?.projectStages ?? []
+  const previousPositions = new Map(previousStages.map((stage, index) => [stage.id, index]))
+  const nextIds = new Set(nextStages.map((stage) => stage.id))
+  record.projectStages = nextStages
+
+  nextStages.forEach((stage, index) => {
+    const previous = previousStages.find((item) => item.id === stage.id)
+    if (previous
+      && previousPositions.get(stage.id) === index
+      && ['name', 'date', 'description', 'status'].every((field) => previous[field] === stage[field])) return
+    addActivity(record, 'project-stage-updated', `${stage.name || 'Project stage'} updated`, stage.description, stage.id)
+  })
+
+  for (const stage of previousStages) {
+    if (!nextIds.has(stage.id)) {
+      addActivity(record, 'project-stage-removed', `${stage.name || 'Project stage'} removed`, '', stage.id)
+    }
+  }
+
+  persist([record, ...portals.filter((portal) => portal.briefId !== id)])
   return record
 }
 
