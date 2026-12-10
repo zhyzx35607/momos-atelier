@@ -1,5 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { moveProjectStage } from './model.js'
+
+const MAX_STAGES = 100
 
 const props = defineProps({
   stages: { type: Array, default: () => [] },
@@ -40,15 +43,14 @@ function dateLabel(value) {
 }
 
 function addStage() {
+  if (draft.value.length >= MAX_STAGES) return
   draft.value.push({ id: makeId(), name: '', date: '', description: '', status: 'pending' })
 }
 
 function moveStage(index, offset) {
   const target = index + offset
   if (target < 0 || target >= draft.value.length) return
-  const reordered = [...draft.value]
-  ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
-  draft.value = reordered
+  draft.value = moveProjectStage(draft.value, index, target)
 }
 
 function removeStage(index) {
@@ -67,10 +69,10 @@ function saveStages() {
         <span class="eyebrow">项目进度</span>
         <h2>委托阶段</h2>
       </div>
-      <span v-if="visibleStages.length" class="progress-count" data-testid="stage-progress-count">已完成 {{ completeCount }} / {{ visibleStages.length }}</span>
+      <span v-if="visibleStages.length" class="progress-count" aria-live="polite" aria-atomic="true" data-testid="stage-progress-count">已完成 {{ completeCount }} / {{ visibleStages.length }}</span>
     </div>
 
-    <div v-if="visibleStages.length" class="progress-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" :aria-label="`委托阶段进度 ${progress}%`">
+    <div v-if="visibleStages.length" class="progress-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="`已完成 ${completeCount} / ${visibleStages.length}`" :aria-label="`委托阶段进度 ${progress}%`">
       <span :style="{ width: `${progress}%` }"></span>
     </div>
 
@@ -110,11 +112,12 @@ function saveStages() {
       </ol>
       <p v-else class="empty-copy">还没有阶段，添加后即可安排草稿、审核和交付等进度。</p>
       <div class="editor-footer">
-        <button class="secondary-button" type="button" data-testid="stage-add" @click="addStage">添加阶段</button>
+        <button class="secondary-button" type="button" data-testid="stage-add" :disabled="draft.length >= MAX_STAGES" @click="addStage">添加阶段</button>
         <button class="save-button" type="button" data-testid="stage-save" :disabled="saveState.saving" @click="saveStages">
           {{ saveState.saving ? '保存中…' : '保存阶段' }}
         </button>
       </div>
+      <p v-if="draft.length >= MAX_STAGES" class="save-message" role="status">每份委托最多添加 100 个阶段。</p>
       <p v-if="saveState.message" class="save-message" :class="`save-${saveState.status}`" role="status" data-testid="stage-save-state">{{ saveState.message }}</p>
     </template>
 
@@ -159,7 +162,7 @@ function saveStages() {
 .stage-status-label select { min-height: 2.25rem; padding: .4rem .6rem; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); font: inherit; }
 .stage-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .small-button, .secondary-button, .save-button { min-height: 2.25rem; padding: .45rem .7rem; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
-.small-button:disabled { cursor: not-allowed; opacity: .45; }
+.small-button:disabled, .secondary-button:disabled { cursor: not-allowed; opacity: .45; }
 .save-button { border-color: transparent; background: var(--c-primary-soft); color: var(--c-primary-deep); }
 .remove-button { color: #a14b62; }
 .editor-footer { justify-content: flex-start; margin-top: .85rem; }

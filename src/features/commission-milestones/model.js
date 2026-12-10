@@ -36,3 +36,15 @@ export function normalizeProjectStages(stages) {
 export function createProjectStage(stage = {}) {
   return normalizeProjectStage({ ...stage, id: text(stage.id) || makeStageId() })
 }
+
+export function moveProjectStage(stages, fromIndex, toIndex) {
+  const reordered = Array.isArray(stages) ? [...stages] : []
+  if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex)
+    || fromIndex < 0 || toIndex < 0
+    || fromIndex >= reordered.length || toIndex >= reordered.length
+    || fromIndex === toIndex) return reordered
+
+  const [stage] = reordered.splice(fromIndex, 1)
+  reordered.splice(toIndex, 0, stage)
+  return reordered
+}

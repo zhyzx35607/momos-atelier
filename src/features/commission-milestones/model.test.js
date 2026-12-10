@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createProjectStage, normalizeProjectStages } from './model.js'
+import { createProjectStage, moveProjectStage, normalizeProjectStages } from './model.js'
 
 describe('委托项目阶段', () => {
   it('规范阶段字段并保留自定义排序', () => {
@@ -32,5 +32,16 @@ describe('委托项目阶段', () => {
     expect(first.id).toBeTruthy()
     expect(second.id).toBeTruthy()
     expect(second.id).not.toBe(first.id)
+  })
+
+  it('按目标位置重排阶段，不修改原数组或阶段数据', () => {
+    const original = [{ id: 'draft', name: '草稿' }, { id: 'review', name: '审核' }, { id: 'delivery', name: '交付' }]
+    const reordered = moveProjectStage(original, 2, 0)
+
+    expect(reordered.map(({ id }) => id)).toEqual(['delivery', 'draft', 'review'])
+    expect(original.map(({ id }) => id)).toEqual(['draft', 'review', 'delivery'])
+    expect(reordered[0]).toBe(original[2])
+    expect(moveProjectStage(original, -1, 0)).toEqual(original)
+    expect(moveProjectStage(original, 0, 3)).toEqual(original)
   })
 })

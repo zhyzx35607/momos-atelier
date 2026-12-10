@@ -89,11 +89,21 @@ VITE_COMMISSION_APPROVALS_API_URL=http://你的服务器地址:4174 npm run dev 
 
 ## 安排委托阶段并追踪进度
 
-1. 在“委托工作台”打开项目详情，在“委托阶段”区域点击“添加阶段”，填写阶段名称、可选的计划日期和客户可见的说明。草稿、客户审核和最终交付可作为起点，也可以按项目需要自定义名称。
-2. 用“上移”或“下移”调整阶段顺序；需要更改安排时直接编辑日期和说明。阶段完成后，将完成状态切换为“已完成”，再点击“保存阶段”。保存后，创作者视图会显示完成数量、进度和下一步安排。
-3. 客户打开该委托的分享链接，即可看到相同顺序的阶段、日期、说明和完成状态；客户无需注册。
+1. 在“委托工作台”打开项目详情，在“委托阶段”区域点击“添加阶段”，填写名称、可选计划日期和客户可见的说明。可按项目需要自定义“草稿”“客户审核”“最终交付”等阶段。
+2. 用“上移”或“下移”排列阶段；编辑已有阶段的日期、说明或完成状态，也可删除不再需要的阶段。点击“保存阶段”后，创作者视图会更新完成数量、进度条和下一步安排。
+3. 客户打开该委托的分享链接，即可查看相同顺序的阶段、日期、说明、完成状态和进度；客户无需注册。
 
-保存阶段时，阶段和客户门户信息会写入共享委托 API。创作者和客户设备需使用双方均可访问的 `VITE_COMMISSION_APPROVALS_API_URL`；API 会将记录持久化到 `APPROVALS_DATA_FILE` 指定的数据文件，默认路径为 `.data/commission-approvals.json`。客户打开分享链接后会从 API 读取最新委托详情和阶段进度，无需使用创作者的浏览器配置。运行 `npm run smoke:commission-milestones` 可启动临时共享 API，并在独立客户浏览器会话中检查保存后的最新顺序、日期、说明、完成状态与进度。
+客户设备通过共享委托 API 获取最新阶段。本机试用时，在两个终端分别启动 API 和前端：
+
+```bash
+# 终端一：启动共享 API
+node scripts/commission-approvals-api.mjs
+
+# 终端二：连接 API 并启动前端
+VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
+```
+
+如需让其他设备访问，将 API 和前端配置为双方都能访问的地址，并设置对应的 `APPROVALS_API_HOST`、`APPROVALS_CORS_ORIGIN` 与 `VITE_COMMISSION_APPROVALS_API_URL`。API 将记录保存到 `APPROVALS_DATA_FILE` 指定的数据文件，默认是 `.data/commission-approvals.json`。运行 `npm run smoke:commission-milestones` 会启动临时共享 API，并在独立客户浏览器会话中检查阶段顺序、日期、说明、完成状态和进度。
 
 ## 管理委托交付文件
 
