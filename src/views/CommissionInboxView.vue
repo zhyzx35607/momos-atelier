@@ -3,7 +3,7 @@ import { reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import CommissionInbox from '../features/commission-builder/CommissionInbox.vue'
 import { loadPricing, savePricing } from '../features/commission-builder/pricing.js'
-import { briefs, saveBrief, updateBriefStatus } from '../features/commission-builder/store.js'
+import { briefs, saveBrief, updateBriefDeliveryDate, updateBriefStatus } from '../features/commission-builder/store.js'
 import { saveMilestones, sendQuote } from '../features/client-portal/store.js'
 import { tr } from '../i18n.js'
 
@@ -92,6 +92,7 @@ function saveSettings() {
       :briefs="briefs"
       :pricing="pricing"
       @status-change="updateBriefStatus($event.id, $event.status)"
+      @save-delivery-date="updateBriefDeliveryDate($event.briefId, $event.deliveryDate)"
       @send-quote="sendQuoteToClient"
       @save-milestones="saveBriefMilestones"
     />

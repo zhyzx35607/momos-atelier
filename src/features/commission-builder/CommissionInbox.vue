@@ -14,12 +14,13 @@ import { getDelivery, DELIVERIES_KEY } from '../delivery-gallery/store.js'
 import IntakeTemplateEditor from '../commission-intake/IntakeTemplateEditor.vue'
 import { createIntake, getIntake, isIntakeApiConfigured, saveIntakeNotes } from '../commission-intake/api.js'
 import { getIntakeRecord, getQuestionTemplate, saveIntakeRecord } from '../commission-intake/store.js'
+import { getDaysUntilDelivery, getDeliveryStatus } from '../commission-deadlines/model.js'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
   pricing: { type: Object, default: null },
 })
-const emit = defineEmits(['status-change', 'send-quote', 'save-milestones'])
+const emit = defineEmits(['status-change', 'send-quote', 'save-milestones', 'save-delivery-date'])
 const portalRefresh = ref(0)
 const feedbackRefresh = ref(0)
 const remoteDeliveryFeedback = ref(new Map())
@@ -31,6 +32,7 @@ const intakeNotesBusy = ref(new Set())
 const intakeMessages = ref(new Map())
 const intakeSettingsOpen = ref(false)
 const intakeType = ref(props.pricing?.artworkTypes?.[0]?.id || '')
+const deliveryDateDrafts = ref(new Map())
 let feedbackRequestId = 0
 let feedbackTimer
 let intakeRequestId = 0
@@ -42,7 +44,19 @@ const filters = [
   { id: 'accepted', label: ['已接受', 'Accepted', '受注済み'] },
 ]
 const activeFilter = ref('new')
-const visibleBriefs = computed(() => props.briefs.filter(brief => (brief.status || 'new') === activeFilter.value))
+const activeDeliveryFilter = ref('all')
+const deliverySort = ref('asc')
+const statusFilteredBriefs = computed(() => props.briefs.filter(brief => (brief.status || 'new') === activeFilter.value))
+const visibleBriefs = computed(() => {
+  const filtered = statusFilteredBriefs.value.filter(brief => activeDeliveryFilter.value === 'all' || deliveryStatus(brief) === activeDeliveryFilter.value)
+  return filtered.sort((left, right) => {
+    const leftDays = getDaysUntilDelivery(left.deliveryDate)
+    const rightDays = getDaysUntilDelivery(right.deliveryDate)
+    if (leftDays === null) return rightDays === null ? 0 : 1
+    if (rightDays === null) return -1
+    return deliverySort.value === 'asc' ? leftDays - rightDays : rightDays - leftDays
+  })
+})
 const latestQuotes = computed(() => new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null])))
 const deliveryFeedbackByBrief = computed(() => {
   feedbackRefresh.value
@@ -95,6 +109,50 @@ function statusLabel(status) {
   return match ? tr(...match.label) : tr('新请求', 'New', '新規')
 }
 
+function deliveryStatus(brief) {
+  const completed = deliveryFeedbackByBrief.value.get(brief.id)?.status === 'approved'
+  return getDeliveryStatus(brief.deliveryDate, completed)
+}
+
+function deliveryStatusLabel(brief) {
+  const labels = {
+    unscheduled: ['未设置日期', 'Unscheduled', '日付未設定'],
+    scheduled: ['按期进行', 'Scheduled', '予定どおり'],
+    upcoming: ['临近交付', 'Due soon', '納期が近い'],
+    overdue: ['已逾期', 'Overdue', '期限超過'],
+    completed: ['已完成', 'Completed', '完了'],
+  }
+  return tr(...labels[deliveryStatus(brief)])
+}
+
+function deliveryRemaining(brief) {
+  if (deliveryStatus(brief) === 'completed') return tr('客户已确认成品', 'The client approved the delivery', 'クライアントが納品を確認しました')
+  const days = getDaysUntilDelivery(brief.deliveryDate)
+  if (days === null) return tr('尚未设置约定交付日期', 'No agreed delivery date yet', '納期が設定されていません')
+  if (days < 0) return tr(`已逾期 ${Math.abs(days)} 天`, `${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} overdue`, `${Math.abs(days)}日超過`)
+  if (days === 0) return tr('今天交付', 'Due today', '本日が納期')
+  return tr(`剩余 ${days} 天`, `${days} day${days === 1 ? '' : 's'} remaining`, `残り${days}日`)
+}
+
+function deliveryDateDraft(brief) {
+  return deliveryDateDrafts.value.has(brief.id)
+    ? deliveryDateDrafts.value.get(brief.id)
+    : brief.deliveryDate || ''
+}
+
+function updateDeliveryDateDraft(briefId, value) {
+  const next = new Map(deliveryDateDrafts.value)
+  next.set(briefId, value)
+  deliveryDateDrafts.value = next
+}
+
+function saveDeliveryDate(brief) {
+  emit('save-delivery-date', {
+    briefId: brief.id,
+    deliveryDate: deliveryDateDraft(brief),
+  })
+}
+
 function estimateTotal(estimate) {
   if (typeof estimate === 'number') return { amount: estimate, currency: 'USD' }
   if (typeof estimate === 'string') return { amount: Number(estimate), currency: 'USD' }
@@ -114,7 +172,9 @@ function formatMoney(amount, currency) {
 
 function dateLabel(value) {
   if (!value) return ''
-  const date = new Date(value)
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T12:00:00`)
+    : new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
 }
@@ -387,6 +447,37 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
+    <div class="delivery-controls">
+      <div class="inbox-tabs delivery-tabs" role="tablist" :aria-label="tr('按交付状态筛选', 'Filter by delivery status', '納期ステータスで絞り込む')">
+        <button
+          v-for="filter in [
+            { id: 'all', label: ['全部交付状态', 'All delivery statuses', 'すべての納期'] },
+            { id: 'upcoming', label: ['临近交付', 'Due soon', '納期が近い'] },
+            { id: 'overdue', label: ['已逾期', 'Overdue', '期限超過'] },
+            { id: 'completed', label: ['已完成', 'Completed', '完了'] },
+          ]"
+          :key="filter.id"
+          class="inbox-tab"
+          :class="{ active: activeDeliveryFilter === filter.id }"
+          type="button"
+          role="tab"
+          :aria-selected="activeDeliveryFilter === filter.id"
+          :data-testid="filter.id === 'all' ? 'delivery-filter-all' : `delivery-filter-${filter.id}`"
+          @click="activeDeliveryFilter = filter.id"
+        >
+          {{ tr(...filter.label) }}
+          <span class="tab-count">{{ statusFilteredBriefs.filter(brief => filter.id === 'all' || deliveryStatus(brief) === filter.id).length }}</span>
+        </button>
+      </div>
+      <label class="delivery-sort-control">
+        <span>{{ tr('交付日期排序', 'Sort by delivery date', '納期順') }}</span>
+        <select v-model="deliverySort" data-testid="delivery-sort">
+          <option value="asc">{{ tr('由近到远', 'Soonest first', '近い順') }}</option>
+          <option value="desc">{{ tr('由远到近', 'Latest first', '遠い順') }}</option>
+        </select>
+      </label>
+    </div>
+
     <div v-if="visibleBriefs.length" class="brief-list">
       <article v-for="brief in visibleBriefs" :key="brief.id" class="brief-card clay-card" data-testid="commission-inbox-item">
         <div class="brief-topline">
@@ -420,6 +511,38 @@ onBeforeUnmount(() => {
             <dd>{{ optionLabel('deadlines', brief.deadline) }}</dd>
           </div>
         </dl>
+
+        <section class="delivery-deadline-panel" :data-testid="`delivery-deadline-${brief.id}`">
+          <div class="delivery-deadline-summary">
+            <div>
+              <strong>{{ tr('约定交付日期', 'Agreed delivery date', '合意した納期') }}</strong>
+              <time v-if="brief.deliveryDate" :datetime="brief.deliveryDate">{{ dateLabel(brief.deliveryDate) }}</time>
+              <span v-else>{{ tr('尚未设置', 'Not set', '未設定') }}</span>
+            </div>
+            <span class="delivery-status-pill" :class="`delivery-status-${deliveryStatus(brief)}`" :data-testid="`delivery-status-${brief.id}`">
+              {{ deliveryStatusLabel(brief) }}
+            </span>
+          </div>
+          <p class="delivery-remaining" :data-testid="`delivery-remaining-${brief.id}`">{{ deliveryRemaining(brief) }}</p>
+          <div class="delivery-date-editor">
+            <label :for="`delivery-date-${brief.id}`">{{ tr('设置或修改交付日期', 'Set or change the delivery date', '納期を設定または変更') }}</label>
+            <input
+              :id="`delivery-date-${brief.id}`"
+              :value="deliveryDateDraft(brief)"
+              :data-testid="`delivery-date-input-${brief.id}`"
+              type="date"
+              @input="updateDeliveryDateDraft(brief.id, $event.target.value)"
+            />
+            <button
+              class="delivery-date-save"
+              type="button"
+              :data-testid="`save-delivery-date-${brief.id}`"
+              @click="saveDeliveryDate(brief)"
+            >
+              {{ tr('保存日期', 'Save date', '納期を保存') }}
+            </button>
+          </div>
+        </section>
 
         <ul v-if="brief.references?.length" class="brief-references" :aria-label="tr('参考链接', 'Reference links', '参考リンク')">
           <li v-for="(reference, index) in brief.references" :key="`${reference}-${index}`">
@@ -589,6 +712,10 @@ onBeforeUnmount(() => {
 .inbox-heading p { max-width: 24rem; color: var(--c-muted); }
 .inbox-kicker { color: var(--c-primary-deep); font-size: .7rem; letter-spacing: .16em; font-weight: 900; }
 .inbox-tabs { display: flex; gap: .55rem; overflow-x: auto; }
+.delivery-controls { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.delivery-tabs { min-width: 0; }
+.delivery-sort-control { display: grid; flex: 0 0 auto; gap: .3rem; color: var(--c-muted); font-size: .78rem; font-weight: 800; }
+.delivery-sort-control select { min-width: 9rem; padding: .55rem .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-card); color: var(--c-text); font: inherit; font-weight: 800; }
 .inbox-tab { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid var(--c-line); border-radius: 999px; padding: .55rem .9rem; color: var(--c-muted); white-space: nowrap; font-weight: 800; }
 .inbox-tab.active { background: var(--c-primary); color: #fff; border-color: transparent; }
 .tab-count { display: grid; place-items: center; min-width: 1.35rem; height: 1.35rem; border-radius: 50%; background: color-mix(in srgb, var(--c-card) 80%, transparent); color: var(--c-text); font-size: .72rem; }
@@ -623,6 +750,22 @@ onBeforeUnmount(() => {
 .brief-details div { min-width: 0; }
 .brief-details dt { color: var(--c-muted); font-size: .72rem; font-weight: 800; }
 .brief-details dd { font-weight: 800; overflow-wrap: anywhere; }
+.delivery-deadline-panel { display: grid; gap: .7rem; margin-top: .85rem; padding: .9rem 1rem; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-bg-soft); }
+.delivery-deadline-summary { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.delivery-deadline-summary > div { display: grid; gap: .2rem; }
+.delivery-deadline-summary > div strong { font-size: .9rem; }
+.delivery-deadline-summary time, .delivery-deadline-summary > div > span { color: var(--c-muted); font-size: .82rem; }
+.delivery-status-pill { padding: .3rem .7rem; border-radius: 999px; background: var(--c-secondary-soft); font-size: .76rem; font-weight: 900; white-space: nowrap; }
+.delivery-status-unscheduled { background: var(--c-secondary-soft); }
+.delivery-status-scheduled { background: color-mix(in srgb, var(--c-mint) 40%, var(--c-card)); }
+.delivery-status-upcoming { background: color-mix(in srgb, var(--c-peach) 55%, var(--c-card)); }
+.delivery-status-overdue { background: color-mix(in srgb, #e89a9a 45%, var(--c-card)); }
+.delivery-status-completed { background: color-mix(in srgb, var(--c-mint) 65%, var(--c-card)); }
+.delivery-remaining { margin: 0; color: var(--c-primary-deep); font-size: .85rem; font-weight: 800; }
+.delivery-date-editor { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
+.delivery-date-editor label { flex: 1 1 100%; color: var(--c-muted); font-size: .78rem; font-weight: 800; }
+.delivery-date-editor input { min-height: 42px; padding: .5rem .7rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-card); color: var(--c-text); font: inherit; }
+.delivery-date-save { min-height: 42px; padding: .5rem .85rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-primary-soft); color: var(--c-primary-deep); font: inherit; font-weight: 900; cursor: pointer; }
 .brief-references { display: flex; flex-wrap: wrap; list-style: none; gap: .5rem; margin-top: .8rem; }
 .brief-references a { display: inline-flex; padding: .25rem .65rem; border-radius: 999px; background: var(--c-secondary-soft); color: var(--c-text); font-size: .8rem; font-weight: 800; }
 .brief-bottomline { align-items: end; margin-top: 1rem; }
@@ -662,6 +805,9 @@ onBeforeUnmount(() => {
 .inbox-empty p { color: var(--c-muted); }
 @media (max-width: 680px) {
   .inbox-heading { display: grid; }
+  .delivery-controls { align-items: stretch; flex-direction: column; }
+  .delivery-sort-control select { width: 100%; }
+  .delivery-deadline-summary { align-items: start; flex-direction: column; }
   .brief-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brief-topline { align-items: start; }
   .delivery-feedback-summary-heading { align-items: start; flex-direction: column; gap: .25rem; }

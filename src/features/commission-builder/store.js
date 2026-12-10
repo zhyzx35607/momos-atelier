@@ -41,3 +41,17 @@ export function updateBriefStatus(id, status) {
   persist(next)
   return true
 }
+
+export function updateBriefDeliveryDate(id, deliveryDate) {
+  if (typeof deliveryDate !== 'string') return false
+  if (deliveryDate !== '') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)) return false
+    const date = new Date(`${deliveryDate}T00:00:00.000Z`)
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== deliveryDate) return false
+  }
+  if (!briefs.some(brief => brief.id === id)) return false
+
+  const next = briefs.map(brief => brief.id === id ? { ...brief, deliveryDate } : brief)
+  persist(next)
+  return true
+}
