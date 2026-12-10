@@ -57,6 +57,15 @@ test('客户提交委托需求后，创作者可查看回答并保存内部备�
     await updatedCommission.getByTestId('intake-notes-save').click()
     const savedCommission = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
     await expect(savedCommission.getByTestId('intake-internal-notes')).toHaveValue(notes, { timeout: 10_000 })
+
+    await page.reload()
+    const reloadedCommission = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
+    await expect(reloadedCommission.getByTestId(`intake-answer-value-${questionId}`)).toContainText(clientAnswer, { timeout: 15_000 })
+    await expect(reloadedCommission.locator('[data-testid^="intake-status-"]')).toContainText('客户已提交', { timeout: 15_000 })
+    const submittedAt = reloadedCommission.locator('[data-testid^="intake-submitted-at-"]')
+    await expect(submittedAt).toBeVisible()
+    await expect(submittedAt).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/)
+    await expect(reloadedCommission.getByTestId('intake-internal-notes')).toHaveValue(notes, { timeout: 15_000 })
   } finally {
     await clientContext.close()
   }

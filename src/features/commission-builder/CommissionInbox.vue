@@ -279,6 +279,11 @@ function intakeFor(briefId) {
   return intakeByBrief.value.get(briefId) || getIntakeRecord(briefId)
 }
 
+function intakeSubmitted(briefId) {
+  const record = intakeFor(briefId)
+  return record?.status === 'submitted' || Boolean(record?.submittedAt)
+}
+
 function persistIntakeRecord(record) {
   try {
     return saveIntakeRecord(record)
@@ -645,6 +650,16 @@ onBeforeUnmount(() => {
                 {{ tr('打开填写页面', 'Open form', 'フォームを開く') }} →
               </a>
             </div>
+            <p class="intake-submission-status" :data-testid="`intake-status-${brief.id}`">
+              <span class="status-pill" :class="intakeSubmitted(brief.id) ? 'intake-status-submitted' : 'intake-status-pending'">
+                {{ intakeSubmitted(brief.id) ? tr('客户已提交', 'Client submitted', '依頼者が送信済み') : tr('等待客户填写', 'Waiting for client', '依頼者の入力待ち') }}
+              </span>
+              <time
+                v-if="intakeSubmitted(brief.id) && intakeFor(brief.id).submittedAt"
+                :datetime="intakeFor(brief.id).submittedAt"
+                :data-testid="`intake-submitted-at-${brief.id}`"
+              >{{ dateTimeLabel(intakeFor(brief.id).submittedAt) }}</time>
+            </p>
             <label class="intake-share-field">
               <span>{{ tr('分享链接', 'Share link', '共有リンク') }}</span>
               <input :value="intakeShareUrl(intakeFor(brief.id).token)" readonly data-testid="intake-share-url" @focus="$event.target.select()" />
@@ -846,6 +861,10 @@ onBeforeUnmount(() => {
 .intake-config-hint, .intake-message { margin: 0; color: var(--c-primary-deep); font-size: .82rem; line-height: 1.5; }
 .intake-commission-heading strong { display: block; font-size: .92rem; }
 .intake-share-field input { color: var(--c-muted); font-size: .8rem; }
+.intake-submission-status { display: flex; align-items: center; gap: .6rem; margin: 0; }
+.intake-submission-status time { color: var(--c-muted); font-size: .78rem; }
+.intake-status-submitted { background: color-mix(in srgb, var(--c-mint) 65%, var(--c-card)); }
+.intake-status-pending { background: var(--c-secondary-soft); }
 .intake-answer-list { display: grid; gap: .55rem; margin: 0; }
 .intake-answer-list > div { padding: .7rem .8rem; border-radius: 12px; background: var(--c-card); }
 .intake-answer-list dt { color: var(--c-muted); font-size: .78rem; font-weight: 800; }
