@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 
 export const commissionStorageKey = 'momo-commission-briefs-v1'
-const statuses = ['new', 'discussing', 'accepted']
+const statuses = ['new', 'discussing', 'accepted', 'completed']
 let fallbackId = 0
 
 export function readBriefs(storage = globalThis.localStorage) {
