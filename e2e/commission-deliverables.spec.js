@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 test('委托交付可预览下载，最终版与提交记录刷新后保留', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
   async function createCommission(clientName) {
     await page.goto('./#/commission')
     await page.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
@@ -32,8 +34,8 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   const document = page.locator('.deliverable-edit-card').filter({ hasText: '版本说明.txt' })
   await artwork.getByTestId('delivery-file-note').fill('最终定稿：供个人收藏使用，保留原始尺寸。')
   await document.getByTestId('delivery-file-note').fill('包含本次交付的版本说明。')
-  await document.getByTestId('delivery-file-final').check()
-  await artwork.getByTestId('delivery-file-final').check()
+  await document.locator('.deliverable-final-toggle').click()
+  await artwork.locator('.deliverable-final-toggle').click()
   await expect(document.getByTestId('delivery-file-final')).not.toBeChecked()
   const deliveryNote = '感谢委托！请下载原尺寸插画，并将文件仅用于个人收藏。'
   await page.getByTestId('delivery-note').fill(deliveryNote)
@@ -45,7 +47,7 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: '交付验收客户' })
   await expect(brief.getByTestId('commission-delivery-panel').getByTestId('commission-delivery-published')).toContainText('已发布 2 个文件')
   await brief.getByTestId('commission-delivery-open-customer').click()
-  await expect(page).toHaveURL(new RegExp(`#\/delivery\/${projectId}(?:\?|$)`))
+  await expect.poll(() => new URL(page.url()).hash.split('?')[0]).toBe(`#/delivery/${projectId}`)
   const gallery = page.getByTestId('delivery-gallery')
   await expect(gallery.getByTestId('delivery-published-status')).toContainText('已交付 2 个文件')
   await expect(gallery.locator('.gallery-note')).toContainText(deliveryNote)
@@ -94,7 +96,7 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   await expect(completedProject.getByTestId(`inbox-status-${projectId}`)).toHaveValue('completed')
   await expect(completedProject.getByTestId('commission-delivery-complete')).toContainText('项目已完成')
 
-  await page.reload()
+  await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByTestId('inbox-filter-completed').click()
   const persistedProject = page.getByTestId('commission-inbox-item').filter({ hasText: '交付验收客户' })
   await expect(persistedProject.getByTestId(`inbox-status-${projectId}`)).toHaveValue('completed')
