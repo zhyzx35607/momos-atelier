@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getProofGalleryByToken, getProofGalleryFeedback, saveProofGalleryFeedback } from './store.js'
 import { fetchSharedProofGallery, sharedProofGalleriesEnabled, submitSharedProofGalleryFeedback } from './api.js'
@@ -20,6 +20,14 @@ const choices = [
 ]
 const feedbackByArtwork = computed(() => new Map(feedback.value.map(item => [item.artworkId, item])))
 const selectedCount = computed(() => feedback.value.filter(item => item.status === 'selected').length)
+
+async function scrollToRequestedArtwork() {
+  if (!route.hash) return
+  await nextTick()
+  document.getElementById(decodeURIComponent(route.hash.slice(1)))?.scrollIntoView({ block: 'start' })
+}
+
+watch(() => route.hash, scrollToRequestedArtwork)
 
 watch(() => route.params.token, async value => {
   const token = String(value || '')
@@ -43,6 +51,7 @@ watch(() => route.params.token, async value => {
     error.value = `画廊无法打开：${cause.message}`
   } finally {
     loading.value = false
+    if (gallery.value) scrollToRequestedArtwork()
   }
 }, { immediate: true })
 
@@ -86,7 +95,13 @@ async function markArtwork(artworkId, status) {
       </header>
 
       <div class="client-proof-artworks">
-        <article v-for="file in gallery.files" :key="file.id" class="client-proof-artwork clay-card">
+        <article
+          v-for="file in gallery.files"
+          :id="`proof-artwork-${file.id}`"
+          :key="file.id"
+          class="client-proof-artwork clay-card"
+          tabindex="-1"
+        >
           <img :src="file.dataUrl" :alt="file.name" :data-testid="`proof-image-${file.id}`" />
           <div class="proof-artwork-heading">
             <h2>{{ file.name }}</h2>
@@ -124,7 +139,7 @@ async function markArtwork(artworkId, status) {
 .client-proof-heading .proof-progress { color: var(--c-text); font-weight: 850; }
 .proof-local-note { font-size: .78rem; }
 .client-proof-artworks { display: grid; gap: 1.5rem; }
-.client-proof-artwork { display: grid; gap: 1rem; }
+.client-proof-artwork { display: grid; gap: 1rem; scroll-margin-top: 1.5rem; }
 .client-proof-artwork > img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--c-bg-soft); }
 .proof-artwork-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .proof-artwork-heading h2 { margin: 0; min-width: 0; font-size: 1rem; overflow-wrap: anywhere; }

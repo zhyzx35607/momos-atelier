@@ -19,6 +19,8 @@ import { createIntake, getIntake, isIntakeApiConfigured, saveIntakeNotes } from 
 import { getIntakeRecord, getQuestionTemplate, saveIntakeRecord } from '../commission-intake/store.js'
 import { getDaysUntilDelivery, getDeliveryStatus } from '../commission-deadlines/model.js'
 import CommissionDeliveryPanel from '../commission-delivery/CommissionDeliveryPanel.vue'
+import ClientFeedbackPanel from '../client-feedback/ClientFeedbackPanel.vue'
+import { CLIENT_FEEDBACK_KEY, countOpenClientFeedback } from '../client-feedback/store.js'
 
 const props = defineProps({
   briefs: { type: Array, default: () => [] },
@@ -28,6 +30,7 @@ const props = defineProps({
 const emit = defineEmits(['status-change', 'send-quote', 'save-milestones', 'save-project-stages', 'save-delivery-date'])
 const portalRefresh = ref(0)
 const feedbackRefresh = ref(0)
+const clientFeedbackRefresh = ref(0)
 const remoteDeliveryFeedback = ref(new Map())
 const intakeRefresh = ref(0)
 const intakeByBrief = ref(new Map())
@@ -97,9 +100,21 @@ async function refreshDeliveryFeedback(event) {
   feedbackRefresh.value += 1
 }
 
+function refreshClientFeedback(event) {
+  if (event?.type === 'storage' && event.key && event.key !== CLIENT_FEEDBACK_KEY) return
+  clientFeedbackRefresh.value += 1
+}
+
+function openClientFeedbackCount(briefId) {
+  clientFeedbackRefresh.value
+  return countOpenClientFeedback(briefId)
+}
+
 onMounted(() => {
   window.addEventListener('storage', refreshDeliveryFeedback)
   window.addEventListener('focus', refreshDeliveryFeedback)
+  window.addEventListener('storage', refreshClientFeedback)
+  window.addEventListener('focus', refreshClientFeedback)
   void refreshDeliveryFeedback()
   feedbackTimer = window.setInterval(() => void refreshDeliveryFeedback(), 5000)
 })
@@ -107,6 +122,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('storage', refreshDeliveryFeedback)
   window.removeEventListener('focus', refreshDeliveryFeedback)
+  window.removeEventListener('storage', refreshClientFeedback)
+  window.removeEventListener('focus', refreshClientFeedback)
   window.clearInterval(feedbackTimer)
 })
 
@@ -504,7 +521,10 @@ onBeforeUnmount(() => {
               <a v-if="brief.email" class="brief-email" :href="`mailto:${brief.email}`">{{ brief.email }}</a>
             </div>
           </div>
-          <span class="status-pill" :class="`status-${brief.status || 'new'}`">{{ statusLabel(brief.status || 'new') }}</span>
+          <div class="brief-topline-badges">
+            <span class="client-feedback-count" :data-testid="`client-feedback-card-count-${brief.id}`">未完成修改 {{ openClientFeedbackCount(brief.id) }} 条</span>
+            <span class="status-pill" :class="`status-${brief.status || 'new'}`">{{ statusLabel(brief.status || 'new') }}</span>
+          </div>
         </div>
 
         <p class="brief-idea">{{ brief.idea }}</p>
@@ -701,6 +721,7 @@ onBeforeUnmount(() => {
           </details>
         </section>
         <ProofGallerySummary :project-id="brief.id" />
+        <ClientFeedbackPanel :project-id="brief.id" @changed="clientFeedbackRefresh += 1" />
         <ArtistQuoteControls
           :brief="brief"
           :portal="portalFor(brief.id)"
@@ -751,6 +772,8 @@ onBeforeUnmount(() => {
 .brief-list { display: grid; gap: 1rem; }
 .brief-card { padding: clamp(1rem, 3vw, 1.5rem); }
 .brief-topline, .brief-bottomline, .brief-client { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.brief-topline-badges { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+.client-feedback-count { padding: .32rem .65rem; border-radius: 999px; background: color-mix(in srgb, var(--c-primary) 14%, var(--c-card)); color: var(--c-primary-deep); font-size: .76rem; font-weight: 850; white-space: nowrap; }
 .quote-link { background: var(--c-primary-soft); }
 .quote-print-link { background: var(--c-secondary-soft); }
 .brief-client { justify-content: start; min-width: 0; }
@@ -840,6 +863,7 @@ onBeforeUnmount(() => {
   .delivery-deadline-summary { align-items: start; flex-direction: column; }
   .brief-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brief-topline { align-items: start; }
+  .brief-topline-badges { justify-content: flex-start; }
   .delivery-feedback-summary-heading { align-items: start; flex-direction: column; gap: .25rem; }
   .delivery-feedback-history-heading { align-items: start; flex-direction: column; gap: .15rem; }
   .brief-bottomline { align-items: stretch; flex-direction: column; }
