@@ -43,6 +43,12 @@ async function waitFor(url, child) {
   throw new Error(`服务启动超时：${url}`)
 }
 
+async function openCommissionInbox(page) {
+  await page.locator('a[href="#/commission-inbox"]').first().click()
+  await page.waitForURL(/#\/commission-inbox$/)
+  await expect(page.getByRole('heading', { name: '委托工作台' })).toBeVisible()
+}
+
 await mkdir(join(root, '.tmp'), { recursive: true })
 const runtimeDirectory = await mkdtemp(join(root, '.tmp', 'client-proof-gallery-smoke-'))
 const apiPort = await unusedPort()
@@ -89,7 +95,7 @@ try {
   await creatorPage.getByTestId('submit-commission').click()
   await expect(creatorPage.getByRole('status')).toContainText('已保存')
 
-  await creatorPage.goto(`${baseUrl}#/commission-inbox`)
+  await openCommissionInbox(creatorPage)
   const brief = creatorPage.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   await expect(brief).toContainText(clientEmail)
   const editorLink = brief.locator('[data-testid^="delivery-editor-"]')
@@ -107,12 +113,12 @@ try {
   await stages.getByTestId('stage-note-0').fill('查看候选作品并选定最终版本。')
   await stages.getByTestId('stage-status-0').selectOption('complete')
   await stages.getByTestId('stage-save').click()
-  await expect(stages.getByTestId('stage-save-state')).toContainText('已保存')
+  await expect(stages.getByTestId('stage-save-state')).toContainText('阶段已同步到共享委托')
 
   await editorLink.click()
   await creatorPage.getByTestId('delivery-upload-input').setInputFiles(artworkPaths)
   await expect(creatorPage.getByTestId('delivery-file-select')).toHaveCount(2)
-  await creatorPage.goto(`${baseUrl}#/commission-inbox`)
+  await openCommissionInbox(creatorPage)
   await creatorPage.getByTestId('inbox-filter-accepted').click()
   await creatorPage.getByTestId(`proof-gallery-create-${briefId}`).click()
 
@@ -130,7 +136,7 @@ try {
   assert.match(shareUrl, /#\/proof-gallery\/[^?]+$/)
   assert.equal(shareUrl.includes('editorKey'), false)
 
-  await creatorPage.goto(`${baseUrl}#/commission-inbox`)
+  await openCommissionInbox(creatorPage)
   await creatorPage.getByTestId('inbox-filter-accepted').click()
   const feedback = creatorPage.getByTestId(`proof-feedback-summary-${briefId}`)
   await expect(feedback).toBeVisible()
