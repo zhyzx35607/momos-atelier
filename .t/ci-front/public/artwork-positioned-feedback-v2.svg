@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title desc">
+  <title id="title">云朵花园，第二版</title>
+  <desc id="desc">原创柔彩插画修订版：调整云朵猫的眼睛高光，并增加花朵和风筝。</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#d5eafa"/><stop offset="1" stop-color="#f9dce8"/></linearGradient>
+    <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#a8d1bb"/><stop offset="1" stop-color="#709b8a"/></linearGradient>
+    <radialGradient id="sun"><stop stop-color="#fffbe2"/><stop offset="1" stop-color="#f7d394"/></radialGradient>
+    <linearGradient id="kite" x2="1" y2="1"><stop stop-color="#f6a7bc"/><stop offset="1" stop-color="#c7a8df"/></linearGradient>
+  </defs>
+  <rect width="1200" height="820" fill="url(#sky)"/>
+  <circle cx="914" cy="182" r="112" fill="#fff0ce" opacity=".42"/>
+  <circle cx="914" cy="182" r="76" fill="url(#sun)"/>
+  <g fill="#fffaf5" opacity=".92">
+    <path d="M117 245c-2-42 46-66 81-42 20-49 99-43 111 10 51-7 71 62 35 91H146c-31-10-41-41-29-59z"/>
+    <path d="M802 339c-2-30 34-47 59-30 15-35 71-31 80 7 37-5 51 45 25 66H823c-22-7-30-30-21-43z" opacity=".75"/>
+  </g>
+  <path d="M0 563c154-102 282-71 414-15 171-103 295-93 431-2 119-68 242-52 355 20v254H0z" fill="url(#hill)"/>
+  <path d="M0 655c155-70 299-23 423 36 151-75 289-70 430-4 113-53 231-44 347 13v120H0z" fill="#628d7f" opacity=".68"/>
+  <g fill="none" stroke="#f8edd9" stroke-linecap="round" opacity=".76">
+    <path stroke-width="5" d="M62 607q64-28 128 0m875-10q58-24 116 0M182 729q72-29 144 0m478-25q61-24 122 0"/>
+    <path stroke-width="3" d="M560 616q42-18 84 0m-304 98q54-20 108 0m455 31q46-16 92 0"/>
+  </g>
+  <g transform="translate(560 457)">
+    <path d="M-122 20c3-76 56-131 126-131S126-56 129 20l35 54-73-16H-88l-70 17z" fill="#fff8ec" stroke="#a98597" stroke-width="7"/>
+    <path d="M-91-67l-9-72 68 39m124 2 54-47-3 79" fill="#fff8ec" stroke="#a98597" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M-88-64l-5-43 39 23m119 0 31-27-2 43" fill="#e8aab8"/>
+    <ellipse cx="-43" cy="4" rx="8" ry="11" fill="#554c5a"/><ellipse cx="48" cy="4" rx="8" ry="11" fill="#554c5a"/>
+    <circle cx="-40" cy="0" r="2.8" fill="#fff"/><circle cx="51" cy="0" r="2.8" fill="#fff"/>
+    <path d="M-8 25q8 8 16 0m-8-1v13m0 0q-12 14-23 1m23-1q12 14 23 1" fill="none" stroke="#ad7181" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="-78" cy="32" r="13" fill="#eba4b4" opacity=".8"/><circle cx="80" cy="32" r="13" fill="#eba4b4" opacity=".8"/>
+    <path d="M-132 117q132 48 266 0l42 57q-172 61-350 0z" fill="#f5d3d9" stroke="#a98597" stroke-width="6"/>
+    <path d="M-164 163q164 42 328 0" fill="none" stroke="#fff9ee" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(253 578)" stroke="#628c78" stroke-width="8" stroke-linecap="round">
+    <path d="M0 94V12m0 42q-36-35-61-19 13 37 61 32m0-29q38-38 65-19-16 39-65 35" fill="none"/>
+    <g fill="#e596a8" stroke="#c97889" stroke-width="3">
+      <ellipse cy="-7" ry="24" rx="12"/><ellipse transform="rotate(72)" cy="-7" ry="24" rx="12"/><ellipse transform="rotate(144)" cy="-7" ry="24" rx="12"/><ellipse transform="rotate(216)" cy="-7" ry="24" rx="12"/><ellipse transform="rotate(288)" cy="-7" ry="24" rx="12"/>
+    </g><circle r="10" fill="#f4cf87" stroke="none"/>
+  </g>
+  <g transform="translate(817 260)">
+    <path d="M0-70 65 0 0 72-65 0z" fill="url(#kite)" stroke="#ae7f9e" stroke-width="6"/>
+    <path d="M-65 0H65M0-70V72" fill="none" stroke="#fff4ed" stroke-width="4"/>
+    <path d="M0 72q32 42-4 69t18 56" fill="none" stroke="#a27c9b" stroke-width="4" stroke-dasharray="8 9"/>
+    <path d="M9 103l19 11-17 10m-9 27 19 11-16 12" fill="#f2bd9d"/>
+  </g>
+  <g fill="#fff8e8">
+    <path d="M944 457l5 11 12 5-12 5-5 12-5-12-12-5 12-5z"/><circle cx="-79" cy="-78" r="5" transform="translate(944 457)"/><circle cx="1040" cy="526" r="4"/><circle cx="405" cy="321" r="3"/><circle cx="670" cy="219" r="4"/>
+  </g>
+  <path d="M32 32h1136v756H32z" fill="none" stroke="#fff8ef" stroke-width="12" opacity=".88"/>
+  <text x="66" y="82" fill="#6d6876" font-family="Georgia,serif" font-size="21" letter-spacing="4">CLOUD GARDEN · VERSION 02</text>
+  <text x="66" y="755" fill="#f8eee2" font-family="Georgia,serif" font-size="18" letter-spacing="3">MOMO’S ATELIER — MORNING STUDY</text>
+</svg>

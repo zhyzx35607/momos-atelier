@@ -1,0 +1,12 @@
+{
+  "name": "Momo’s Atelier · Momo 的云端画室",
+  "short_name": "Momo’s Atelier",
+  "description": "A pastel portfolio, journal, and sketchbook by the fictional illustrator Momo.",
+  "lang": "zh-CN",
+  "start_url": "/momos-atelier/#/",
+  "scope": "/momos-atelier/",
+  "display": "standalone",
+  "background_color": "#fff5f7",
+  "theme_color": "#e5628c",
+  "icons": [{ "src": "/momos-atelier/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

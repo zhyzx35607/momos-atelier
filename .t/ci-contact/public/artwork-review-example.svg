@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title desc">
+  <title id="title">Moonlit koi garden, color study</title>
+  <desc id="desc">An original pastel illustration of koi swimming through a moonlit peony garden.</desc>
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#f8e9dd"/><stop offset="1" stop-color="#f6d9d5"/></linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#879db2"/><stop offset="1" stop-color="#586f91"/></linearGradient>
+    <radialGradient id="moon"><stop stop-color="#fff8dc"/><stop offset="1" stop-color="#f3ceaa"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="1200" height="820" fill="url(#paper)"/>
+  <path d="M0 0h1200v445q-164 52-320 0t-320 0-320 0T0 445z" fill="#b8c8cb" opacity=".66"/>
+  <circle cx="867" cy="178" r="115" fill="#edc4b3" opacity=".35" filter="url(#soft)"/>
+  <circle cx="867" cy="178" r="88" fill="url(#moon)"/>
+  <path d="M0 448q120-45 240 0t240 0 240 0 240 0 240 0v372H0z" fill="url(#water)"/>
+  <g fill="none" stroke="#c8d3d1" stroke-linecap="round" opacity=".58">
+    <path stroke-width="5" d="M58 526q105-35 210 0t210 0m178 42q105-35 210 0t210 0M76 694q92-28 184 0t184 0m318-77q88-30 176 0t176 0"/>
+    <path stroke-width="2" d="M150 590q67-18 134 0m510 131q80-23 160 0M356 765q84-26 168 0"/>
+  </g>
+  <g fill="#638878" opacity=".92">
+    <path d="M40 446q45-110 93 0-48 34-93 0zm83 4q84-118 126 3-63 28-126-3zm-91-35q-18-95 55-106 9 75-55 106zm102-18q9-104 95-94-13 79-95 94zm754 52q34-125 97-20-41 44-97 20zm74-12q81-101 122 20-58 22-122-20zm-29-48q-28-92 44-117 24 70-44 117zm89 17q-4-99 80-105 2 81-80 105z"/>
+  </g>
+  <g stroke="#466d66" stroke-width="9" stroke-linecap="round" fill="none">
+    <path d="M94 457q-6-104 72-191m51 199q-19-96 27-169m812 166q-20-124-89-193m-47 201q12-94-23-166"/>
+  </g>
+  <g transform="translate(316 370)">
+    <path d="M0 0c60-43 163-36 220 8-57 45-159 52-220 9l-43 30 9-47-8-45z" fill="#f5eee1" stroke="#a47775" stroke-width="6"/>
+    <path d="M-28-15q40 18 0 39m124-69q-36 50 4 104m26-99q-30 52 9 95" fill="none" stroke="#dc8b78" stroke-width="13" stroke-linecap="round"/>
+    <circle cx="12" cy="-8" r="5" fill="#483f4b"/><path d="M-1 1l-15 9 15 4" fill="#d68776"/>
+  </g>
+  <g transform="translate(770 526) rotate(-14)">
+    <path d="M0 0c57-41 153-33 210 9-57 43-151 49-210 6l-41 29 7-41-9-43z" fill="#f7ead5" stroke="#907b83" stroke-width="6"/>
+    <path d="M-28-14q38 16 0 37m116-64q-28 45 10 93m36-91q-24 46 12 85" fill="none" stroke="#e2a58b" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="10" cy="-8" r="5" fill="#483f4b"/><path d="M-1 1l-15 9 15 4" fill="#c98074"/>
+  </g>
+  <g transform="translate(149 284)">
+    <g fill="#d58c91" stroke="#bd727d" stroke-width="3">
+      <ellipse cy="-25" ry="38" rx="18"/><ellipse transform="rotate(72)" cy="-25" ry="38" rx="18"/><ellipse transform="rotate(144)" cy="-25" ry="38" rx="18"/><ellipse transform="rotate(216)" cy="-25" ry="38" rx="18"/><ellipse transform="rotate(288)" cy="-25" ry="38" rx="18"/>
+    </g><circle r="18" fill="#f0cb9a"/>
+  </g>
+  <g transform="translate(1020 326) scale(.8)">
+    <g fill="#e6a9a3" stroke="#cb8586" stroke-width="3">
+      <ellipse cy="-25" ry="38" rx="18"/><ellipse transform="rotate(72)" cy="-25" ry="38" rx="18"/><ellipse transform="rotate(144)" cy="-25" ry="38" rx="18"/><ellipse transform="rotate(216)" cy="-25" ry="38" rx="18"/><ellipse transform="rotate(288)" cy="-25" ry="38" rx="18"/>
+    </g><circle r="18" fill="#f0cb9a"/>
+  </g>
+  <g fill="#fbf0df" opacity=".9"><circle cx="666" cy="155" r="6"/><circle cx="694" cy="213" r="4"/><circle cx="1058" cy="123" r="5"/><circle cx="581" cy="270" r="4"/><path d="M1030 210l5 12 12 5-12 5-5 12-5-12-12-5 12-5z"/></g>
+  <path d="M32 32h1136v756H32z" fill="none" stroke="#fff7ed" stroke-width="12" opacity=".8"/>
+  <text x="64" y="82" fill="#725f70" font-family="Georgia,serif" font-size="20" letter-spacing="4">MOON GARDEN · COLOR STUDY 04</text>
+  <text x="64" y="752" fill="#efe5de" font-family="Georgia,serif" font-size="17" letter-spacing="3">MOMO’S ATELIER — WORK IN PROGRESS</text>
+</svg>

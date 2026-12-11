@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title desc">
+  <title id="title">云朵花园，第一版</title>
+  <desc id="desc">原创柔彩插画：一只云朵猫在晨光花园中仰望风筝。</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#d8e9f4"/><stop offset="1" stop-color="#f8dce3"/></linearGradient>
+    <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#a9cdbb"/><stop offset="1" stop-color="#759f91"/></linearGradient>
+    <radialGradient id="sun"><stop stop-color="#fff9dc"/><stop offset="1" stop-color="#f6d69a"/></radialGradient>
+  </defs>
+  <rect width="1200" height="820" fill="url(#sky)"/>
+  <circle cx="914" cy="182" r="104" fill="#fff0ce" opacity=".48"/>
+  <circle cx="914" cy="182" r="72" fill="url(#sun)"/>
+  <g fill="#fff9f4" opacity=".9">
+    <path d="M117 245c-2-42 46-66 81-42 20-49 99-43 111 10 51-7 71 62 35 91H146c-31-10-41-41-29-59z"/>
+    <path d="M802 339c-2-30 34-47 59-30 15-35 71-31 80 7 37-5 51 45 25 66H823c-22-7-30-30-21-43z" opacity=".72"/>
+  </g>
+  <path d="M0 563c154-102 282-71 414-15 171-103 295-93 431-2 119-68 242-52 355 20v254H0z" fill="url(#hill)"/>
+  <path d="M0 655c155-70 299-23 423 36 151-75 289-70 430-4 113-53 231-44 347 13v120H0z" fill="#668f82" opacity=".65"/>
+  <g fill="none" stroke="#f5ebd8" stroke-linecap="round" opacity=".7">
+    <path stroke-width="5" d="M62 607q64-28 128 0m875-10q58-24 116 0M182 729q72-29 144 0m478-25q61-24 122 0"/>
+    <path stroke-width="3" d="M560 616q42-18 84 0m-304 98q54-20 108 0m455 31q46-16 92 0"/>
+  </g>
+  <g transform="translate(560 457)">
+    <path d="M-122 20c3-76 56-131 126-131S126-56 129 20l35 54-73-16H-88l-70 17z" fill="#fbf5eb" stroke="#b5929e" stroke-width="7"/>
+    <path d="M-91-67l-9-72 68 39m124 2 54-47-3 79" fill="#fbf5eb" stroke="#b5929e" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M-88-64l-5-43 39 23m119 0 31-27-2 43" fill="#e8b4ba"/>
+    <ellipse cx="-43" cy="4" rx="8" ry="11" fill="#554c5a"/><ellipse cx="48" cy="4" rx="8" ry="11" fill="#554c5a"/>
+    <path d="M-8 25q8 8 16 0m-8-1v13m0 0q-12 14-23 1m23-1q12 14 23 1" fill="none" stroke="#ad7181" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="-78" cy="32" r="13" fill="#e9abb3" opacity=".75"/><circle cx="80" cy="32" r="13" fill="#e9abb3" opacity=".75"/>
+    <path d="M-132 117q132 48 266 0l42 57q-172 61-350 0z" fill="#f4d5d7" stroke="#b5929e" stroke-width="6"/>
+    <path d="M-164 163q164 42 328 0" fill="none" stroke="#fff6eb" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(253 578)" stroke="#628c78" stroke-width="8" stroke-linecap="round">
+    <path d="M0 94V12m0 42q-36-35-61-19 13 37 61 32m0-29q38-38 65-19-16 39-65 35" fill="none"/>
+    <g fill="#e59ca9" stroke="#c97889" stroke-width="3">
+      <ellipse cy="-7" ry="24" rx="12"/><ellipse transform="rotate(72)" cy="-7" ry="24" rx="12"/><ellipse transform="rotate(144)" cy="-7" ry="24" rx="12"/><ellipse transform="rotate(216)" cy="-7" ry="24" rx="12"/><ellipse transform="rotate(288)" cy="-7" ry="24" rx="12"/>
+    </g><circle r="10" fill="#f4cf87" stroke="none"/>
+  </g>
+  <g transform="translate(944 457)" fill="#fff8e8">
+    <path d="M0-15 5-4 17 0 5 5 0 17-5 5-17 0-5-4z"/><circle cx="-79" cy="-78" r="5"/><circle cx="96" cy="69" r="4"/><circle cx="-153" cy="26" r="3"/>
+  </g>
+  <path d="M32 32h1136v756H32z" fill="none" stroke="#fff8ef" stroke-width="12" opacity=".86"/>
+  <text x="66" y="82" fill="#6d6876" font-family="Georgia,serif" font-size="21" letter-spacing="4">CLOUD GARDEN · VERSION 01</text>
+  <text x="66" y="755" fill="#f8eee2" font-family="Georgia,serif" font-size="18" letter-spacing="3">MOMO’S ATELIER — MORNING STUDY</text>
+</svg>

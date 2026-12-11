@@ -1,0 +1,7 @@
+Artwork: “Color Study No. 1”
+Artist: Momo’s Atelier project contributors
+License: CC0 1.0 Universal (public domain dedication)
+Source: Original artwork created for this repository, 2026.
+
+The artwork is dedicated to the public domain under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/

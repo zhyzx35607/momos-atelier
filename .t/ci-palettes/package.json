@@ -1,0 +1,49 @@
+{
+  "name": "momos-atelier",
+  "private": true,
+  "version": "2.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint src",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "smoke:commission-builder": "playwright test e2e/commission-builder.spec.js --project=desktop-chromium",
+    "smoke:commission-invoices": "playwright test e2e/commission-invoice.spec.js --project=desktop-chromium",
+    "smoke:commission-quotes": "playwright test e2e/commission-quotes.spec.js --project=desktop-chromium",
+    "smoke:commission-approvals": "playwright test e2e/commission-approvals.spec.js --project=desktop-chromium",
+    "smoke:commission-deliverables": "playwright test e2e/commission-deliverables.spec.js --project=desktop-chromium",
+    "smoke:client-feedback": "playwright test e2e/client-feedback.spec.js --project=desktop-chromium",
+    "smoke:commission-milestones": "node scripts/smoke-commission-milestones.mjs",
+    "smoke:commission-intake": "node scripts/smoke-commission-intake.mjs",
+    "smoke:commission-payments": "node scripts/smoke-commission-payments.mjs",
+    "smoke:contact-sheets": "node scripts/smoke-contact-sheets.mjs",
+    "smoke:artwork-revisions": "ARTWORK_REVISION_SMOKE=1 playwright test e2e/artwork-revisions.spec.js --project=desktop-chromium",
+    "smoke:artwork-palettes": "node scripts/smoke-artwork-palettes.mjs",
+    "smoke:image-feedback": "node scripts/smoke-image-feedback.mjs",
+    "smoke:delivery-gallery": "node scripts/smoke-delivery-gallery.mjs",
+    "smoke:client-proof-gallery": "node scripts/smoke-client-proof-gallery.mjs",
+    "smoke:watermarked-previews": "node scripts/smoke-watermarked-previews.mjs",
+    "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",
+    "smoke:revision-pins": "npm run smoke:positioned-feedback"
+  },
+  "dependencies": {
+    "vue": "^3.5.39",
+    "vue-router": "^4.6.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@vitejs/plugin-vue": "^6.0.7",
+    "eslint": "^9.39.2",
+    "eslint-plugin-vue": "^10.6.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.1",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  }
+}

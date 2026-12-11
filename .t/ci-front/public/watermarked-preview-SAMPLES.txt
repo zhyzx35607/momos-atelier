@@ -1,0 +1,9 @@
+作品预览导出样例
+
+本目录中的 watermarked-preview-landscape.svg、watermarked-preview-portrait.svg 和 watermarked-preview-transparent.svg 均为本项目专为浏览器冒烟验证原创绘制的矢量插画。
+
+- landscape：720 × 420 横图
+- portrait：420 × 720 竖图
+- transparent：520 × 520 透明背景插画，画布四周留有透明区域
+
+三张样例以 MIT 协议随本项目提供，可用于测试预览图导出和水印位置。
