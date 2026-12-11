@@ -12,7 +12,10 @@ const brief = computed(() => briefs.find(item => item.id === projectId.value))
 const paymentData = computed(() => getPaymentData(projectId.value))
 const versions = computed(() => getQuoteVersions(projectId.value))
 const version = computed(() => versions.value.find(item => item.id === paymentData.value.quoteVersionId) || versions.value.at(-1) || null)
-const summary = computed(() => calculatePaymentSummary(version.value, paymentData.value.records))
+const hasAgreedTotal = computed(() => paymentData.value.totalCents !== null)
+const quoteCurrency = computed(() => version.value?.calculation?.currency || version.value?.draft?.currency || 'CNY')
+const currency = computed(() => hasAgreedTotal.value ? paymentData.value.currency : quoteCurrency.value)
+const summary = computed(() => calculatePaymentSummary(paymentData.value.totalCents ?? version.value, paymentData.value.records))
 const records = computed(() => [...paymentData.value.records].sort((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id)))
 const lines = computed(() => {
   const versionItems = version.value?.draft?.items || []
@@ -37,8 +40,13 @@ const methodLabels = {
   other: '其他',
 }
 
-function money(cents) {
-  return `¥${(Number(cents || 0) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+function money(cents, currencyCode = currency.value) {
+  const amount = Number(cents || 0) / 100
+  try {
+    return new Intl.NumberFormat('zh-CN', { style: 'currency', currency: currencyCode, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)
+  } catch {
+    return `${currencyCode} ${amount.toFixed(2)}`
+  }
 }
 
 function artworkLabel(value) {
@@ -59,7 +67,7 @@ function printRecord() {
 </script>
 
 <template>
-  <main v-if="brief && version" class="payment-print-page">
+  <main v-if="brief && (hasAgreedTotal || version)" class="payment-print-page">
     <div class="payment-print-actions" aria-label="收款记录操作">
       <RouterLink class="payment-print-back" :to="`/commission-payments/${encodeURIComponent(projectId)}`">返回收款记录</RouterLink>
       <button class="payment-print-button" type="button" @click="printRecord">打印 / 另存为 PDF</button>
@@ -72,8 +80,9 @@ function printRecord() {
           <h1>收款记录</h1>
         </div>
         <div class="payment-number">
-          <span>报价版本</span>
-          <strong>第 {{ version.version }} 版</strong>
+          <span>{{ hasAgreedTotal ? '总额依据' : '报价版本' }}</span>
+          <strong v-if="hasAgreedTotal">委托约定总额</strong>
+          <strong v-else>第 {{ version.version }} 版</strong>
           <time :datetime="generatedAt">{{ dateLabel(generatedAt) }}</time>
         </div>
       </header>
@@ -85,13 +94,13 @@ function printRecord() {
       </section>
       <p class="payment-brief"><span>委托名称</span>{{ brief.idea || '未填写委托名称' }}</p>
 
-      <section class="payment-quote" aria-labelledby="payment-quote-title">
+      <section v-if="version" class="payment-quote" aria-labelledby="payment-quote-title">
         <h2 id="payment-quote-title">报价明细 · 第 {{ version.version }} 版</h2>
         <table class="payment-lines">
           <thead><tr><th scope="col">报价项目</th><th scope="col">数量</th><th scope="col">单价</th><th scope="col">金额</th></tr></thead>
           <tbody>
             <tr v-for="line in lines" :key="line.id">
-              <th scope="row">{{ line.name }}</th><td>{{ line.quantity }}</td><td>{{ money(line.unitPriceCents) }}</td><td>{{ money(line.amountCents) }}</td>
+              <th scope="row">{{ line.name }}</th><td>{{ line.quantity }}</td><td>{{ money(line.unitPriceCents, quoteCurrency) }}</td><td>{{ money(line.amountCents, quoteCurrency) }}</td>
             </tr>
             <tr v-if="!lines.length"><td colspan="4" class="payment-empty-line">暂无报价项目</td></tr>
           </tbody>
@@ -113,13 +122,13 @@ function printRecord() {
       </section>
 
       <section class="payment-totals" aria-label="收款汇总">
-        <div><span>报价小计</span><strong>{{ money(version.calculation.subtotalCents) }}</strong></div>
-        <div><span>折扣</span><strong>−{{ money(version.calculation.discountCents) }}</strong></div>
+        <div v-if="version"><span>报价小计</span><strong>{{ money(version.calculation.subtotalCents, quoteCurrency) }}</strong></div>
+        <div v-if="version"><span>折扣</span><strong>−{{ money(version.calculation.discountCents, quoteCurrency) }}</strong></div>
         <div><span>应收总额</span><strong>{{ money(summary.totalCents) }}</strong></div>
         <div><span>累计收款</span><strong>{{ money(summary.receivedCents) }}</strong></div>
         <div><span>累计退款</span><strong>{{ money(summary.refundedCents) }}</strong></div>
         <div class="payment-net"><span>净实收</span><strong>{{ money(summary.netReceivedCents) }}</strong></div>
-        <div class="payment-remaining"><span>{{ summary.remainingCents < 0 ? '超收金额' : '剩余款项' }}</span><strong>{{ summary.remainingCents < 0 ? `超收 ${money(summary.overpaidCents)}` : money(summary.remainingCents) }}</strong></div>
+        <div class="payment-remaining"><span>{{ summary.overpaidCents > 0 ? '超收金额' : '剩余款项' }}</span><strong>{{ summary.overpaidCents > 0 ? `超收 ${money(summary.overpaidCents)}` : money(summary.remainingCents) }}</strong></div>
       </section>
 
       <footer class="payment-footer">
@@ -129,7 +138,7 @@ function printRecord() {
     </article>
   </main>
   <main v-else class="payment-print-missing">
-    <section><h1>找不到收款记录</h1><p>请回到委托工作台查看现有项目与报价。</p><RouterLink to="/commission-inbox">返回委托工作台</RouterLink></section>
+    <section><h1>找不到收款记录</h1><p>请回到委托工作台查看现有项目并填写约定总额。</p><RouterLink to="/commission-inbox">返回委托工作台</RouterLink></section>
   </main>
 </template>
 

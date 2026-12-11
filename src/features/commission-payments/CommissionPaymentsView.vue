@@ -7,18 +7,23 @@ import {
   calculatePaymentSummary,
   deletePaymentEntry,
   getPaymentData,
+  parsePaymentAmount,
   savePaymentEntry,
   savePaymentQuoteVersion,
+  savePaymentTotal,
 } from './model.js'
 
 const route = useRoute()
 const projectId = computed(() => String(route.params.id || ''))
 const brief = computed(() => briefs.find(item => item.id === projectId.value))
 const versions = ref([])
-const paymentData = ref({ quoteVersionId: '', records: [] })
+const paymentData = ref({ quoteVersionId: '', totalCents: null, currency: 'CNY', records: [] })
 const selectedVersionId = ref('')
 const editingId = ref('')
 const message = ref('')
+const totalMessage = ref('')
+const agreedAmount = ref('')
+const agreedCurrency = ref('CNY')
 const form = ref(emptyForm())
 
 const typeLabels = {
@@ -52,37 +57,58 @@ function loadProject() {
   if (!projectId.value) return
   versions.value = getQuoteVersions(projectId.value)
   paymentData.value = getPaymentData(projectId.value)
-  selectedVersionId.value = paymentData.value.quoteVersionId || versions.value.at(-1)?.id || ''
-  if (selectedVersionId.value !== paymentData.value.quoteVersionId) {
-    paymentData.value = savePaymentQuoteVersion(projectId.value, selectedVersionId.value)
-  }
+  selectedVersionId.value = paymentData.value.quoteVersionId
+  agreedAmount.value = paymentData.value.totalCents === null ? '' : (paymentData.value.totalCents / 100).toFixed(2)
+  agreedCurrency.value = paymentData.value.currency
 }
 
 watch(projectId, loadProject, { immediate: true })
 
 const selectedVersion = computed(() => versions.value.find(version => version.id === selectedVersionId.value) || null)
-const summary = computed(() => calculatePaymentSummary(selectedVersion.value, paymentData.value.records))
+const summary = computed(() => paymentData.value.totalCents === null
+  ? null
+  : calculatePaymentSummary(paymentData.value.totalCents, paymentData.value.records))
 const sortedRecords = computed(() => [...paymentData.value.records].sort((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id)))
-const quoteLines = computed(() => {
-  const version = selectedVersion.value
-  const lines = version?.calculation?.lines || []
-  return lines.map((line, index) => ({
-    ...line,
-    name: version.draft?.items?.[index]?.name || line.name || '报价项目',
-  }))
+const statusLabel = computed(() => {
+  if (!summary.value) return ''
+  if (summary.value.remainingCents === 0) return '已收齐'
+  if (summary.value.netReceivedCents <= 0) return '未收款'
+  return '部分收款'
 })
 
 function artworkLabel(value) {
   return ({ portrait: '肖像插画', character: '角色插画', scene: '完整场景插画' })[value] || value || '插画委托'
 }
 
-function money(cents) {
-  return `¥${(Number(cents || 0) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+function money(cents, currency = paymentData.value.currency) {
+  const amount = Number(cents || 0) / 100
+  try {
+    return new Intl.NumberFormat('zh-CN', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount)
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`
+  }
 }
 
 function selectVersion(event) {
   selectedVersionId.value = event.target.value
   paymentData.value = savePaymentQuoteVersion(projectId.value, selectedVersionId.value)
+}
+
+function saveAgreedTotal() {
+  try {
+    const totalCents = parsePaymentAmount(agreedAmount.value)
+    paymentData.value = savePaymentTotal(projectId.value, totalCents, agreedCurrency.value)
+    totalMessage.value = '委托约定总额已保存。'
+  } catch (error) {
+    totalMessage.value = error.message === '金额超出安全范围'
+      ? '总额超出可记录范围。'
+      : '请填写有效总额，最多保留两位小数。'
+  }
 }
 
 function beginEdit(entry) {
@@ -104,19 +130,21 @@ function cancelEdit() {
 }
 
 function saveEntry() {
-  const amountText = String(form.value.amount).trim()
-  if (!/^\d+(?:\.\d{1,2})?$/.test(amountText) || Number(amountText) <= 0) {
-    message.value = '金额请填写大于 0 且最多保留两位小数的数字。'
-    return
-  }
   if (!form.value.date) {
     message.value = '请选择收退款日期。'
     return
   }
-  const [whole, fraction = ''] = amountText.split('.')
-  const amountCents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
-  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
-    message.value = '金额超出可记录范围。'
+  let amountCents
+  try {
+    amountCents = parsePaymentAmount(form.value.amount)
+  } catch (error) {
+    message.value = error.message === '金额超出安全范围'
+      ? '金额超出可记录范围。'
+      : '金额请填写大于 0 且最多保留两位小数的数字。'
+    return
+  }
+  if (amountCents <= 0) {
+    message.value = '金额请填写大于 0 且最多保留两位小数的数字。'
     return
   }
   try {
@@ -157,28 +185,61 @@ function removeEntry(entry) {
       </nav>
     </header>
 
+    <section class="payments-card payments-total" aria-labelledby="payments-total-title">
+      <div>
+        <h2 id="payments-total-title">委托约定总额</h2>
+        <p>按约定币种登记总额和收款，报价功能可以稍后再使用。</p>
+      </div>
+      <form class="total-form" data-testid="payment-total-form" @submit.prevent="saveAgreedTotal">
+        <label for="payment-agreed-amount">总额</label>
+        <input
+          id="payment-agreed-amount"
+          v-model="agreedAmount"
+          data-testid="payment-agreed-amount"
+          type="text"
+          inputmode="decimal"
+          placeholder="例如 300.00"
+          required
+        />
+        <label for="payment-agreed-currency">币种</label>
+        <select id="payment-agreed-currency" v-model="agreedCurrency" data-testid="payment-agreed-currency">
+          <option value="CNY">人民币（CNY）</option>
+          <option value="USD">美元（USD）</option>
+          <option value="EUR">欧元（EUR）</option>
+          <option value="GBP">英镑（GBP）</option>
+          <option value="AUD">澳元（AUD）</option>
+          <option value="CAD">加元（CAD）</option>
+        </select>
+        <button class="payments-button" data-testid="payment-total-save" type="submit">保存总额</button>
+      </form>
+      <p v-if="totalMessage" class="payment-message" role="status">{{ totalMessage }}</p>
+    </section>
+
     <section class="payments-card payments-overview" aria-label="收款汇总">
       <div class="payments-version">
-        <label for="payment-quote-version">应收报价版本</label>
+        <label for="payment-quote-version">关联报价版本（可选）</label>
         <select id="payment-quote-version" :value="selectedVersionId" @change="selectVersion">
-          <option v-if="!versions.length" value="">还没有已生成的报价</option>
-          <option v-for="version in versions" :key="version.id" :value="version.id">第 {{ version.version }} 版 · {{ money(version.calculation.totalCents) }}</option>
+          <option value="">不关联报价</option>
+          <option v-for="version in versions" :key="version.id" :value="version.id">第 {{ version.version }} 版 · {{ money(version.calculation.totalCents, version.calculation.currency || 'CNY') }}</option>
         </select>
       </div>
-      <p v-if="!selectedVersion" class="payments-empty-quote">请先在报价编辑页生成报价版本，再开始记录收款。</p>
-      <dl v-else class="payments-summary">
-        <div><dt>应收总额</dt><dd data-testid="payments-quote-total">{{ money(summary.totalCents) }}</dd></div>
-        <div><dt>累计收款</dt><dd data-testid="payments-received-total">{{ money(summary.receivedCents) }}</dd></div>
+      <dl v-if="summary" class="payments-summary">
+        <div><dt>约定总额</dt><dd data-testid="payments-quote-total">{{ money(summary.totalCents) }}</dd></div>
+        <div><dt>已收金额</dt><dd data-testid="payments-received-total">{{ money(summary.receivedCents) }}</dd></div>
         <div><dt>累计退款</dt><dd data-testid="payments-refunded-total">{{ money(summary.refundedCents) }}</dd></div>
         <div><dt>净实收</dt><dd data-testid="payments-net-total">{{ money(summary.netReceivedCents) }}</dd></div>
-        <div class="payments-balance"><dt>{{ summary.remainingCents < 0 ? '超收金额' : '剩余款项' }}</dt><dd data-testid="payments-remaining">{{ summary.remainingCents < 0 ? `超收 ${money(summary.overpaidCents)}` : money(summary.remainingCents) }}</dd></div>
+        <div class="payments-balance"><dt>{{ summary.overpaidCents > 0 ? '超收金额' : '待收余额' }}</dt><dd data-testid="payments-remaining">{{ summary.overpaidCents > 0 ? money(summary.overpaidCents) : money(summary.remainingCents) }}</dd></div>
       </dl>
-      <p v-if="selectedVersion" class="payments-quote-note">收款汇总依据第 {{ selectedVersion.version }} 版报价，报价版本保留原始内容。此处记录已发生的收退款，不接入支付网关。</p>
+      <p v-else class="payments-empty-quote">请先填写委托约定总额，页面会根据收退款记录显示待收余额。</p>
+      <p v-if="summary" class="payments-status" :data-status="summary.status" data-testid="payments-status">{{ statusLabel }}</p>
+      <p v-if="selectedVersion" class="payments-quote-note">收款状态按委托约定总额和净实收计算。报价版本仅用于关联和打印参考明细。</p>
+      <p class="payments-quote-note">这里仅供创作者登记已发生的收退款，不接入在线支付。</p>
     </section>
 
     <section class="payments-layout">
-      <form v-if="selectedVersion" class="payments-card payment-form" @submit.prevent="saveEntry">
+      <form class="payments-card payment-form" @submit.prevent="saveEntry">
         <h2>{{ editingId ? '编辑收退款记录' : '新增收退款记录' }}</h2>
+        <p class="payment-currency-note">金额使用 {{ paymentData.currency }} 计价。</p>
         <label>款项类型
           <select v-model="form.type" data-testid="payment-type">
             <option value="deposit">定金</option>

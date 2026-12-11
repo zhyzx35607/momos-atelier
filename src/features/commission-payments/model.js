@@ -20,7 +20,7 @@ function recordFor(allPayments, projectId) {
   const record = allPayments[projectId]
   return record && typeof record === 'object' && !Array.isArray(record)
     ? record
-    : { quoteVersionId: '', records: [] }
+    : { quoteVersionId: '', totalCents: null, currency: 'CNY', records: [] }
 }
 
 function safeCents(value) {
@@ -40,10 +40,24 @@ function normalizeEntry(entry) {
   }
 }
 
+export function parsePaymentAmount(value) {
+  const amount = String(value ?? '').trim()
+  const match = amount.match(/^(\d+)(?:\.(\d{1,2}))?$/)
+  if (!match) throw new TypeError('金额最多填写两位小数')
+
+  const whole = BigInt(match[1])
+  const fraction = BigInt((match[2] || '').padEnd(2, '0'))
+  const amountCents = whole * 100n + fraction
+  if (amountCents > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('金额超出安全范围')
+  return Number(amountCents)
+}
+
 export function getPaymentData(projectId, storage = globalThis.localStorage) {
   const record = recordFor(readAll(storage), projectId)
   return {
     quoteVersionId: typeof record.quoteVersionId === 'string' ? record.quoteVersionId : '',
+    totalCents: Number.isSafeInteger(record.totalCents) && record.totalCents >= 0 ? record.totalCents : null,
+    currency: typeof record.currency === 'string' && record.currency ? record.currency : 'CNY',
     records: Array.isArray(record.records)
       ? record.records.filter(entry => entry && paymentTypes.has(entry.type) && Number.isSafeInteger(entry.amountCents) && entry.amountCents > 0).map(entry => ({
         id: typeof entry.id === 'string' ? entry.id : '',
@@ -55,6 +69,17 @@ export function getPaymentData(projectId, storage = globalThis.localStorage) {
       }))
       : [],
   }
+}
+
+export function savePaymentTotal(projectId, totalCents, currency = 'CNY', storage = globalThis.localStorage) {
+  if (!Number.isSafeInteger(totalCents) || totalCents < 0) throw new TypeError('委托总额必须是零或正数的整数分')
+  const allPayments = readAll(storage)
+  const record = recordFor(allPayments, projectId)
+  record.totalCents = totalCents
+  record.currency = String(currency || 'CNY')
+  record.records = Array.isArray(record.records) ? record.records : []
+  writeRecord(storage, allPayments, projectId, record)
+  return getPaymentData(projectId, storage)
 }
 
 export function savePaymentQuoteVersion(projectId, versionId, storage = globalThis.localStorage) {
@@ -76,6 +101,8 @@ export function savePaymentEntry(projectId, entry, storage = globalThis.localSto
   else records.splice(existingIndex, 1, normalized)
   record.records = records
   record.quoteVersionId = typeof record.quoteVersionId === 'string' ? record.quoteVersionId : ''
+  record.totalCents = Number.isSafeInteger(record.totalCents) && record.totalCents >= 0 ? record.totalCents : null
+  record.currency = typeof record.currency === 'string' && record.currency ? record.currency : 'CNY'
   writeRecord(storage, allPayments, projectId, record)
   return { ...normalized }
 }
@@ -92,8 +119,14 @@ export function deletePaymentEntry(projectId, entryId, storage = globalThis.loca
   return true
 }
 
-export function calculatePaymentSummary(quoteVersion, records = []) {
-  const totalCents = safeCents(quoteVersion?.calculation?.totalCents)
+function getTotalCents(value) {
+  if (Number.isSafeInteger(value) && value >= 0) return value
+  if (Number.isSafeInteger(value?.totalCents) && value.totalCents >= 0) return value.totalCents
+  return safeCents(value?.calculation?.totalCents)
+}
+
+export function calculatePaymentSummary(total, records = []) {
+  const totalCents = getTotalCents(total)
   let receivedCents = 0
   let refundedCents = 0
 
@@ -107,13 +140,20 @@ export function calculatePaymentSummary(quoteVersion, records = []) {
   }
 
   const netReceivedCents = receivedCents - refundedCents
-  const remainingCents = totalCents - netReceivedCents
+  const balanceDifferenceCents = totalCents - netReceivedCents
+  if (!Number.isSafeInteger(balanceDifferenceCents)) {
+    throw new RangeError('收款余额超出安全整数范围')
+  }
+  const remainingCents = Math.max(0, balanceDifferenceCents)
+  const overpaidCents = Math.max(0, -balanceDifferenceCents)
+  const status = remainingCents === 0 ? 'paid' : netReceivedCents <= 0 ? 'unpaid' : 'partial'
   return {
     totalCents,
     receivedCents,
     refundedCents,
     netReceivedCents,
     remainingCents,
-    overpaidCents: Math.max(0, -remainingCents),
+    overpaidCents,
+    status,
   }
 }
