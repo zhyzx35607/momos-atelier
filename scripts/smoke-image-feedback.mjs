@@ -181,6 +181,7 @@ try {
   await expect(unpublishedClientPage.getByText('This gallery is not available')).toBeVisible()
   await expect(unpublishedClientPage.getByTestId('revision-pin-board')).toHaveCount(0)
   await unpublishedClientPage.close()
+  await deliveryEditor.getByTestId('delivery-file-final').check()
   await deliveryEditor.getByTestId('delivery-publish').click()
   await expect(deliveryEditor.getByRole('status')).toContainText(/saved in this browser|published/i)
   const deliveryShareLink = await deliveryEditor.getByTestId('delivery-share-link').inputValue()

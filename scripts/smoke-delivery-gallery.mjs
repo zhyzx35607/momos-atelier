@@ -177,6 +177,7 @@ try {
   assert.match(await preview.innerText(), /Personal use only/)
 
   await creatorPage.goto(`${baseUrl}#/delivery-editor/${briefId}`)
+  await creatorPage.getByTestId('delivery-file-final').check()
   await creatorPage.getByTestId('delivery-publish').click()
   const shareLink = creatorPage.getByTestId('delivery-share-link')
   await shareLink.waitFor({ state: 'visible' })

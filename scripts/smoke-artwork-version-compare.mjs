@@ -186,8 +186,9 @@ try {
   await page.waitForURL(/#\/delivery-editor\/[^/?]+$/)
   const editor = page.getByTestId('delivery-editor')
   await editor.getByTestId('delivery-load-example').click()
+  await editor.getByTestId('delivery-file-final').check()
   await editor.getByTestId('delivery-publish').click()
-  await expect(editor.getByRole('status')).toContainText('ready to share')
+  await expect(editor.getByRole('status')).toContainText(/saved in this browser|published/i)
   const deliveryLink = await editor.getByTestId('delivery-share-link').inputValue()
 
   await clientPage.goto(deliveryLink)
