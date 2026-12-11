@@ -71,6 +71,7 @@ function printQuote() {
       </header>
 
       <section class="quote-client" aria-label="委托与客户信息">
+        <div><span>创作者</span><strong>饿饿的云端画室</strong></div>
         <div><span>客户</span><strong>{{ brief.clientName || brief.name || '未填写姓名' }}</strong></div>
         <div v-if="brief.email"><span>联系邮箱</span><strong>{{ brief.email }}</strong></div>
         <div><span>委托项目</span><strong>{{ artworkLabel(brief.artworkType) }}</strong></div>
@@ -131,7 +132,7 @@ function printQuote() {
 .quote-header h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: .06em; }
 .quote-number { display: grid; gap: .2rem; min-width: 8rem; text-align: right; color: #70636a; font-size: .85rem; }
 .quote-number strong { color: #30272c; font-size: 1.1rem; }
-.quote-client { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; padding: 1.5rem 0; }
+.quote-client { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1.25rem; padding: 1.5rem 0; }
 .quote-client div { display: grid; gap: .3rem; min-width: 0; }
 .quote-client span, .quote-brief span { color: #887982; font-size: .8rem; font-weight: 800; }
 .quote-client strong { overflow-wrap: anywhere; }

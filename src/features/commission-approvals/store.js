@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { getQuoteVersion } from '../commission-quotes/model.js'
+import { confirmQuoteVersion, getQuoteVersion } from '../commission-quotes/model.js'
 
 export const COMMISSION_APPROVALS_KEY = 'momo-commission-approvals-v1'
 
@@ -153,15 +153,16 @@ export function submitApproval(token, decision, note = '', storage = globalThis.
   const changeRequest = String(note).trim()
   if (decision === 'change-requested' && !changeRequest) return null
   const updated = { ...current, status: decision, decisionAt: now(), changeRequest: decision === 'change-requested' ? changeRequest : '' }
-  const next = records(storage).map(record => record.token === current.token ? updated : record)
-  return persist(next, storage) ? updated : null
+  return saveApproval(updated, storage)
 }
 
 export function saveApproval(value, storage = globalThis.localStorage) {
   const approval = normalizeApproval(value)
   if (!approval) return null
   const next = [approval, ...records(storage).filter(record => record.token !== approval.token)]
-  return persist(next, storage) ? approval : null
+  if (!persist(next, storage)) return null
+  if (approval.status === 'approved') confirmQuoteVersion(approval.briefId, approval.quoteVersion.id, storage)
+  return approval
 }
 
 export function removeApproval(token, storage = globalThis.localStorage) {

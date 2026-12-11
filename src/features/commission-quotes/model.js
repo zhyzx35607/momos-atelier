@@ -71,7 +71,9 @@ function readAll(storage) {
 
 function recordFor(allQuotes, projectId) {
   const record = allQuotes[projectId]
-  return record && typeof record === 'object' ? record : { draft: emptyQuoteDraft(), versions: [] }
+  return record && typeof record === 'object'
+    ? { ...record, versions: Array.isArray(record.versions) ? record.versions : [] }
+    : { draft: emptyQuoteDraft(), versions: [], confirmedVersionId: null }
 }
 
 function writeRecord(storage, allQuotes, projectId, record) {
@@ -93,8 +95,13 @@ export function saveQuoteDraft(projectId, draft, storage = globalThis.localStora
 }
 
 export function getQuoteVersions(projectId, storage = globalThis.localStorage) {
-  const versions = recordFor(readAll(storage), projectId).versions
-  return Array.isArray(versions) ? structuredClone(versions) : []
+  const record = recordFor(readAll(storage), projectId)
+  return structuredClone(record.versions.map(version => ({
+    ...version,
+    status: version.id === record.confirmedVersionId || version.status === 'confirmed'
+      ? 'confirmed'
+      : version.status || 'pending',
+  })))
 }
 
 export function generateQuoteVersion(projectId, draft, storage = globalThis.localStorage) {
@@ -106,6 +113,7 @@ export function generateQuoteVersion(projectId, draft, storage = globalThis.loca
     id: `quote-${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${versions.length + 1}`}`,
     version: versions.length + 1,
     createdAt: new Date().toISOString(),
+    status: 'pending',
     draft: normalized,
     calculation: calculateQuote(normalized),
   }
@@ -113,6 +121,31 @@ export function generateQuoteVersion(projectId, draft, storage = globalThis.loca
   record.versions = [...versions, version]
   writeRecord(storage, allQuotes, projectId, record)
   return structuredClone(version)
+}
+
+export function confirmQuoteVersion(projectId, versionId, storage = globalThis.localStorage) {
+  const allQuotes = readAll(storage)
+  const record = recordFor(allQuotes, projectId)
+  const selected = record.versions.find(version => version.id === versionId)
+  if (!selected) return null
+
+  const confirmedAt = selected.status === 'confirmed' ? selected.confirmedAt || new Date().toISOString() : new Date().toISOString()
+  record.versions = record.versions.map(version => {
+    if (version.id === versionId) return { ...version, status: 'confirmed', confirmedAt }
+    if (version.id === record.confirmedVersionId || version.status === 'confirmed') return { ...version, status: 'replaced' }
+    return version
+  })
+  record.confirmedVersionId = versionId
+  writeRecord(storage, allQuotes, projectId, record)
+  return structuredClone(record.versions.find(version => version.id === versionId))
+}
+
+export function getConfirmedQuote(projectId, storage = globalThis.localStorage) {
+  const record = recordFor(readAll(storage), projectId)
+  const confirmed = record.versions.find(version => version.id === record.confirmedVersionId)
+    || [...record.versions].reverse().find(version => version.status === 'confirmed')
+  if (!confirmed) return null
+  return structuredClone({ ...confirmed, status: 'confirmed' })
 }
 
 export function getQuoteVersion(projectId, versionId, storage = globalThis.localStorage) {

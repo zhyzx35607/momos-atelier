@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   amountToCents,
   calculateQuote,
+  confirmQuoteVersion,
   generateQuoteVersion,
+  getConfirmedQuote,
   getQuoteVersion,
   getQuoteVersions,
   loadQuoteDraft,
@@ -69,5 +71,27 @@ describe('commission quote model', () => {
       calculation: { totalCents: 11000, depositCents: 3000, balanceCents: 8000 },
     })
     expect(JSON.parse(localStorage.getItem(quoteStorageKey))['commission-demo'].versions[0].draft.note).toBe('三日内确认')
+  })
+
+  it('keeps generated quotes pending until a version is confirmed and returns the current confirmed amount', () => {
+    const first = generateQuoteVersion('commission-confirmation', {
+      items: [{ id: 'sketch', name: '草图', quantity: 1, unitPriceCents: 10000 }],
+    })
+    expect(first.status).toBe('pending')
+    expect(getConfirmedQuote('commission-confirmation')).toBeNull()
+
+    const confirmed = confirmQuoteVersion('commission-confirmation', first.id)
+    expect(confirmed).toMatchObject({ status: 'confirmed', calculation: { totalCents: 10000 } })
+    expect(getConfirmedQuote('commission-confirmation')).toMatchObject({ id: first.id, status: 'confirmed' })
+
+    const second = generateQuoteVersion('commission-confirmation', {
+      items: [{ id: 'sketch', name: '草图', quantity: 1, unitPriceCents: 12000 }],
+    })
+    expect(getConfirmedQuote('commission-confirmation').id).toBe(first.id)
+    confirmQuoteVersion('commission-confirmation', second.id)
+
+    expect(getQuoteVersions('commission-confirmation').map(({ status }) => status)).toEqual(['replaced', 'confirmed'])
+    expect(getConfirmedQuote('commission-confirmation').calculation.totalCents).toBe(12000)
+    expect(confirmQuoteVersion('commission-confirmation', 'missing-version')).toBeNull()
   })
 })

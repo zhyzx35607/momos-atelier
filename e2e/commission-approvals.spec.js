@@ -51,4 +51,8 @@ test('客户可查看选定方案和报价版本并提交修改意见，委托�
   const confirmedManager = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
   await expect(confirmedManager.locator('.approval-status')).toContainText('客户已确认')
   await expect(confirmedManager.locator('.approval-history')).toContainText('客户提出修改')
+  await expect(confirmedManager.locator('[data-testid^="confirmed-quote-"]')).toContainText('¥1,280.00')
+  await page.reload()
+  const refreshedManager = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
+  await expect(refreshedManager.locator('[data-testid^="confirmed-quote-"]')).toContainText('¥1,280.00')
 })

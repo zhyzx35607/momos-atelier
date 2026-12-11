@@ -4,10 +4,11 @@ import { RouterLink } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import CommissionApprovalManager from '../commission-approvals/CommissionApprovalManager.vue'
+import { COMMISSION_APPROVALS_KEY, getApprovalsByBrief } from '../commission-approvals/store.js'
 import CommissionStages from '../commission-milestones/CommissionStages.vue'
 import ProofGallerySummary from '../client-proof-gallery/ProofGallerySummary.vue'
 import { getPortal } from '../client-portal/store.js'
-import { getQuoteVersions } from '../commission-quotes/model.js'
+import { getConfirmedQuote, getQuoteVersions, quoteStorageKey } from '../commission-quotes/model.js'
 import { getInvoice } from '../commission-invoice/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
@@ -29,6 +30,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['status-change', 'send-quote', 'save-milestones', 'save-project-stages', 'save-delivery-date'])
 const portalRefresh = ref(0)
+const quoteRefresh = ref(0)
 const feedbackRefresh = ref(0)
 const clientFeedbackRefresh = ref(0)
 const remoteDeliveryFeedback = ref(new Map())
@@ -67,7 +69,19 @@ const visibleBriefs = computed(() => {
     return deliverySort.value === 'asc' ? leftDays - rightDays : rightDays - leftDays
   })
 })
-const latestQuotes = computed(() => new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null])))
+const latestQuotes = computed(() => {
+  quoteRefresh.value
+  return new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null]))
+})
+const confirmedQuotes = computed(() => new Map(props.briefs.map(brief => {
+  quoteRefresh.value
+  const confirmed = getConfirmedQuote(brief.id)
+  if (confirmed) return [brief.id, { quoteVersion: confirmed }]
+  const approved = getApprovalsByBrief(brief.id)
+    .filter(approval => approval.status === 'approved')
+    .sort((left, right) => new Date(right.decisionAt).getTime() - new Date(left.decisionAt).getTime())[0] || null
+  return [brief.id, approved]
+})))
 const deliveryFeedbackByBrief = computed(() => {
   feedbackRefresh.value
   return new Map(props.briefs.map(brief => [
@@ -106,6 +120,11 @@ function refreshClientFeedback(event) {
   clientFeedbackRefresh.value += 1
 }
 
+function refreshQuotes(event) {
+  if (event?.type === 'storage' && event.key && event.key !== quoteStorageKey && event.key !== COMMISSION_APPROVALS_KEY) return
+  quoteRefresh.value += 1
+}
+
 function openClientFeedbackCount(briefId) {
   clientFeedbackRefresh.value
   return countOpenClientFeedback(briefId)
@@ -116,6 +135,8 @@ onMounted(() => {
   window.addEventListener('focus', refreshDeliveryFeedback)
   window.addEventListener('storage', refreshClientFeedback)
   window.addEventListener('focus', refreshClientFeedback)
+  window.addEventListener('storage', refreshQuotes)
+  window.addEventListener('focus', refreshQuotes)
   void refreshDeliveryFeedback()
   feedbackTimer = window.setInterval(() => void refreshDeliveryFeedback(), 5000)
 })
@@ -125,6 +146,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', refreshDeliveryFeedback)
   window.removeEventListener('storage', refreshClientFeedback)
   window.removeEventListener('focus', refreshClientFeedback)
+  window.removeEventListener('storage', refreshQuotes)
+  window.removeEventListener('focus', refreshQuotes)
   window.clearInterval(feedbackTimer)
 })
 
@@ -637,6 +660,10 @@ onBeforeUnmount(() => {
                 <span>{{ line.label }}</span><span>{{ formatMoney(line.amount, brief.estimate.currency || 'USD') }}</span>
               </li>
             </ul>
+          </div>
+          <div v-if="confirmedQuotes.get(brief.id)" class="brief-confirmed-quote" :data-testid="`confirmed-quote-${brief.id}`">
+            <span>{{ tr('客户已确认报价', 'Client-approved quote', '依頼者が確認した見積もり') }}</span>
+            <strong>{{ formatMoney(confirmedQuotes.get(brief.id).quoteVersion.calculation.totalCents / 100, confirmedQuotes.get(brief.id).quoteVersion.calculation.currency) }}</strong>
           </div>
           <label class="status-control">
             <span>{{ tr('更新进度', 'Update status', 'ステータスを更新') }}</span>

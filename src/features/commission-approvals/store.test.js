@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generateQuoteVersion, quoteStorageKey } from '../commission-quotes/model.js'
+import { generateQuoteVersion, getConfirmedQuote, quoteStorageKey } from '../commission-quotes/model.js'
 import { createApproval, getApprovalByToken, submitApproval } from './store.js'
 
 function memoryStorage() {
@@ -57,5 +57,22 @@ describe('commission approval snapshots', () => {
       changeRequest: '请把背景改成室内。',
     })
     expect(getApprovalByToken(approval.token, storage).changeRequest).toBe('请把背景改成室内。')
+  })
+
+  it('confirms the approved quote version in the project quote record', () => {
+    const storage = memoryStorage()
+    const version = generateQuoteVersion('commission-approved', {
+      items: [{ id: 'illustration', name: '角色插画', quantity: 1, unitPriceCents: 128000 }],
+    }, storage)
+    const approval = createApproval({ id: 'commission-approved', clientName: '小满' }, {
+      title: '角色插画方案', description: '客户确认版方案说明。', quoteVersionId: version.id,
+    }, storage)
+
+    expect(submitApproval(approval.token, 'approved', '', storage)).toMatchObject({ status: 'approved' })
+    expect(getConfirmedQuote('commission-approved', storage)).toMatchObject({
+      id: version.id,
+      status: 'confirmed',
+      calculation: { totalCents: 128000 },
+    })
   })
 })
