@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { request } from 'node:http'
 import { mkdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -156,9 +157,52 @@ try {
   assert.equal(feedback.feedback.submissions.length, 2)
   assert.equal('gallery' in feedback, false, 'Feedback polling omits gallery file data')
 
+  const readOnlyGallery = {
+    ...gallery,
+    clientName: '小满',
+    deliveryDate: '2026-12-11',
+    quoteInfo: '已确认报价：人民币 1,200 元',
+    readOnly: true,
+  }
+  const delayedFeedback = request(`${shareUrl}/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Expect: '100-continue' },
+  })
+  const delayedResponse = new Promise((resolveResponse, reject) => {
+    delayedFeedback.once('response', resolveResponse)
+    delayedFeedback.once('error', reject)
+  })
+  await new Promise((resolveContinue, reject) => {
+    delayedFeedback.once('continue', resolveContinue)
+    delayedFeedback.once('error', reject)
+    delayedFeedback.flushHeaders()
+  })
+  const readOnlyResponse = await fetch(shareUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Delivery-Editor-Key': editorKey },
+    body: JSON.stringify(readOnlyGallery),
+  })
+  assert.equal(readOnlyResponse.status, 200)
+  delayedFeedback.end(JSON.stringify({ decision: 'approved', feedback: '不应写入' }))
+  const rejectedDelayedResponse = await delayedResponse
+  rejectedDelayedResponse.resume()
+  assert.equal(rejectedDelayedResponse.statusCode, 403, 'Enabling read-only access also rejects in-flight client writes')
+  const restoredGallery = (await (await fetch(shareUrl)).json()).delivery.gallery
+  for (const field of ['clientName', 'deliveryDate', 'quoteInfo', 'readOnly']) {
+    assert.equal(restoredGallery[field], readOnlyGallery[field], `Shared gallery retains ${field}`)
+  }
+  const readOnlyFeedbackResponse = await fetch(`${shareUrl}/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision: 'approved', feedback: '不应写入' }),
+  })
+  assert.equal(readOnlyFeedbackResponse.status, 403, 'A read-only delivery rejects client writes')
+  const unchanged = (await (await fetch(shareUrl)).json()).delivery
+  assert.equal(unchanged.submissions.length, 2, 'Rejected client writes leave the delivery unchanged')
+
   const unknownResponse = await fetch(`${baseUrl}/api/deliveries/${'0'.repeat(64)}`)
   assert.equal(unknownResponse.status, 404)
-  process.stdout.write('Delivery gallery API smoke passed: create, share, update, revision feedback, approval, and feedback polling.\n')
+  process.stdout.write('Delivery gallery API smoke passed: create, share, update, metadata, read-only access, and legacy feedback.\n')
 } finally {
   server.kill('SIGTERM')
   rmSync(temporaryDirectory, { recursive: true, force: true })

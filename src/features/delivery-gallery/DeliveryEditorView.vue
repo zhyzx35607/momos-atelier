@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { addProjectFiles, getDelivery, getProjectFiles, saveDelivery } from './store.js'
+import { getQuoteVersions } from '../commission-quotes/model.js'
 import { createSharedDelivery, sharedDeliveryGalleryEnabled, SHARED_DELIVERY_MAX_REQUEST_BYTES, updateSharedDelivery } from '../client-delivery-gallery/api.js'
 import WatermarkedPreviewDialog from '../watermarked-previews/WatermarkedPreviewDialog.vue'
 import { tr } from '../../i18n.js'
@@ -12,6 +13,9 @@ const router = useRouter()
 const projectId = String(route.params.id ?? '')
 const project = computed(() => briefs.find((brief) => brief.id === projectId) ?? null)
 const availableFiles = ref(getProjectFiles(projectId))
+const quoteVersions = ref(getQuoteVersions(projectId))
+const confirmedQuoteVersions = computed(() => quoteVersions.value.filter((version) => version.status === 'confirmed'))
+const selectedQuoteVersionId = ref('')
 const savedDelivery = getDelivery(projectId)
 const delivery = ref(savedDelivery || {
   projectId,
@@ -19,6 +23,10 @@ const delivery = ref(savedDelivery || {
     ? tr(`${project.value.clientName}的作品交付`, `${project.value.clientName}’s artwork`, `${project.value.clientName} の作品納品`)
     : '',
   note: '',
+  clientName: project.value?.clientName || '',
+  deliveryDate: localDateString(),
+  quoteInfo: '',
+  readOnly: true,
   deliverables: [],
   published: false,
 })
@@ -42,6 +50,27 @@ const previewDialogOpen = ref(false)
 
 function saveDraft() {
   delivery.value = saveDelivery({ ...delivery.value, projectId })
+}
+
+function localDateString(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function formatQuote(version) {
+  const amount = Number(version.calculation?.totalCents)
+  const currency = version.calculation?.currency || version.draft?.currency || 'CNY'
+  if (!Number.isFinite(amount)) return ''
+  const formatted = new Intl.NumberFormat('zh-CN', { style: 'currency', currency }).format(amount / 100)
+  return tr(`已确认报价（第 ${version.version} 版）：${formatted}`, `Confirmed quote (version ${version.version}): ${formatted}`, `確認済みの見積もり（第 ${version.version} 版）：${formatted}`)
+}
+
+function applyQuoteVersion() {
+  const selected = confirmedQuoteVersions.value.find((version) => version.id === selectedQuoteVersionId.value)
+  delivery.value = { ...delivery.value, quoteInfo: selected ? formatQuote(selected) : '' }
+  saveDraft()
 }
 
 function galleryPayload() {
@@ -223,11 +252,33 @@ async function copyLink() {
         <span>{{ tr('画廊标题', 'Gallery title', 'ギャラリーのタイトル') }}</span>
         <input v-model="delivery.title" data-testid="delivery-title" maxlength="100" @input="saveDraft" />
       </label>
+      <label class="delivery-client-field">
+        <span>{{ tr('客户称呼', 'Client name', 'クライアント名') }}</span>
+        <input v-model="delivery.clientName" data-testid="delivery-client-name" maxlength="80" :placeholder="project.clientName" @input="saveDraft" />
+      </label>
+      <label class="delivery-date-field">
+        <span>{{ tr('交付日期', 'Delivery date', '納品日') }}</span>
+        <input v-model="delivery.deliveryDate" data-testid="delivery-date" type="date" @input="saveDraft" />
+      </label>
+      <div class="delivery-quote-field">
+        <label v-if="confirmedQuoteVersions.length" for="delivery-quote-version">{{ tr('引用已确认报价', 'Use a confirmed quote', '確認済みの見積もりを使用') }}</label>
+        <select v-if="confirmedQuoteVersions.length" id="delivery-quote-version" v-model="selectedQuoteVersionId" data-testid="delivery-quote-version" @change="applyQuoteVersion">
+          <option value="">{{ tr('手动填写报价信息', 'Enter quote information manually', '見積もり情報を手入力する') }}</option>
+          <option v-for="version in confirmedQuoteVersions" :key="version.id" :value="version.id">
+            {{ formatQuote(version) }}
+          </option>
+        </select>
+        <label for="delivery-quote-info">{{ tr('报价信息（可选）', 'Quote information (optional)', '見積もり情報（任意）') }}</label>
+        <textarea id="delivery-quote-info" v-model="delivery.quoteInfo" data-testid="delivery-quote-info" rows="2" maxlength="600" :placeholder="tr('可选：填写报价或付款说明。', 'Optional: add the agreed price or payment details.', '任意：合意した金額や支払い情報を記入します。')" @input="saveDraft"></textarea>
+      </div>
       <label class="delivery-note-field">
         <span>{{ tr('给客户的交付说明', 'Delivery note for the client', 'クライアントへの納品メモ') }}</span>
         <textarea v-model="delivery.note" data-testid="delivery-note" rows="3" maxlength="1200" :placeholder="tr('添加使用范围、致谢或文件提示。', 'Add usage terms, a thank-you, or file guidance.', '用途、感謝の言葉、ファイルの説明を追加します。')" @input="saveDraft"></textarea>
       </label>
     </section>
+    <p v-if="delivery.readOnly" class="delivery-readonly-summary" data-testid="delivery-readonly-summary">
+      {{ tr('发布后客户可浏览和下载文件，但无法修改画廊内容；你可随时回到这里调整并更新。', 'Clients can view and download files after publishing, but cannot change the gallery. Return here anytime to update it.', '公開後、クライアントはファイルを閲覧・ダウンロードできますが、ギャラリーは編集できません。いつでもここで更新できます。') }}
+    </p>
 
     <div class="delivery-layout">
       <section class="delivery-files clay-card" aria-labelledby="available-files-heading">
@@ -353,8 +404,10 @@ async function copyLink() {
 .delivery-project { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .75fr); gap: 1rem; align-items: end; }
 .delivery-project h2 { margin: .32rem 0 0; font-size: 1.15rem; }
 .delivery-note-field { grid-column: 1 / -1; }
-.delivery-title-field, .delivery-note-field, .deliverable-edit-content label, .delivery-share-controls label { display: grid; gap: .35rem; color: var(--c-muted); font-size: .79rem; font-weight: 850; }
-.delivery-editor input:not([type="checkbox"]), .delivery-editor textarea { width: 100%; min-width: 0; padding: .65rem .75rem; border: 1px solid var(--c-line); border-radius: 11px; outline-color: var(--c-primary); background: var(--c-bg); color: var(--c-text); font: inherit; font-weight: 600; }
+.delivery-readonly-summary { margin: 0 0 1rem; padding: .85rem 1rem; border-radius: 14px; background: var(--c-secondary-soft); color: var(--c-text); font-size: .84rem; line-height: 1.5; }
+.delivery-title-field, .delivery-client-field, .delivery-date-field, .delivery-note-field, .delivery-quote-field, .deliverable-edit-content label, .delivery-share-controls label { display: grid; gap: .35rem; color: var(--c-muted); font-size: .79rem; font-weight: 850; }
+.delivery-quote-field { grid-column: 1 / -1; }
+.delivery-editor input:not([type="checkbox"]), .delivery-editor textarea, .delivery-editor select { width: 100%; min-width: 0; padding: .65rem .75rem; border: 1px solid var(--c-line); border-radius: 11px; outline-color: var(--c-primary); background: var(--c-bg); color: var(--c-text); font: inherit; font-weight: 600; }
 .delivery-editor textarea { resize: vertical; }
 .delivery-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; }
 .delivery-files, .selected-deliverables { min-width: 0; }

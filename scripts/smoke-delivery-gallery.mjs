@@ -10,10 +10,12 @@ import { chromium } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const examplePath = fileURLToPath(new URL('../public/artwork-delivery-example.svg', import.meta.url))
+const excludedPath = fileURLToPath(new URL('../public/artwork-review-example.svg', import.meta.url))
 const exampleBytes = await readFile(examplePath)
-const briefId = 'commission-delivery-smoke'
-const changeNote = 'Please brighten the window lights before final approval.'
-const approvalNote = 'The finished artwork looks good. I approve the final delivery.'
+let briefId
+const clientName = '月光画室客户'
+const deliveryDate = '2026-12-11'
+const quoteInfo = '已确认报价：人民币 1,280 元，尾款已结清。'
 
 function suppliedAppUrl() {
   const argumentIndex = process.argv.indexOf('--base-url')
@@ -118,55 +120,61 @@ const appProcess = supplied ? null : spawn(process.execPath, [
   stdio: 'inherit',
 })
 let browser
+let clientBrowser
 
 try {
-  browser = await chromium.launch({
+  const browserOptions = {
     headless: true,
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--no-sandbox'],
-  })
+  }
+  ;[browser, clientBrowser] = await Promise.all([chromium.launch(browserOptions), chromium.launch(browserOptions)])
   await waitFor(`${apiBaseUrl}/health`, { API: apiProcess }, 'API')
   await waitFor(baseUrl, { Vite: appProcess }, 'Vite')
 
   const creatorContext = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } })
-  const clientContext = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } })
-  await creatorContext.addInitScript((id) => {
-    const key = 'momo-commission-briefs-v1'
-    const existing = JSON.parse(localStorage.getItem(key) || '[]')
-    const brief = {
-      id,
-      clientName: 'Delivery smoke client',
-      email: '',
-      idea: 'A moonlit studio window illustration.',
-      artworkType: 'Illustration',
-      size: 'Square',
-      usage: 'Personal',
-      deadline: '',
-      status: 'accepted',
-      createdAt: new Date().toISOString(),
-    }
-    localStorage.setItem(key, JSON.stringify([brief, ...existing.filter((item) => item.id !== id)]))
-  }, briefId)
+  const clientContext = await clientBrowser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } })
 
   const creatorPage = await creatorContext.newPage()
-  await creatorPage.goto(`${baseUrl}#/commission-inbox`)
+  await creatorPage.goto(`${baseUrl}#/commission`)
   await creatorPage.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await creatorPage.getByTestId('commission-name').fill('交付画廊冒烟客户')
+  await creatorPage.getByTestId('commission-email').fill('delivery@example.test')
+  await creatorPage.getByTestId('commission-idea').fill('请绘制一幅月光下的画室窗景插画，交付个人收藏使用的最终原图。')
+  await creatorPage.getByTestId('submit-commission').click()
+  await creatorPage.getByRole('status').filter({ hasText: /Saved to the studio inbox/ }).waitFor({ state: 'visible' })
+  await creatorPage.goto(`${baseUrl}#/commission-inbox`)
+  const brief = creatorPage.getByTestId('commission-inbox-item').filter({ hasText: '交付画廊冒烟客户' })
+  const editorLink = brief.locator('[data-testid^="delivery-editor-"]')
+  await editorLink.waitFor({ state: 'visible' })
+  briefId = (await editorLink.getAttribute('href')).split('/').at(-1)
+  await brief.getByTestId(`inbox-status-${briefId}`).selectOption('accepted')
   await creatorPage.getByTestId('inbox-filter-accepted').click()
   await creatorPage.getByTestId(`delivery-editor-${briefId}`).click()
   await creatorPage.getByTestId('delivery-editor').waitFor({ state: 'visible' })
+  assert.match(await creatorPage.locator('.selected-deliverables').innerText(), /Select files from the project library/)
+  assert.equal(await creatorPage.getByTestId('delivery-preview').isDisabled(), true, 'An empty collection explains how to choose files and cannot be previewed')
+  assert.equal(await creatorPage.getByTestId('delivery-publish').isDisabled(), true, 'An empty collection cannot be published')
 
-  await creatorPage.goto(`${baseUrl}#/delivery-editor/${briefId}`)
-
-  await creatorPage.getByTestId('delivery-upload-input').setInputFiles(examplePath)
-  const fileSelect = creatorPage.getByTestId('delivery-file-select')
+  await creatorPage.getByTestId('delivery-upload-input').setInputFiles([examplePath, excludedPath])
+  const fileSelect = creatorPage.locator('.available-file').filter({ hasText: 'artwork-delivery-example.svg' }).getByTestId('delivery-file-select')
   await fileSelect.waitFor({ state: 'visible' })
   await fileSelect.check()
+  const fileCards = creatorPage.locator('.deliverable-edit-card')
+  await fileCards.filter({ hasText: 'artwork-review-example.svg' }).getByRole('button', { name: 'Move up', exact: true }).click()
+  assert.match(await fileCards.first().innerText(), /artwork-review-example\.svg/, 'The creator can reorder selected artwork')
+  await fileCards.filter({ hasText: 'artwork-delivery-example.svg' }).getByRole('button', { name: 'Move up', exact: true }).click()
+  assert.match(await fileCards.first().innerText(), /artwork-delivery-example\.svg/, 'The selected order can be adjusted again')
+  await creatorPage.locator('.available-file').filter({ hasText: 'artwork-review-example.svg' }).getByTestId('delivery-file-select').uncheck()
   await creatorPage.setViewportSize({ width: 390, height: 844 })
   const editorOverflows = await creatorPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
   assert.equal(editorOverflows, false, 'The editor fits a mobile viewport without horizontal scrolling')
   await creatorPage.setViewportSize({ width: 1440, height: 900 })
 
   await creatorPage.getByTestId('delivery-title').fill('Moonlit studio delivery')
+  await creatorPage.getByTestId('delivery-client-name').fill(clientName)
+  await creatorPage.getByTestId('delivery-date').fill(deliveryDate)
+  await creatorPage.getByTestId('delivery-quote-info').fill(quoteInfo)
   await creatorPage.getByTestId('delivery-note').fill('A finished illustration prepared for personal use.')
   await creatorPage.getByTestId('delivery-file-title').fill('Moonlit studio window')
   await creatorPage.getByTestId('delivery-file-note').fill('Personal use only. Please keep the artwork credit attached.')
@@ -175,6 +183,8 @@ try {
   await preview.waitFor({ state: 'visible' })
   assert.match(await preview.innerText(), /Moonlit studio window/)
   assert.match(await preview.innerText(), /Personal use only/)
+  assert.equal(await preview.getByTestId('delivery-item-filename').count(), 1, 'The preview includes only the selected artwork')
+  assert.equal((await preview.innerText()).includes('artwork-review-example.svg'), false, 'An unselected file is absent from the preview')
 
   await creatorPage.goto(`${baseUrl}#/delivery-editor/${briefId}`)
   await creatorPage.getByTestId('delivery-file-final').check()
@@ -184,14 +194,18 @@ try {
   const shareUrl = await shareLink.inputValue()
   assert.match(shareUrl, /#\/delivery\/[^?]+\?token=[a-f0-9]{64}/, 'Publishing creates a tokenized client gallery link')
   assert.equal(shareUrl.includes('editorKey'), false, 'The creator key is never placed in the share URL')
+  await creatorContext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseUrl).origin })
+  await creatorPage.getByRole('button', { name: 'Copy link', exact: true }).click()
+  await creatorPage.getByRole('status').filter({ hasText: 'Gallery link copied.' }).waitFor({ state: 'visible' })
+  assert.equal(await creatorPage.evaluate(() => navigator.clipboard.readText()), shareUrl, 'Copy link places the generated client URL on the clipboard')
 
   const editorToken = new URLSearchParams(shareUrl.split('?')[1] || '').get('token')
   assert.ok(editorToken, 'The URL includes a public share token')
-  const editorKeyState = await creatorPage.evaluate(() => {
+  const editorKeyState = await creatorPage.evaluate((id) => {
     const raw = localStorage.getItem('momo-deliveries-v1') || '{}'
     const records = JSON.parse(raw)
-    return records['commission-delivery-smoke']?.editorKey || ''
-  })
+    return records[id]?.editorKey || ''
+  }, briefId)
   assert.match(editorKeyState, /^[a-f0-9]{64}$/, 'The creator keeps a separate key for gallery updates')
 
   await creatorPage.getByTestId('delivery-title').fill('Moonlit studio final delivery')
@@ -208,57 +222,58 @@ try {
   assert.match(await gallery.innerText(), /Moonlit studio window/)
   assert.match(await gallery.innerText(), /artwork-delivery-example\.svg/)
   assert.match(await gallery.innerText(), /Personal use only/)
+  assert.match(await gallery.innerText(), new RegExp(clientName))
+  assert.match(await gallery.innerText(), new RegExp(quoteInfo))
+  assert.equal(await gallery.locator(`time[datetime="${deliveryDate}"]`).count(), 1, 'The delivery date reaches the independent client browser')
   assert.match(await gallery.innerText(), /\d+(?:\.\d+)?\s?(?:B|KB|MB)/)
-  assert.ok(await gallery.locator('img').count(), 'The client view includes an image preview')
+  assert.equal(await gallery.getByTestId('delivery-item-filename').count(), 1, 'The client sees only the selected artwork')
+  assert.equal((await gallery.innerText()).includes('artwork-review-example.svg'), false, 'An unselected file is absent from the client gallery')
+  await gallery.locator('img').first().waitFor({ state: 'visible' })
+  assert.ok(await gallery.locator('img').first().evaluate((image) => image.complete && image.naturalWidth > 0), 'The client preview loads the uploaded image')
+  await clientPage.getByTestId('delivery-image-preview').first().click()
+  const imageDialog = clientPage.getByTestId('delivery-image-dialog')
+  await imageDialog.waitFor({ state: 'visible' })
+  assert.ok(await imageDialog.locator('img').evaluate((image) => image.complete && image.naturalWidth > 0), 'The large image preview loads the artwork')
+  await clientPage.getByTestId('delivery-image-close').click()
+  await imageDialog.waitFor({ state: 'hidden' })
+  assert.equal(await clientPage.getByTestId('delivery-feedback').count(), 0, 'Read-only delivery hides client feedback controls')
+  assert.equal(await clientPage.getByTestId('client-shortlist').count(), 0, 'Read-only delivery hides shortlist controls')
+  assert.equal(await clientPage.getByTestId('client-revision-review').count(), 0, 'Read-only delivery hides revision entry points')
+  await clientPage.reload({ waitUntil: 'domcontentloaded' })
+  await gallery.waitFor({ state: 'visible' })
+  assert.match(await gallery.innerText(), /Moonlit studio final delivery/)
+  assert.match(await gallery.innerText(), /Personal use only/)
+  assert.match(await gallery.innerText(), new RegExp(clientName))
+  assert.match(await gallery.innerText(), new RegExp(quoteInfo))
+  assert.equal(await gallery.locator(`time[datetime="${deliveryDate}"]`).count(), 1, 'The delivery date survives refresh')
+  assert.equal(await gallery.getByTestId('delivery-item-filename').count(), 1, 'The published selection survives a fresh client page load')
+  assert.equal((await gallery.innerText()).includes('artwork-review-example.svg'), false, 'Reloading never exposes the unselected file')
 
-  const unauthorizedUpdate = await clientPage.evaluate(async ({ apiBase, token }) => {
+  const unauthorizedUpdate = await clientPage.evaluate(async ({ apiBase, token, projectId }) => {
     const response = await fetch(`${apiBase}/api/deliveries/${token}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        projectId: 'commission-delivery-smoke',
+        projectId,
         title: 'Unauthorized client update',
         note: '',
         deliverables: [],
       }),
     })
     return response.status
-  }, { apiBase: apiBaseUrl, token: editorToken })
+  }, { apiBase: apiBaseUrl, token: editorToken, projectId: briefId })
   assert.equal(unauthorizedUpdate, 403, 'A client browser with only the share token cannot update the gallery')
   const unchanged = await fetch(`${apiBaseUrl}/api/deliveries/${editorToken}`).then((response) => response.json())
   assert.equal(unchanged.delivery.gallery.title, 'Moonlit studio final delivery', 'Rejected client update leaves the published gallery unchanged')
-
-  const feedbackNote = clientPage.getByTestId('delivery-feedback-note')
-  await feedbackNote.fill(changeNote)
-  await clientPage.getByTestId('delivery-feedback-changes').click()
-  await expectFeedbackSubmission(clientPage, 0, 'Changes requested', changeNote)
-
-  await creatorPage.goto(`${baseUrl}#/commission-inbox`)
-  await creatorPage.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  await creatorPage.getByTestId('inbox-filter-accepted').click()
-  const creatorFeedback = creatorPage.getByTestId(`delivery-feedback-summary-${briefId}`)
-  await creatorFeedback.waitFor({ state: 'visible' })
-  await expectCreatorFeedback(creatorFeedback, 'Changes requested', changeNote)
-
-  await clientPage.goto(shareUrl)
-  await clientPage.getByTestId('delivery-gallery').waitFor({ state: 'visible' })
-  await clientPage.getByTestId('delivery-feedback-note').fill(approvalNote)
-  await clientPage.getByTestId('delivery-feedback-approve').click()
-  await expectFeedbackSubmission(clientPage, 1, 'Approved', approvalNote)
-
-  await creatorPage.goto(`${baseUrl}#/commission-inbox`)
-  await creatorPage.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  await creatorPage.getByTestId('inbox-filter-accepted').click()
-  const acceptedFeedback = creatorPage.getByTestId(`delivery-feedback-summary-${briefId}`)
-  await acceptedFeedback.waitFor({ state: 'visible' })
-  await expectCreatorFeedback(acceptedFeedback, 'Delivery approved', approvalNote)
-  await expectCreatorFeedbackHistory(creatorPage, [
-    { status: 'Changes requested', content: changeNote },
-    { status: 'Delivery approved', content: approvalNote },
-  ])
-
-  await clientPage.goto(shareUrl)
-  await clientPage.getByTestId('delivery-gallery').waitFor({ state: 'visible' })
+  const unauthorizedFeedback = await clientPage.evaluate(async ({ apiBase, token }) => {
+    const response = await fetch(`${apiBase}/api/deliveries/${token}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision: 'approved', feedback: '客户尝试修改只读交付状态' }),
+    })
+    return response.status
+  }, { apiBase: apiBaseUrl, token: editorToken })
+  assert.equal(unauthorizedFeedback, 403, 'A read-only gallery rejects client feedback writes at the API')
   const individualDownload = clientPage.getByTestId('delivery-item-download').first()
   const [originalDownload] = await Promise.all([
     clientPage.waitForEvent('download'),
@@ -282,9 +297,10 @@ try {
 
   await creatorContext.close()
   await clientContext.close()
-  process.stdout.write('Delivery gallery smoke passed: separate creator/client browsers published and updated a shared gallery, blocked a client update, recorded two feedback submissions, and showed them in the creator inbox.\n')
+  process.stdout.write('交付画廊冒烟通过：真实提交委托和图片上传，选择排序、发布更新与复制链接，独立客户浏览器大图预览，刷新后保留称呼、日期、报价及说明，原文件和 ZIP 字节一致，未选文件不显示，移动端无溢出，只读写入返回 403。\n')
 } finally {
   await browser?.close()
+  await clientBrowser?.close()
   for (const child of [appProcess, apiProcess]) {
     if (child?.exitCode === null) {
       child.kill('SIGTERM')
@@ -295,28 +311,3 @@ try {
   await rm(runtimeDirectory, { recursive: true, force: true })
 }
 
-async function expectFeedbackSubmission(page, index, status, content) {
-  const entry = page.getByTestId(`delivery-feedback-submission-${index}`)
-  await entry.waitFor({ state: 'visible' })
-  assert.match(await entry.getByTestId(`delivery-feedback-submission-status-${index}`).innerText(), new RegExp(status))
-  assert.equal((await entry.getByTestId(`delivery-feedback-submission-content-${index}`).innerText()).trim(), content)
-}
-
-async function expectCreatorFeedback(summary, status, content) {
-  const statusLabel = summary.getByTestId(`delivery-feedback-status-${briefId}`)
-  await statusLabel.getByText(status, { exact: false }).waitFor({ state: 'visible', timeout: 10_000 })
-  assert.match(await statusLabel.innerText(), new RegExp(status))
-  assert.equal((await summary.getByTestId(`delivery-feedback-content-${briefId}`).innerText()).trim(), content)
-  assert.ok(await summary.getByTestId(`delivery-feedback-submitted-at-${briefId}`).getAttribute('datetime'))
-}
-
-async function expectCreatorFeedbackHistory(page, entries) {
-  await page.getByTestId(`delivery-feedback-summary-${briefId}`).locator('details summary').click()
-  const history = page.getByTestId(`delivery-feedback-history-${briefId}`)
-  await history.waitFor({ state: 'visible' })
-  assert.equal(await history.getByTestId(new RegExp(`^delivery-feedback-history-entry-${briefId}-\\d+$`)).count(), entries.length)
-  for (const [index, entry] of entries.entries()) {
-    assert.match(await history.getByTestId(`delivery-feedback-history-status-${briefId}-${index}`).innerText(), new RegExp(entry.status))
-    assert.equal((await history.getByTestId(`delivery-feedback-history-content-${briefId}-${index}`).innerText()).trim(), entry.content)
-  }
-}

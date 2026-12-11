@@ -81,6 +81,10 @@ function validDelivery(value) {
   if (typeof value.projectId !== 'string' || !value.projectId.trim() || value.projectId.length > 160) return false
   if (typeof value.title !== 'string' || value.title.length > 160) return false
   if (typeof value.note !== 'string' || value.note.length > 4000) return false
+  if (value.clientName !== undefined && (typeof value.clientName !== 'string' || value.clientName.length > 100)) return false
+  if (value.deliveryDate !== undefined && (typeof value.deliveryDate !== 'string' || !/^$|^\d{4}-\d{2}-\d{2}$/.test(value.deliveryDate))) return false
+  if (value.quoteInfo !== undefined && (typeof value.quoteInfo !== 'string' || value.quoteInfo.length > 2000)) return false
+  if (value.readOnly !== undefined && typeof value.readOnly !== 'boolean') return false
   if (!Array.isArray(value.deliverables) || value.deliverables.length > 100) return false
   return value.deliverables.every(file => file && typeof file === 'object' &&
     typeof file.id === 'string' && file.id.length <= 160 &&
@@ -105,7 +109,13 @@ function publicDelivery(delivery) {
 }
 
 function cleanDeliveryGallery(input) {
-  const gallery = { ...input }
+  const gallery = {
+    ...input,
+    clientName: typeof input.clientName === 'string' ? input.clientName : '',
+    deliveryDate: typeof input.deliveryDate === 'string' ? input.deliveryDate : '',
+    quoteInfo: typeof input.quoteInfo === 'string' ? input.quoteInfo : '',
+    readOnly: input.readOnly === true,
+  }
   delete gallery.editorKey
   const timestamp = Date.parse(gallery.updatedAt)
   gallery.updatedAt = Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : new Date().toISOString()
@@ -761,6 +771,11 @@ const server = createServer(async (request, response) => {
       return
     }
 
+    if (delivery.gallery.readOnly === true) {
+      send(response, 403, { error: '这份交付画廊仅供浏览和下载' })
+      return
+    }
+
     try {
       const { decision, feedback = '' } = await readBody(request, maxDeliveryBodyLength)
       if (!['approved', 'changes-requested'].includes(decision)) {
@@ -781,6 +796,10 @@ const server = createServer(async (request, response) => {
       const latestDelivery = latestDeliveries[token]
       if (!latestDelivery) {
         send(response, 404, { error: '找不到这份交付图库' })
+        return
+      }
+      if (latestDelivery.gallery.readOnly === true) {
+        send(response, 403, { error: '这份交付画廊仅供浏览和下载' })
         return
       }
       const submission = { decision, feedback: note, submittedAt: new Date().toISOString() }

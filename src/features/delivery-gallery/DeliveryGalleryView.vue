@@ -20,6 +20,8 @@ const selectedArtworkIds = ref([])
 const shortlistNote = ref('')
 const deliveryFeedback = ref(null)
 const deliveryFeedbackText = ref('')
+const previewFile = ref(null)
+const imagePreviewDialog = ref(null)
 const deliveryFeedbackSubmissions = computed(() => {
   const record = deliveryFeedback.value
   if (!record) return []
@@ -34,15 +36,22 @@ const onlySelected = ref(false)
 const isPreview = computed(() => route.query.preview === '1')
 const project = computed(() => briefs.find((brief) => brief.id === route.params.id) ?? null)
 const visibleDelivery = computed(() => delivery.value && (delivery.value.published || isPreview.value) ? delivery.value : null)
-const shortlistEnabled = computed(() => Boolean(visibleDelivery.value && !isPreview.value))
+const isReadOnly = computed(() => visibleDelivery.value?.readOnly === true)
+const clientName = computed(() => visibleDelivery.value?.clientName || project.value?.clientName || '')
+const shortlistEnabled = computed(() => Boolean(visibleDelivery.value && !isPreview.value && !isReadOnly.value))
 const finalDeliverables = computed(() => visibleDelivery.value?.deliverables.filter((file) => file.isFinal) || [])
-const displayedDeliverables = computed(() => visibleDelivery.value?.deliverables.filter((file) => (
-  !onlySelected.value || selectedArtworkIds.value.includes(file.id)
-)).sort((a, b) => Number(b.isFinal) - Number(a.isFinal)) || [])
+const displayedDeliverables = computed(() => {
+  const files = visibleDelivery.value?.deliverables.filter((file) => (
+    isReadOnly.value || !onlySelected.value || selectedArtworkIds.value.includes(file.id)
+  )) || []
+  return isReadOnly.value ? files : files.sort((a, b) => Number(b.isFinal) - Number(a.isFinal))
+})
 
 let deliveryLoadId = 0
 async function loadDelivery() {
   const loadId = ++deliveryLoadId
+  closeImagePreview()
+  onlySelected.value = false
   const projectId = String(route.params.id ?? '')
   const token = String(route.query.token ?? '')
   deliveryError.value = ''
@@ -76,7 +85,7 @@ async function loadDelivery() {
     deliveryLoading.value = false
   }
   deliveryFeedbackText.value = deliveryFeedback.value?.feedback || ''
-  if (delivery.value?.published && !isPreview.value) {
+  if (delivery.value?.published && !isPreview.value && !delivery.value.readOnly) {
     shortlist.value = getClientShortlist(projectId, projectId)
     const currentArtworkIds = new Set(delivery.value.deliverables.map((file) => file.id))
     selectedArtworkIds.value = shortlist.value?.draft?.items
@@ -91,6 +100,7 @@ async function loadDelivery() {
 }
 
 async function sendDeliveryFeedback(decision) {
+  if (isReadOnly.value) return
   const projectId = String(route.params.id ?? '')
   if (decision === 'changes-requested' && !deliveryFeedbackText.value.trim()) {
     notice.value = tr('请填写修改意见后再提交。', 'Add a note before requesting changes.', '修正依頼を送信する前に内容を記入してください。')
@@ -214,7 +224,19 @@ function formatFeedbackDate(value) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
+async function openImagePreview(file) {
+  previewFile.value = file
+  await nextTick()
+  imagePreviewDialog.value?.showModal()
+}
+
+function closeImagePreview() {
+  imagePreviewDialog.value?.close()
+  previewFile.value = null
+}
+
 async function downloadOriginal(file) {
+  if (!file.dataUrl) return
   try {
     const blob = await fetch(file.dataUrl).then((response) => response.blob())
     const url = URL.createObjectURL(blob)
@@ -248,21 +270,26 @@ function downloadAll() {
   <section v-if="visibleDelivery" class="delivery-gallery container" data-testid="delivery-gallery">
     <header class="gallery-welcome">
       <span class="delivery-kicker">{{ isPreview ? tr('客户画廊预览', 'CLIENT GALLERY PREVIEW', 'クライアント画廊プレビュー') : tr('作品交付', 'ARTWORK DELIVERY', '作品納品') }}</span>
-      <h1>{{ visibleDelivery.title }}</h1>
-      <p v-if="project" class="gallery-client">{{ tr('为', 'Prepared for', '宛') }} {{ project.clientName }}</p>
+      <h1 data-testid="delivery-gallery-title">{{ visibleDelivery.title }}</h1>
+      <p v-if="clientName" class="gallery-client" data-testid="delivery-client-name">{{ tr('为', 'Prepared for', '宛') }} {{ clientName }}</p>
+      <p v-if="visibleDelivery.deliveryDate" class="gallery-delivery-date" data-testid="delivery-date">
+        {{ tr('交付日期：', 'Delivered on ', '納品日：') }}<time :datetime="visibleDelivery.deliveryDate">{{ visibleDelivery.deliveryDate }}</time>
+      </p>
+      <p v-if="visibleDelivery.quoteInfo" class="gallery-quote-info" data-testid="delivery-quote-info">{{ visibleDelivery.quoteInfo }}</p>
+      <p v-if="isReadOnly" class="gallery-readonly-note" data-testid="delivery-read-only">{{ tr('这是只读交付画廊，可浏览大图并下载已批准的文件。', 'This is a read-only delivery gallery. View artwork full size and download approved files.', 'これは読み取り専用の納品ギャラリーです。画像を拡大表示し、承認済みファイルをダウンロードできます。') }}</p>
       <p v-if="visibleDelivery.published && !isPreview" class="gallery-delivery-status" data-testid="delivery-published-status">
         {{ tr(`已交付 ${visibleDelivery.deliverables.length} 个文件 · ${finalDeliverables.length} 个最终版本`, `${visibleDelivery.deliverables.length} files delivered · ${finalDeliverables.length} final`, `${visibleDelivery.deliverables.length} ファイル納品済み · 最終版 ${finalDeliverables.length} 点`) }}
       </p>
-      <p v-if="visibleDelivery.note" class="gallery-note">{{ visibleDelivery.note }}</p>
+      <p v-if="visibleDelivery.note" class="gallery-note" data-testid="delivery-note">{{ visibleDelivery.note }}</p>
       <p v-if="finalDeliverables.length" class="gallery-final-summary" data-testid="delivery-final-summary">
-        {{ tr(`最终版本已为你置顶，共 ${finalDeliverables.length} 个文件，可直接下载。`, `${finalDeliverables.length} final file${finalDeliverables.length === 1 ? '' : 's'} are shown first and ready to download.`, `最終版 ${finalDeliverables.length} 点を先頭に表示しています。すぐにダウンロードできます。`) }}
+        {{ isReadOnly ? tr(`已标记 ${finalDeliverables.length} 个最终版本，作品按创作者设置的顺序排列。`, `${finalDeliverables.length} final file${finalDeliverables.length === 1 ? '' : 's'} are marked; artwork follows the creator’s chosen order.`, `最終版 ${finalDeliverables.length} 点がマークされています。作品は作成者が指定した順に表示されます。`) : tr(`最终版本已为你置顶，共 ${finalDeliverables.length} 个文件，可直接下载。`, `${finalDeliverables.length} final file${finalDeliverables.length === 1 ? '' : 's'} are shown first and ready to download.`, `最終版 ${finalDeliverables.length} 点を先頭に表示しています。すぐにダウンロードできます。`) }}
       </p>
       <div v-if="isPreview" class="preview-banner" role="status">
         {{ tr('这是客户看到的画廊预览。', 'You are previewing the gallery as your client will see it.', 'クライアントに表示される画廊をプレビューしています。') }}
         <RouterLink :to="{ name: 'delivery-editor', params: { id: String(route.params.id) } }">{{ tr('返回编辑', 'Back to editing', '編集に戻る') }}</RouterLink>
       </div>
       <div class="gallery-download-all">
-        <button data-testid="delivery-download-all" type="button" @click="downloadAll">{{ tr('下载全部作品', 'Download All ZIP', 'すべてを ZIP でダウンロード') }} ↓</button>
+        <button data-testid="delivery-download-all" type="button" :disabled="!visibleDelivery.deliverables.length" @click="downloadAll">{{ tr('下载全部作品', 'Download All ZIP', 'すべてを ZIP でダウンロード') }} ↓</button>
         <span>{{ tr(`${visibleDelivery.deliverables.length} 个文件`, `${visibleDelivery.deliverables.length} files`, `${visibleDelivery.deliverables.length} ファイル`) }}</span>
       </div>
     </header>
@@ -287,10 +314,13 @@ function downloadAll() {
         {{ tr(`已提交 ${shortlist.submissions.length} 次，最近一次包含 ${shortlist.submissions.at(-1).items.length} 件作品。`, `${shortlist.submissions.length} submission(s); the latest contains ${shortlist.submissions.at(-1).items.length} artwork(s).`, `${shortlist.submissions.length} 回送信済み。最新は ${shortlist.submissions.at(-1).items.length} 点です。`) }}
       </p>
     </section>
-    <div class="gallery-items">
+    <p v-if="!displayedDeliverables.length" class="gallery-empty" data-testid="delivery-gallery-empty" role="status">{{ tr('此画廊目前没有可交付的作品。', 'There are no deliverables in this gallery yet.', 'このギャラリーにはまだ納品作品がありません。') }}</p>
+    <div v-else class="gallery-items">
       <article v-for="(file, index) in displayedDeliverables" :id="`artwork-${file.id}`" :key="file.id" class="gallery-item clay-card" :class="{ 'is-final': file.isFinal }">
         <div class="gallery-artwork">
-          <img v-if="file.type.startsWith('image/')" :src="file.dataUrl" :alt="file.title || file.name" />
+          <button v-if="file.type.startsWith('image/') && file.dataUrl" class="gallery-image-preview" data-testid="delivery-image-preview" type="button" :aria-label="tr(`放大预览 ${file.title || file.name}`, `Enlarge ${file.title || file.name}`, `画像 ${file.title || file.name} を大きく表示`)" @click="openImagePreview(file)">
+            <img :src="file.dataUrl" :alt="file.title || file.name" />
+          </button>
           <div v-else class="non-image-artwork" aria-hidden="true">✧</div>
         </div>
         <div class="gallery-item-copy">
@@ -309,11 +339,16 @@ function downloadAll() {
             </span>
           </div>
           <p v-if="file.note" class="gallery-item-note">{{ file.note }}</p>
-          <button class="original-download" data-testid="delivery-item-download" type="button" @click="downloadOriginal(file)">{{ tr('下载原文件', 'Download original', 'オリジナルをダウンロード') }} ↓</button>
+          <button class="original-download" data-testid="delivery-item-download" type="button" :disabled="!file.dataUrl" @click="downloadOriginal(file)">{{ tr('下载原文件', 'Download original', 'オリジナルをダウンロード') }} ↓</button>
         </div>
       </article>
     </div>
-    <section v-if="!isPreview" class="gallery-delivery-feedback clay-card" data-testid="delivery-feedback" aria-labelledby="delivery-feedback-heading">
+    <dialog ref="imagePreviewDialog" class="delivery-image-dialog" data-testid="delivery-image-dialog" :aria-label="tr('大图预览', 'Artwork preview', '画像プレビュー')" @cancel.prevent="closeImagePreview" @click.self="closeImagePreview">
+      <button class="delivery-image-close" data-testid="delivery-image-close" type="button" :aria-label="tr('关闭大图预览', 'Close image preview', '画像プレビューを閉じる')" @click="closeImagePreview">×</button>
+      <img v-if="previewFile" data-testid="delivery-image-full" :src="previewFile.dataUrl" :alt="previewFile.title || previewFile.name" />
+      <p v-if="previewFile">{{ previewFile.title || previewFile.name }}</p>
+    </dialog>
+    <section v-if="!isPreview && !isReadOnly" class="gallery-delivery-feedback clay-card" data-testid="delivery-feedback" aria-labelledby="delivery-feedback-heading">
       <div class="delivery-feedback-heading">
         <div>
           <span class="delivery-kicker">{{ tr('交付确认', 'DELIVERY REVIEW', '納品確認') }}</span>
@@ -358,7 +393,7 @@ function downloadAll() {
         </ol>
       </div>
     </section>
-    <section v-if="project" class="gallery-revision-review" data-testid="client-revision-review" :aria-label="tr('作品修改意见审阅', 'Artwork revision review', '作品修正の確認')">
+    <section v-if="project && !isReadOnly" class="gallery-revision-review" data-testid="client-revision-review" :aria-label="tr('作品修改意见审阅', 'Artwork revision review', '作品修正の確認')">
       <RevisionPinBoard
         :brief-id="project.id"
         :author="project.clientName || tr('客户', 'Client', 'クライアント')"
@@ -386,6 +421,9 @@ function downloadAll() {
 .gallery-welcome h1 { margin: .45rem 0; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.06; overflow-wrap: anywhere; }
 .gallery-client, .gallery-note { color: var(--c-muted); }
 .gallery-client { margin: .55rem 0; font-weight: 800; }
+.gallery-delivery-date, .gallery-quote-info { margin: .45rem 0; color: var(--c-muted); font-size: .86rem; }
+.gallery-quote-info { white-space: pre-wrap; }
+.gallery-readonly-note { display: inline-block; margin: .65rem 0 0; padding: .55rem .85rem; border-radius: 12px; background: var(--c-secondary-soft); color: var(--c-text); font-size: .82rem; font-weight: 750; }
 .gallery-delivery-status { display: inline-block; margin: .4rem 0; padding: .35rem .75rem; border-radius: 999px; background: color-mix(in srgb, var(--c-mint) 55%, var(--c-card)); font-size: .82rem; font-weight: 850; }
 .gallery-note { max-width: 620px; margin: .8rem auto; white-space: pre-wrap; line-height: 1.6; }
 .gallery-final-summary { max-width: 620px; margin: .75rem auto 0; color: var(--c-primary-deep); font-size: .86rem; font-weight: 850; }
@@ -396,6 +434,7 @@ function downloadAll() {
 .gallery-download-all button:hover, .original-download:hover { filter: brightness(.97); transform: translateY(-1px); }
 .gallery-download-all span { color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .gallery-items { display: grid; gap: 1.1rem; }
+.gallery-empty { margin: 1rem 0; padding: 1.5rem; border: 1px dashed var(--c-line); border-radius: 18px; color: var(--c-muted); text-align: center; }
 .gallery-shortlist { display: grid; gap: .85rem; margin-bottom: 1.1rem; }
 .gallery-delivery-feedback { display: grid; gap: .9rem; margin-top: 2rem; padding: clamp(1rem, 3vw, 1.5rem); }
 .delivery-feedback-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
@@ -436,7 +475,15 @@ function downloadAll() {
 .gallery-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); overflow: hidden; }
 .gallery-item.is-final { border-color: color-mix(in srgb, var(--c-mint) 75%, var(--c-line)); }
 .gallery-artwork { display: grid; min-width: 0; min-height: 300px; place-items: center; padding: clamp(.7rem, 2vw, 1.2rem); background: var(--c-bg-soft); }
-.gallery-artwork img { display: block; max-width: 100%; max-height: min(64vh, 660px); border-radius: 9px; object-fit: contain; }
+.gallery-image-preview { display: grid; max-width: 100%; max-height: min(64vh, 660px); place-items: center; padding: 0; border: 0; border-radius: 9px; background: transparent; cursor: zoom-in; }
+.gallery-image-preview:focus-visible, .delivery-image-close:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 4px; }
+.gallery-image-preview img { display: block; max-width: 100%; max-height: min(64vh, 660px); border-radius: 9px; object-fit: contain; }
+.delivery-image-dialog { position: relative; width: min(96vw, 1200px); max-width: none; max-height: 94dvh; margin: auto; padding: clamp(.75rem, 2vw, 1.5rem); overflow: auto; border: 1px solid var(--c-line); border-radius: 18px; background: var(--c-card); color: var(--c-text); text-align: center; }
+.delivery-image-dialog::backdrop { background: #211a32c9; backdrop-filter: blur(4px); }
+.delivery-image-dialog > img { display: block; max-width: 100%; max-height: 84dvh; margin: auto; object-fit: contain; }
+.delivery-image-dialog > p { margin: .6rem 2.75rem 0; color: var(--c-muted); overflow-wrap: anywhere; }
+.delivery-image-close { position: sticky; z-index: 1; top: 0; float: right; display: grid; width: 42px; height: 42px; margin: 0 0 -42px; place-items: center; border: 0; border-radius: 50%; background: var(--c-card); color: var(--c-text); font-size: 1.6rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 10px #0002; }
+.delivery-image-close:hover { background: var(--c-bg-soft); }
 .non-image-artwork { display: grid; width: 100%; min-height: 260px; place-items: center; border-radius: 12px; background: var(--c-card); color: var(--c-secondary); font-size: 4rem; }
 .gallery-item-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; padding: clamp(1rem, 3vw, 2rem); }
 .gallery-number { color: var(--c-primary-deep); font-family: var(--font-heading); font-size: .8rem; font-weight: 900; letter-spacing: .1em; }
@@ -447,6 +494,7 @@ function downloadAll() {
 .gallery-submitted-at { color: var(--c-muted); }
 .gallery-item-note { margin: 1rem 0; white-space: pre-wrap; line-height: 1.55; }
 .original-download { margin-top: 1.2rem; background: var(--c-bg-soft); color: var(--c-primary-deep); }
+.gallery-download-all button:disabled, .original-download:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 .gallery-notice { text-align: center; color: var(--c-primary-deep); font-weight: 850; }
 .gallery-footer { margin-top: 2rem; color: var(--c-muted); font-size: .78rem; text-align: center; }
 .delivery-unavailable { max-width: 720px; min-height: 50vh; display: grid; align-content: center; justify-items: start; padding-top: 4rem; padding-bottom: 4rem; }
@@ -457,7 +505,9 @@ function downloadAll() {
   .delivery-feedback-heading { flex-direction: column; }
   .gallery-item { grid-template-columns: minmax(0, 1fr); }
   .gallery-artwork { min-height: 230px; }
-  .gallery-artwork img { max-height: 55vh; }
+  .gallery-image-preview, .gallery-image-preview img { max-height: 55vh; }
+  .delivery-image-dialog { width: 100vw; max-height: 100dvh; border-radius: 12px; }
+  .delivery-image-dialog > img { max-height: 82dvh; }
   .gallery-item-copy { padding: 1.1rem; }
 }
 @media (max-width: 400px) {
