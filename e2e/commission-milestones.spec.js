@@ -66,7 +66,7 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
     const customerStages = clientPage.getByTestId('project-stage-list')
     const stageRows = customerStages.getByTestId('project-stage-row')
     await expect(stageRows).toHaveCount(2)
-    await expect.poll(() => stageRows.locator('h3').allTextContents()).toEqual(['最终交付', '草稿'])
+    await expect(stageRows.locator('h3')).toHaveText(['最终交付', '草稿'])
     await expect(clientPage.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
     await expect(clientPage.getByTestId('stage-next-step')).toContainText('草稿')
 
