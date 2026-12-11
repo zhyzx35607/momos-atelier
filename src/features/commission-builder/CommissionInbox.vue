@@ -38,6 +38,7 @@ const intakeNotesDrafts = ref(new Map())
 const intakeBusy = ref(new Set())
 const intakeNotesBusy = ref(new Set())
 const intakeMessages = ref(new Map())
+const intakeCopyMessages = ref(new Map())
 const intakeSettingsOpen = ref(false)
 const intakeType = ref(props.pricing?.artworkTypes?.[0]?.id || '')
 const deliveryDateDrafts = ref(new Map())
@@ -322,6 +323,35 @@ function markIntakeNotesBusy(briefId, busy) {
 function intakeShareUrl(token) {
   const base = new URL(import.meta.env.BASE_URL, window.location.origin)
   return `${base.href}#/commission-intake/${encodeURIComponent(token)}`
+}
+
+async function copyIntakeLink(briefId, event) {
+  const field = event.currentTarget.closest('.intake-share-actions')?.querySelector('input')
+  if (!field) return
+
+  let copied = false
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(field.value)
+      copied = true
+    }
+  } catch {
+    // Fall back to selecting the link when clipboard access is unavailable.
+  }
+
+  if (!copied) {
+    field.focus()
+    field.select()
+    try {
+      copied = document.execCommand('copy')
+    } catch {
+      copied = false
+    }
+  }
+
+  const next = new Map(intakeCopyMessages.value)
+  next.set(briefId, copied ? 'copied' : 'selected')
+  intakeCopyMessages.value = next
 }
 
 async function createBriefIntake(brief) {
@@ -660,10 +690,20 @@ onBeforeUnmount(() => {
                 :data-testid="`intake-submitted-at-${brief.id}`"
               >{{ dateTimeLabel(intakeFor(brief.id).submittedAt) }}</time>
             </p>
-            <label class="intake-share-field">
-              <span>{{ tr('分享链接', 'Share link', '共有リンク') }}</span>
-              <input :value="intakeShareUrl(intakeFor(brief.id).token)" readonly data-testid="intake-share-url" @focus="$event.target.select()" />
-            </label>
+            <div class="intake-share-actions">
+              <label class="intake-share-field">
+                <span>{{ tr('分享链接', 'Share link', '共有リンク') }}</span>
+                <input :value="intakeShareUrl(intakeFor(brief.id).token)" readonly data-testid="intake-share-url" @focus="$event.target.select()" />
+              </label>
+              <button class="delivery-link" type="button" :data-testid="`intake-copy-link-${brief.id}`" @click="copyIntakeLink(brief.id, $event)">
+                {{ tr('复制链接', 'Copy link', 'リンクをコピー') }}
+              </button>
+              <p v-if="intakeCopyMessages.get(brief.id)" class="intake-copy-message" role="status">
+                {{ intakeCopyMessages.get(brief.id) === 'copied'
+                  ? tr('已复制链接。', 'Link copied.', 'リンクをコピーしました。')
+                  : tr('链接已选中，请复制。', 'Link selected. Copy it to share.', 'リンクを選択しました。コピーして共有してください。') }}
+              </p>
+            </div>
             <dl v-if="intakeFor(brief.id).questions?.length" class="intake-answer-list">
               <div v-for="question in intakeFor(brief.id).questions" :key="question.id">
                 <dt>{{ question.label }}</dt>
@@ -858,6 +898,8 @@ onBeforeUnmount(() => {
 .intake-type-control, .intake-share-field, .intake-notes-field { display: grid; gap: .35rem; font-size: .82rem; font-weight: 800; }
 .intake-type-control select, .intake-share-field input, .intake-notes-field textarea { box-sizing: border-box; width: 100%; padding: .65rem .75rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-card); color: var(--c-text); font: inherit; }
 .intake-notes-field textarea { resize: vertical; line-height: 1.5; }
+.intake-share-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .55rem; }
+.intake-copy-message { grid-column: 1 / -1; margin: 0; color: var(--c-primary-deep); font-size: .8rem; }
 .intake-config-hint, .intake-message { margin: 0; color: var(--c-primary-deep); font-size: .82rem; line-height: 1.5; }
 .intake-commission-heading strong { display: block; font-size: .92rem; }
 .intake-share-field input { color: var(--c-muted); font-size: .8rem; }
@@ -889,5 +931,7 @@ onBeforeUnmount(() => {
   .status-control select { width: 100%; }
   .intake-settings-heading, .intake-commission-heading { align-items: stretch; flex-direction: column; }
   .intake-commission-heading .delivery-link { align-self: start; }
+  .intake-share-actions { grid-template-columns: 1fr; }
+  .intake-share-actions > .delivery-link { justify-self: start; }
 }
 </style>

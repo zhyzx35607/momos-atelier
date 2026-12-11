@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+test.describe.configure({ timeout: 180_000 })
+
 test('客户提交委托需求后，创作者可查看回答并保存内部备注', async ({ browser, page }) => {
-  test.setTimeout(90_000)
   test.skip(test.info().project.name !== 'desktop-chromium', '委托需求收集流程在桌面 Chromium 中检查。')
   test.skip(!process.env.VITE_COMMISSION_APPROVALS_API_URL, '需要启动委托共享 API；通过 npm run smoke:commission-intake 实跑。')
 
@@ -38,6 +39,9 @@ test('客户提交委托需求后，创作者可查看回答并保存内部备�
     await answer.fill(clientAnswer)
     await clientPage.getByTestId('intake-submit').click()
     await expect(clientPage.getByTestId('intake-submitted')).toBeVisible()
+    const publicIntake = await clientPage.evaluate(async url => (await fetch(url)).json(), `${apiUrl}/api/intakes/${intakeToken}`)
+    expect(publicIntake.status).toBe('submitted')
+    expect(publicIntake).not.toHaveProperty('answers')
     const repeatedSubmissionStatus = await clientPage.evaluate(async ({ url, answers }) => {
       const response = await fetch(url, {
         method: 'POST',

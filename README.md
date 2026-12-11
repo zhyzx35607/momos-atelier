@@ -217,7 +217,27 @@ node scripts/smoke-artwork-version-compare.mjs
 node scripts/smoke-delivery-gallery.mjs --help
 ```
 
-GitHub Actions 的 CI 会执行 `npm ci`、`npm run lint`、`npm run typecheck`、`npm test`、浏览器端检查和 `npm run build`。
+GitHub Actions 在 Node.js 22 上按以下顺序执行检查，需求收集冒烟流程会启动临时 API 和 Vite，并在 Chromium 中实际创建表单、提交客户回答，再检查项目详情与内部备注：
+
+```bash
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npx playwright install --with-deps chromium
+sudo apt-get update && sudo apt-get install -y poppler-utils
+node scripts/smoke-artwork-export.mjs
+node scripts/smoke-watermarked-previews.mjs
+npm run smoke:contact-sheets
+node scripts/smoke-artwork-palettes.mjs
+npm run smoke:image-feedback
+npm run smoke:delivery-gallery
+npm run smoke:client-proof-gallery
+npm run smoke:commission-intake
+npm run smoke:commission-invoices
+npm run test:e2e
+npm run build
+```
 
 ## 本地数据说明
 

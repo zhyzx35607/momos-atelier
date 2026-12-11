@@ -95,12 +95,6 @@ async function submit() {
       <span class="intake-kicker">已收到回复</span>
       <h2>感谢你补充委托需求</h2>
       <p class="muted-copy">你的回答已提交给画师。</p>
-      <dl v-if="questions.length" class="answer-list">
-        <div v-for="question in questions" :key="question.id">
-          <dt>{{ question.label }}</dt>
-          <dd>{{ intake.answers?.[question.id] || '未填写' }}</dd>
-        </div>
-      </dl>
     </section>
 
     <section v-else-if="intake" class="intake-card">

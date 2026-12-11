@@ -209,14 +209,13 @@ function publicIntake(intake) {
     clientName: intake.clientName,
     artworkType: intake.artworkType,
     questions: intake.questions,
-    answers: intake.answers || {},
     submittedAt: intake.submittedAt || '',
     status: intake.submittedAt ? 'submitted' : 'pending',
   }
 }
 
 function ownerIntake(intake) {
-  return { ...publicIntake(intake), notes: intake.notes || '' }
+  return { ...publicIntake(intake), answers: intake.answers || {}, notes: intake.notes || '' }
 }
 
 function validIntakeAnswers(answers, questions) {
