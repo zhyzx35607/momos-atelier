@@ -190,7 +190,13 @@ try {
   await clientPage.goto(deliveryShareLink)
   await selectEnglish(clientPage)
   const clientGallery = clientPage.getByTestId('delivery-gallery')
-  const clientReview = clientGallery.getByTestId('client-revision-review')
+  await expect(clientGallery.getByTestId('delivery-read-only')).toBeVisible()
+  await expect(clientGallery.getByTestId('client-revision-review')).toHaveCount(0)
+  await expect(clientGallery.getByTestId('delivery-feedback')).toHaveCount(0)
+
+  await clientPage.goto(projectShareLink)
+  await selectEnglish(clientPage)
+  const clientReview = clientPage.getByTestId('client-revision-history')
   await expect(clientReview).toBeVisible()
   const clientBoard = clientReview.getByTestId('revision-pin-board')
   const clientImage = clientBoard.getByTestId('revision-artwork-image')
@@ -231,14 +237,8 @@ try {
   const restartedApp = startApp()
   serverProcess = restartedApp.server
   await waitForApp(restartedApp.server, restartedApp.getOutput)
-  await clientPage.goto(deliveryShareLink)
+  await clientPage.goto(projectShareLink)
   await selectEnglish(clientPage)
-  console.error('[restart diagnostic]', JSON.stringify(await clientPage.evaluate(() => ({
-    href: location.href,
-    main: document.querySelector('main')?.innerText,
-    storageKeys: Object.keys(localStorage),
-    html: document.querySelector('main')?.innerHTML,
-  }))))
   await expect(secondClientThread).toBeVisible()
   await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(1)
   await clientVersionSelect.selectOption(versionOneId)
@@ -350,7 +350,7 @@ try {
   await unauthorizedContext.close()
 
   const returningClientPage = await context.newPage()
-  await returningClientPage.goto(deliveryShareLink)
+  await returningClientPage.goto(projectShareLink)
   await selectEnglish(returningClientPage)
   const returningBoard = returningClientPage.getByTestId('revision-pin-board')
   const returningVersionSelect = returningBoard.getByTestId('revision-version-select')
