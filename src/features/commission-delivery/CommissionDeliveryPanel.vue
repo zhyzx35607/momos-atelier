@@ -18,6 +18,7 @@ const deliverables = computed(() => (
   Array.isArray(projectDelivery.value?.deliverables) ? projectDelivery.value.deliverables : []
 ))
 const finalDeliverables = computed(() => deliverables.value.filter(file => file.isFinal))
+const deliveryNote = computed(() => String(projectDelivery.value?.note || '').trim())
 const publishedDelivery = computed(() => (
   projectDelivery.value?.published
     ? { ...projectDelivery.value, deliverables: deliverables.value }
@@ -48,6 +49,15 @@ const customerPage = computed(() => ({
       </span>
     </div>
 
+    <div v-if="deliverables.length" class="delivery-panel-summary" data-testid="commission-delivery-summary">
+      <span class="delivery-summary-label">{{ tr('最终交付文件', 'Final delivery files', '最終納品ファイル') }}</span>
+      <ul>
+        <li v-for="file in finalDeliverables" :key="file.id">{{ file.title || file.name }}</li>
+        <li v-if="!finalDeliverables.length" class="delivery-summary-empty">{{ tr('还没有标记最终版本', 'No final version selected yet', '最終版がまだ選択されていません') }}</li>
+      </ul>
+      <p v-if="deliveryNote"><span>{{ tr('交付说明', 'Delivery note', '納品メモ') }}：</span>{{ deliveryNote }}</p>
+    </div>
+
     <div class="delivery-panel-actions">
       <RouterLink class="delivery-panel-link" :to="`/delivery-editor/${encodeURIComponent(projectId)}`" :data-testid="`delivery-editor-${projectId}`">
         {{ publishedDelivery ? tr('编辑交付页面', 'Edit delivery page', '納品ページを編集') : tr('准备交付页面', 'Prepare delivery page', '納品ページを準備') }}
@@ -75,6 +85,13 @@ const customerPage = computed(() => ({
 .delivery-panel-copy strong { font-size: .9rem; }
 .delivery-panel-status { color: var(--c-muted); font-size: .8rem; }
 .delivery-panel-status.is-published, .delivery-panel-status.is-complete { color: var(--c-primary-deep); font-weight: 800; }
+.delivery-panel-summary { display: grid; flex: 1 1 100%; gap: .25rem; padding-top: .65rem; border-top: 1px solid var(--c-line); color: var(--c-text); font-size: .8rem; }
+.delivery-summary-label { color: var(--c-muted); font-size: .74rem; font-weight: 800; }
+.delivery-panel-summary ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.delivery-panel-summary li { padding: .2rem .5rem; border-radius: 999px; background: var(--c-card); overflow-wrap: anywhere; }
+.delivery-panel-summary .delivery-summary-empty { color: var(--c-muted); background: transparent; padding-left: 0; }
+.delivery-panel-summary p { margin: .15rem 0 0; color: var(--c-muted); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.delivery-panel-summary p span { color: var(--c-text); font-weight: 800; }
 .delivery-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .delivery-panel-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: .5rem .75rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-primary-soft); color: var(--c-primary-deep); font: inherit; font-size: .8rem; font-weight: 850; text-decoration: none; cursor: pointer; }
 .delivery-panel-link.is-secondary { background: var(--c-card); color: var(--c-text); }

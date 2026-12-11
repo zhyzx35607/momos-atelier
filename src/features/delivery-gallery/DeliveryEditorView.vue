@@ -15,7 +15,9 @@ const availableFiles = ref(getProjectFiles(projectId))
 const savedDelivery = getDelivery(projectId)
 const delivery = ref(savedDelivery || {
   projectId,
-  title: project.value ? `${project.value.clientName}’s artwork` : '',
+  title: project.value
+    ? tr(`${project.value.clientName}的作品交付`, `${project.value.clientName}’s artwork`, `${project.value.clientName} の作品納品`)
+    : '',
   note: '',
   deliverables: [],
   published: false,
@@ -30,6 +32,7 @@ const shareLink = computed(() => {
   return `${window.location.origin}${window.location.pathname}#/delivery/${encodeURIComponent(projectId)}${query}`
 })
 const selectedFileIds = computed(() => new Set(delivery.value.deliverables.map((file) => file.id)))
+const hasFinalFile = computed(() => delivery.value.deliverables.some((file) => file.isFinal))
 const deliveryRequestBytes = computed(() => new Blob([JSON.stringify(galleryPayload())]).size)
 const deliveryRequestTooLarge = computed(() => sharedDeliveryGalleryEnabled && deliveryRequestBytes.value > SHARED_DELIVERY_MAX_REQUEST_BYTES)
 const previewFiles = computed(() => availableFiles.value
@@ -155,6 +158,10 @@ function openPreview() {
 async function publish() {
   if (!delivery.value.deliverables.length) {
     notice.value = tr('请先选择要交付的文件。', 'Select at least one file to deliver.', '納品するファイルを選んでください。')
+    return
+  }
+  if (!hasFinalFile.value) {
+    notice.value = tr('请先将至少一件作品标记为最终版本，再发布客户交付页面。', 'Mark at least one artwork as the final version before publishing the client delivery page.', 'クライアントへの納品ページを公開する前に、少なくとも1点を最終版としてマークしてください。')
     return
   }
   if (deliveryRequestTooLarge.value) {
@@ -312,13 +319,14 @@ async function copyLink() {
         </label>
         <p v-else-if="sharedDeliveryGalleryEnabled" class="delivery-share-hint">{{ tr('发布成功后会生成可跨设备访问的客户链接。', 'Publish the gallery to create a client link that works on other devices.', '公開すると別の端末からも開けるリンクが作成されます。') }}</p>
         <p v-else class="delivery-share-hint">{{ tr('当前使用本地存储，链接只能在保存这些文件的同一浏览器中打开。', 'This gallery uses local storage, so its link only works in the browser that holds the files.', '現在はローカル保存です。リンクはファイルを保存した同じブラウザーでのみ開けます。') }}</p>
+        <p v-if="delivery.deliverables.length && !hasFinalFile" class="delivery-share-hint" data-testid="delivery-final-required">{{ tr('请先将至少一件作品标记为最终版本，再发布客户交付页面。', 'Mark at least one artwork as the final version before publishing the client delivery page.', 'クライアントへの納品ページを公開する前に、少なくとも1点を最終版としてマークしてください。') }}</p>
         <p v-if="sharedDeliveryGalleryEnabled" class="delivery-share-hint" :class="{ 'delivery-size-warning': deliveryRequestTooLarge }" data-testid="delivery-size-limit">
           {{ deliveryRequestTooLarge
             ? tr(`交付内容约 ${formatBytes(deliveryRequestBytes)}，超过 20 MiB 单次上限，请移除部分文件。`, `Delivery content is about ${formatBytes(deliveryRequestBytes)}, above the 20 MiB request limit. Remove some files.`, `納品内容は約 ${formatBytes(deliveryRequestBytes)} で、1回あたりの20 MiB制限を超えています。一部のファイルを外してください。`)
             : tr(`本次交付内容约 ${formatBytes(deliveryRequestBytes)}（共享服务单次上限 20 MiB）。`, `This delivery is about ${formatBytes(deliveryRequestBytes)} (20 MiB shared service limit).`, `今回の納品内容は約 ${formatBytes(deliveryRequestBytes)} です（共有サービスの1回あたりの上限は20 MiB）。`) }}
         </p>
         <button type="button" class="share-copy" :disabled="!shareLink" @click="copyLink">{{ tr('复制链接', 'Copy link', 'リンクをコピー') }}</button>
-        <button data-testid="delivery-publish" type="button" class="publish-button" :disabled="!delivery.deliverables.length || deliveryRequestTooLarge" @click="publish">{{ delivery.published && (!sharedDeliveryGalleryEnabled || delivery.shareToken) ? tr('更新交付画廊', 'Update delivery gallery', '納品画廊を更新') : tr('发布交付画廊', 'Publish delivery gallery', '納品画廊を公開') }} →</button>
+        <button data-testid="delivery-publish" type="button" class="publish-button" :disabled="!hasFinalFile || deliveryRequestTooLarge" @click="publish">{{ delivery.published && (!sharedDeliveryGalleryEnabled || delivery.shareToken) ? tr('更新交付画廊', 'Update delivery gallery', '納品画廊を更新') : tr('发布交付画廊', 'Publish delivery gallery', '納品画廊を公開') }} →</button>
         <RouterLink v-if="shareLink" data-testid="delivery-client-view" class="client-view-link" :to="{ name: 'delivery-gallery', params: { id: projectId }, query: delivery.shareToken ? { token: delivery.shareToken } : {} }">{{ tr('打开客户画廊', 'Open client gallery', 'クライアント画廊を開く') }} ↗</RouterLink>
       </div>
       <p v-if="notice" class="delivery-notice" role="status">{{ notice }}</p>
