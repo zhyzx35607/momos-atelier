@@ -475,9 +475,9 @@ function downloadAll() {
 .gallery-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); overflow: hidden; }
 .gallery-item.is-final { border-color: color-mix(in srgb, var(--c-mint) 75%, var(--c-line)); }
 .gallery-artwork { display: grid; min-width: 0; min-height: 300px; place-items: center; padding: clamp(.7rem, 2vw, 1.2rem); background: var(--c-bg-soft); }
-.gallery-image-preview { display: grid; max-width: 100%; max-height: min(64vh, 660px); place-items: center; padding: 0; border: 0; border-radius: 9px; background: transparent; cursor: zoom-in; }
+.gallery-image-preview { display: grid; width: 100%; aspect-ratio: 4 / 3; max-height: min(64vh, 660px); place-items: center; padding: 0; border: 0; border-radius: 9px; background: transparent; cursor: zoom-in; }
 .gallery-image-preview:focus-visible, .delivery-image-close:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 4px; }
-.gallery-image-preview img { display: block; max-width: 100%; max-height: min(64vh, 660px); border-radius: 9px; object-fit: contain; }
+.gallery-image-preview img { display: block; width: 100%; height: 100%; border-radius: 9px; object-fit: contain; }
 .delivery-image-dialog { position: relative; width: min(96vw, 1200px); max-width: none; max-height: 94dvh; margin: auto; padding: clamp(.75rem, 2vw, 1.5rem); overflow: auto; border: 1px solid var(--c-line); border-radius: 18px; background: var(--c-card); color: var(--c-text); text-align: center; }
 .delivery-image-dialog::backdrop { background: #211a32c9; backdrop-filter: blur(4px); }
 .delivery-image-dialog > img { display: block; max-width: 100%; max-height: 84dvh; margin: auto; object-fit: contain; }
