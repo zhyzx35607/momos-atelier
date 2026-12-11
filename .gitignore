@@ -34,6 +34,7 @@ docs/verification/watermarked-previews/
 # Node compile caches are generated artifacts and can embed dependency text.
 .task-*/node-compile-cache/
 .smoke-core-tmp/node-compile-cache/
+.t/**/node-compile-cache/
 # 浏览器配置与 Playwright 下载缓存
 .task-browser-home/
 .task-playwright-browsers/
