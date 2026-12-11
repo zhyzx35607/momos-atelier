@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tr } from '../../i18n.js'
-import ArtworkVersionCompare from '../artwork-version-compare/ArtworkVersionCompare.vue'
+import RevisionCompare from '../revision-compare/RevisionCompare.vue'
 import {
   addArtworkVersion,
   addRevisionComment,
@@ -37,6 +37,14 @@ let resizeObserver
 
 const versions = computed(() => review.value.versions || [])
 const selectedVersion = computed(() => versions.value.find((version) => version.id === selectedVersionId.value) || null)
+const comparePair = computed(() => {
+  const selectedIndex = versions.value.findIndex((version) => version.id === selectedVersionId.value)
+  const afterIndex = Math.max(1, selectedIndex)
+  return {
+    beforeId: versions.value[afterIndex - 1]?.id || '',
+    afterId: versions.value[afterIndex]?.id || '',
+  }
+})
 const requests = computed(() => (review.value.requests || []).filter((request) => request.versionId === selectedVersionId.value))
 const visibleRequests = computed(() => props.artistView
   ? requests.value.filter((request) => requestFilter.value === 'all' || request.status === requestFilter.value)
@@ -118,6 +126,14 @@ function chooseVersion(event) {
   pendingPosition.value = null
   selectedRequestId.value = visibleRequests.value[0]?.id || ''
   requestAnimationFrame(syncStageSize)
+}
+
+async function toggleCompare() {
+  compareOpen.value = !compareOpen.value
+  if (!compareOpen.value) {
+    await nextTick()
+    stage.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 }
 
 function placePin(event) {
@@ -209,7 +225,10 @@ function printChecklist() {
   printWindow.addEventListener('load', () => printWindow.print(), { once: true })
 }
 
-watch(() => props.briefId, refresh)
+watch(() => props.briefId, () => {
+  compareOpen.value = false
+  refresh()
+})
 watch(selectedVersionId, () => requestAnimationFrame(syncStageSize))
 
 onMounted(() => {
@@ -249,19 +268,19 @@ onBeforeUnmount(() => {
         <button v-if="versions.length" class="revision-action" data-testid="revision-print" type="button" @click="printChecklist">
           {{ tr('打印修改清单', 'Print revision checklist', '修正リストを印刷') }}
         </button>
-        <button v-if="versions.length > 1" class="revision-action" data-testid="version-compare-open" type="button" :aria-expanded="compareOpen" @click="compareOpen = !compareOpen">
-          {{ compareOpen ? tr('关闭版本比较', 'Close comparison', '比較を閉じる') : tr('比较版本', 'Compare versions', 'バージョンを比較') }}
+        <button v-if="versions.length > 1" class="revision-action" data-testid="version-compare-open" type="button" :aria-expanded="compareOpen" @click="toggleCompare">
+          {{ compareOpen ? '返回校稿' : '比较版本' }}
         </button>
       </div>
     </header>
 
     <p v-if="notice" class="revision-notice" role="status">{{ notice }}</p>
-    <ArtworkVersionCompare
+    <RevisionCompare
       v-if="compareOpen && versions.length > 1"
       :versions="versions"
       :requests="review.requests"
-      :initial-before-id="versions[0].id"
-      :initial-after-id="versions.at(-1).id"
+      :initial-before-id="comparePair.beforeId"
+      :initial-after-id="comparePair.afterId"
     />
     <p v-if="!versions.length" class="revision-empty">
       {{ artistView ? tr('上传作品版本后，客户就可以在画面上留下修改请求。', 'Upload an artwork version so the client can leave feedback directly on it.', '作品をアップロードすると、クライアントが画面上に修正リクエストを残せます。') : tr('艺术家上传作品版本后，你可以直接在画面上标记修改位置。', 'The artist will add an artwork version here for your review.', 'アーティストが作品を追加すると、ここで確認できます。') }}
