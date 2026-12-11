@@ -1,4 +1,4 @@
-import { getPortal, updatePortal } from '../client-portal/store.js'
+import { getPortal, readPortals, updatePortal } from '../client-portal/store.js'
 
 function makeId(prefix) {
   return globalThis.crypto?.randomUUID?.() ?? `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -70,10 +70,13 @@ function emptyReview(briefId) {
   return { briefId, versions: [], requests: [] }
 }
 
-export function getRevisionReview(briefId) {
+export function getRevisionReview(briefId, storage = globalThis.localStorage) {
   const id = String(briefId || '')
   if (!id) return emptyReview('')
-  return normalizeReview(getPortal(id)?.revisionReview, id)
+  const portal = storage === globalThis.localStorage
+    ? getPortal(id)
+    : readPortals(storage).find((item) => item.briefId === id)
+  return normalizeReview(portal?.revisionReview, id)
 }
 
 export function listRevisionRequests(briefId, { versionId = '', status = 'all' } = {}) {

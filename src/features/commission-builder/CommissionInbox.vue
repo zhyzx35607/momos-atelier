@@ -157,7 +157,7 @@ function statusLabel(status) {
 }
 
 function deliveryStatus(brief) {
-  const completed = deliveryFeedbackByBrief.value.get(brief.id)?.status === 'approved'
+  const completed = brief.status === 'completed' || deliveryFeedbackByBrief.value.get(brief.id)?.status === 'approved'
   return getDeliveryStatus(brief.deliveryDate, completed)
 }
 
@@ -178,6 +178,7 @@ function deliveryStatusLabel(brief) {
 }
 
 function deliveryRemaining(brief) {
+  if (brief.status === 'completed') return tr('项目已交付完成', 'Project delivery completed', 'プロジェクトの納品が完了しました')
   if (deliveryStatus(brief) === 'completed') return tr('客户已确认成品', 'The client approved the delivery', 'クライアントが納品を確認しました')
   const days = getDaysUntilDelivery(brief.deliveryDate)
   if (days === null) return tr('尚未设置约定交付日期', 'No agreed delivery date yet', '納期が設定されていません')

@@ -17,6 +17,7 @@ const projectDelivery = computed(() => (
 const deliverables = computed(() => (
   Array.isArray(projectDelivery.value?.deliverables) ? projectDelivery.value.deliverables : []
 ))
+const finalDeliverables = computed(() => deliverables.value.filter(file => file.isFinal))
 const publishedDelivery = computed(() => (
   projectDelivery.value?.published
     ? { ...projectDelivery.value, deliverables: deliverables.value }
@@ -37,7 +38,7 @@ const customerPage = computed(() => ({
         {{ tr('项目已完成', 'Project completed', 'プロジェクト完了') }}
       </span>
       <span v-else-if="publishedDelivery" class="delivery-panel-status is-published" data-testid="commission-delivery-published">
-        {{ tr(`已发布 ${publishedDelivery.deliverables.length} 个文件`, `${publishedDelivery.deliverables.length} file${publishedDelivery.deliverables.length === 1 ? '' : 's'} published`, `${publishedDelivery.deliverables.length} 点を公開済み`) }}
+        {{ tr(`已发布 ${publishedDelivery.deliverables.length} 个文件，${finalDeliverables.length} 个最终版本`, `${publishedDelivery.deliverables.length} file${publishedDelivery.deliverables.length === 1 ? '' : 's'} published · ${finalDeliverables.length} final`, `${publishedDelivery.deliverables.length} 点を公開済み · 最終版 ${finalDeliverables.length} 点`) }}
       </span>
       <span v-else-if="deliverables.length" class="delivery-panel-status" data-testid="commission-delivery-draft">
         {{ tr('交付内容已保存，等待发布', 'Delivery saved and ready to publish', '納品内容を保存済み、公開待ち') }}

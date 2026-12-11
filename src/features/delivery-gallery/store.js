@@ -1,3 +1,5 @@
+import { getRevisionReview } from '../image-pin-feedback/store.js'
+
 export const DELIVERY_FILES_KEY = 'momo-delivery-files-v1'
 export const DELIVERIES_KEY = 'momo-deliveries-v1'
 const ARTWORK_REVIEW_KEY = 'momo-artwork-review'
@@ -68,6 +70,20 @@ function readReviewImage(storage, projectId) {
   })
 }
 
+function readRevisionFiles(storage, projectId) {
+  return getRevisionReview(projectId, storage).versions
+    .filter((version) => version.image.dataUrl)
+    .map((version) => normalizeFile({
+      id: `revision-${projectId}-${version.id}`,
+      name: version.image.name || version.label,
+      type: version.image.type,
+      dataUrl: version.image.dataUrl,
+      source: 'Artwork Review',
+      versionId: version.id,
+      versionLabel: version.label,
+    }))
+}
+
 export function getProjectFiles(projectId, storage = globalThis.localStorage) {
   const id = String(projectId || '')
   if (!id) return []
@@ -75,6 +91,10 @@ export function getProjectFiles(projectId, storage = globalThis.localStorage) {
   const files = readUploadedFiles(storage, id)
   const reviewImage = readReviewImage(storage, id)
   if (reviewImage && !files.some((file) => file.id === reviewImage.id)) files.unshift(reviewImage)
+  const knownIds = new Set(files.map((file) => file.id))
+  for (const revisionFile of readRevisionFiles(storage, id)) {
+    if (!knownIds.has(revisionFile.id)) files.push(revisionFile)
+  }
   return files
 }
 

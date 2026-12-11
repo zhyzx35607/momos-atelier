@@ -21,13 +21,26 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
 
   const otherId = await createCommission('独立委托客户')
   const projectId = await createCommission('交付验收客户')
-  await page.getByTestId(`delivery-editor-${projectId}`).click()
-
   const artworkPath = fileURLToPath(new URL('../public/artwork-delivery-example.svg', import.meta.url))
   const artworkContent = await readFile(artworkPath)
   const textContent = Buffer.from('第二版说明：请以标记为最终版本的插画为准。\n')
+
+  await page.goto('./#/artwork-review')
+  await page.getByTestId('revision-project-select').selectOption(projectId)
+  const revisionBoard = page.getByTestId('revision-pin-board')
+  const revisionUpload = revisionBoard.getByTestId('revision-version-upload')
+  await revisionUpload.setInputFiles({ name: '草稿版本.svg', mimeType: 'image/svg+xml', buffer: artworkContent })
+  await expect(revisionBoard.getByTestId('revision-artwork-image')).toBeVisible()
+  await revisionUpload.setInputFiles({ name: 'artwork-delivery-example.svg', mimeType: 'image/svg+xml', buffer: artworkContent })
+  await expect(revisionBoard.getByTestId('revision-version-select').locator('option')).toHaveCount(2)
+
+  await page.goto(`./#/delivery-editor/${projectId}`)
+  const draftFile = page.locator('.available-file').filter({ hasText: '草稿版本.svg' })
+  const finalFile = page.locator('.available-file').filter({ hasText: 'artwork-delivery-example.svg' })
+  await expect(draftFile).toBeVisible()
+  await expect(finalFile).toBeVisible()
+  await finalFile.getByTestId('delivery-file-select').check()
   await page.getByTestId('delivery-upload-input').setInputFiles([
-    { name: 'artwork-delivery-example.svg', mimeType: 'image/svg+xml', buffer: artworkContent },
     { name: '版本说明.txt', mimeType: 'text/plain', buffer: textContent },
   ])
   const artwork = page.locator('.deliverable-edit-card').filter({ hasText: 'artwork-delivery-example.svg' })
@@ -52,6 +65,7 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   await expect(gallery.getByTestId('delivery-published-status')).toContainText('已交付 2 个文件')
   await expect(gallery.locator('.gallery-note')).toContainText(deliveryNote)
   await expect(gallery.locator('.gallery-item')).toHaveCount(2)
+  await expect(gallery.locator('.gallery-item')).not.toContainText('草稿版本.svg')
   const deliveredArtwork = gallery.locator('.gallery-item').filter({ hasText: 'artwork-delivery-example.svg' })
   await expect(deliveredArtwork).toContainText('最终定稿：供个人收藏使用，保留原始尺寸。')
   await expect(deliveredArtwork.getByTestId('delivery-item-final')).toHaveText('最终版本')
@@ -95,10 +109,14 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   const completedProject = page.getByTestId('commission-inbox-item').filter({ hasText: '交付验收客户' })
   await expect(completedProject.getByTestId(`inbox-status-${projectId}`)).toHaveValue('completed')
   await expect(completedProject.getByTestId('commission-delivery-complete')).toContainText('项目已完成')
+  await expect(completedProject.getByTestId(`delivery-status-${projectId}`)).toContainText('已完成')
+  await expect(completedProject.getByTestId(`delivery-remaining-${projectId}`)).toContainText('项目已交付完成')
 
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByTestId('inbox-filter-completed').click()
   const persistedProject = page.getByTestId('commission-inbox-item').filter({ hasText: '交付验收客户' })
   await expect(persistedProject.getByTestId(`inbox-status-${projectId}`)).toHaveValue('completed')
   await expect(persistedProject.getByTestId('commission-delivery-complete')).toContainText('项目已完成')
+  await expect(persistedProject.getByTestId(`delivery-status-${projectId}`)).toContainText('已完成')
+  await expect(persistedProject.getByTestId(`delivery-remaining-${projectId}`)).toContainText('项目已交付完成')
 })
