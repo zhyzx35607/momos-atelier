@@ -25,6 +25,7 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
   await editor.getByTestId('stage-up-1').click()
   await editor.getByTestId('stage-status-0').selectOption('complete')
   await editor.getByTestId('stage-save').click()
+  await expect(editor.getByTestId('stage-save-state')).toContainText('阶段已同步到共享委托')
 
   await expect(editor.getByTestId('stage-progress-count')).toHaveText('已完成 1 / 2')
   await expect(editor.getByTestId('stage-name-0')).toHaveValue('最终交付')

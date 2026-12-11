@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { createProjectStage, moveProjectStage, normalizeProjectStages } from './model.js'
+import {
+  addProjectStage,
+  createProjectStage,
+  moveProjectStage,
+  normalizeProjectStages,
+  setProjectStageStatus,
+  updateProjectStage,
+} from './model.js'
 
 describe('委托项目阶段', () => {
   it('规范阶段字段并保留自定义排序', () => {
@@ -32,6 +39,42 @@ describe('委托项目阶段', () => {
     expect(first.id).toBeTruthy()
     expect(second.id).toBeTruthy()
     expect(second.id).not.toBe(first.id)
+  })
+
+  it('添加和编辑阶段时保留已有顺序与 ID，并规范编辑内容', () => {
+    const original = [{ id: 'draft', name: '草稿', date: '', description: '', status: 'pending' }]
+    const added = addProjectStage(original, { name: '审核' })
+    const updated = updateProjectStage(added, 'draft', {
+      id: 'replacement',
+      name: ' 初稿 ',
+      description: ' 等待客户确认 ',
+    })
+
+    expect(original).toHaveLength(1)
+    expect(added.map(({ name }) => name)).toEqual(['草稿', '审核'])
+    expect(updated[0]).toEqual({
+      id: 'draft',
+      name: '初稿',
+      date: '',
+      description: '等待客户确认',
+      status: 'pending',
+    })
+    expect(updated[1]).toBe(added[1])
+    expect(updateProjectStage(added, '', { name: '误改' })).toEqual(added)
+  })
+
+  it('设置阶段完成状态而不修改原数据', () => {
+    const stages = normalizeProjectStages([
+      { id: 'draft', name: '草稿' },
+      { id: 'review', name: '审核' },
+    ])
+    const completed = setProjectStageStatus(stages, 'draft', 'complete')
+    const reopened = setProjectStageStatus(completed, 'draft', 'pending')
+
+    expect(completed.map(({ status }) => status)).toEqual(['complete', 'pending'])
+    expect(reopened[0].status).toBe('pending')
+    expect(stages[0].status).toBe('pending')
+    expect(completed[1]).toBe(stages[1])
   })
 
   it('按目标位置重排阶段，不修改原数组或阶段数据', () => {

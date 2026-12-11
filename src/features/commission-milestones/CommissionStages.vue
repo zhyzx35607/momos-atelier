@@ -1,6 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { moveProjectStage } from './model.js'
+import {
+  addProjectStage,
+  moveProjectStage,
+  normalizeProjectStages,
+  setProjectStageStatus,
+} from './model.js'
 
 const MAX_STAGES = 100
 
@@ -12,23 +17,10 @@ const props = defineProps({
 
 const emit = defineEmits(['save'])
 const draft = ref([])
-
-function makeId() {
-  return globalThis.crypto?.randomUUID?.() ?? `stage-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-}
-
-function copyStages(stages) {
-  return stages.map((stage) => ({
-    id: String(stage.id || makeId()),
-    name: String(stage.name ?? ''),
-    date: String(stage.date ?? ''),
-    description: String(stage.description ?? ''),
-    status: stage.status === 'complete' ? 'complete' : 'pending',
-  }))
-}
+const validationMessage = ref('')
 
 watch(() => JSON.stringify(props.stages), (stages) => {
-  draft.value = copyStages(JSON.parse(stages || '[]'))
+  draft.value = normalizeProjectStages(JSON.parse(stages || '[]'))
 }, { immediate: true })
 
 const visibleStages = computed(() => props.editable ? draft.value : props.stages)
@@ -44,7 +36,12 @@ function dateLabel(value) {
 
 function addStage() {
   if (draft.value.length >= MAX_STAGES) return
-  draft.value.push({ id: makeId(), name: '', date: '', description: '', status: 'pending' })
+  draft.value = addProjectStage(draft.value)
+  validationMessage.value = ''
+}
+
+function updateStageStatus(stageId, status) {
+  draft.value = setProjectStageStatus(draft.value, stageId, status)
 }
 
 function moveStage(index, offset) {
@@ -58,6 +55,12 @@ function removeStage(index) {
 }
 
 function saveStages() {
+  const missingNameIndex = draft.value.findIndex((stage) => !stage.name.trim())
+  if (missingNameIndex !== -1) {
+    validationMessage.value = `请填写第 ${missingNameIndex + 1} 个阶段的名称。`
+    return
+  }
+  validationMessage.value = ''
   emit('save', draft.value.map((stage) => ({ ...stage, name: stage.name.trim(), description: stage.description.trim() })))
 }
 </script>
@@ -85,7 +88,7 @@ function saveStages() {
           <div class="stage-fields">
             <label>
               <span>阶段名称</span>
-              <input v-model="stage.name" :aria-label="`第 ${index + 1} 阶段名称`" :data-testid="`stage-name-${index}`" type="text" maxlength="80" placeholder="例如：草稿设计" />
+              <input v-model="stage.name" :aria-label="`第 ${index + 1} 阶段名称`" :data-testid="`stage-name-${index}`" type="text" maxlength="80" placeholder="例如：草稿设计" :aria-invalid="Boolean(validationMessage && !stage.name.trim())" @input="validationMessage = ''" />
             </label>
             <label>
               <span>计划日期</span>
@@ -99,7 +102,7 @@ function saveStages() {
           <div class="stage-actions">
             <label class="stage-status-label">
               <span>完成状态</span>
-              <select v-model="stage.status" :aria-label="`第 ${index + 1} 阶段完成状态`" :data-testid="`stage-status-${index}`">
+              <select :value="stage.status" :aria-label="`第 ${index + 1} 阶段完成状态`" :data-testid="`stage-status-${index}`" @change="updateStageStatus(stage.id, $event.target.value)">
                 <option value="pending">待进行</option>
                 <option value="complete">已完成</option>
               </select>
@@ -117,6 +120,7 @@ function saveStages() {
           {{ saveState.saving ? '保存中…' : '保存阶段' }}
         </button>
       </div>
+      <p v-if="validationMessage" class="save-message save-error" role="alert" data-testid="stage-validation-message">{{ validationMessage }}</p>
       <p v-if="draft.length >= MAX_STAGES" class="save-message" role="status">每份委托最多添加 100 个阶段。</p>
       <p v-if="saveState.message" class="save-message" :class="`save-${saveState.status}`" role="status" data-testid="stage-save-state">{{ saveState.message }}</p>
     </template>

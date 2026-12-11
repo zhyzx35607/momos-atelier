@@ -34,7 +34,30 @@ export function normalizeProjectStages(stages) {
 }
 
 export function createProjectStage(stage = {}) {
-  return normalizeProjectStage({ ...stage, id: text(stage.id) || makeStageId() })
+  const details = stage && typeof stage === 'object' ? stage : {}
+  return normalizeProjectStage({ ...details, id: text(details.id) || makeStageId() })
+}
+
+export function addProjectStage(stages, stage = {}) {
+  const currentStages = Array.isArray(stages) ? stages : []
+  return normalizeProjectStages([...currentStages, createProjectStage(stage)])
+}
+
+export function updateProjectStage(stages, stageId, changes = {}) {
+  if (!Array.isArray(stages)) return []
+  const id = text(stageId)
+  if (!id) return [...stages]
+  const updates = changes && typeof changes === 'object' ? changes : {}
+
+  return stages.map((stage, index) => text(stage?.id) === id
+    ? normalizeProjectStage({ ...stage, ...updates, id: stage.id }, index)
+    : stage)
+}
+
+export function setProjectStageStatus(stages, stageId, status) {
+  return updateProjectStage(stages, stageId, {
+    status: status === 'complete' ? 'complete' : 'pending',
+  })
 }
 
 export function moveProjectStage(stages, fromIndex, toIndex) {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { loadBoard } from '../artwork-revisions/board.js'
@@ -20,6 +20,7 @@ const notice = ref('')
 const sharedPortalLoading = ref(false)
 const sharedPortalError = ref(false)
 let sharedPortalRequestId = 0
+let sharedPortalRefreshTimer
 
 const brief = computed(() => portal.value?.brief ?? briefs.find((item) => item.id === route.params.id) ?? null)
 const quote = computed(() => portal.value?.quote ?? null)
@@ -54,6 +55,16 @@ function refresh() {
 }
 
 watch(() => route.params.id, refresh, { immediate: true })
+
+onMounted(() => {
+  sharedPortalRefreshTimer = window.setInterval(() => {
+    void refreshSharedPortal(String(route.params.id ?? ''))
+  }, 5000)
+})
+
+onBeforeUnmount(() => {
+  window.clearInterval(sharedPortalRefreshTimer)
+})
 
 function money(value, currency = quote.value?.currency || 'USD') {
   const amount = typeof value === 'object' && value !== null
