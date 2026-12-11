@@ -8,7 +8,7 @@ import { COMMISSION_APPROVALS_KEY, getApprovalsByBrief } from '../commission-app
 import CommissionStages from '../commission-milestones/CommissionStages.vue'
 import ProofGallerySummary from '../client-proof-gallery/ProofGallerySummary.vue'
 import { getPortal } from '../client-portal/store.js'
-import { getConfirmedQuote, getQuoteVersions, quoteStorageKey } from '../commission-quotes/model.js'
+import { calculateQuote, getConfirmedQuote, getQuoteVersions, loadQuoteDraft, quoteStorageKey } from '../commission-quotes/model.js'
 import { getInvoice } from '../commission-invoice/model.js'
 import ClientShortlistPanel from '../client-shortlists/ClientShortlistPanel.vue'
 import RevisionPinBoard from '../image-pin-feedback-ui/RevisionPinBoard.vue'
@@ -72,6 +72,18 @@ const visibleBriefs = computed(() => {
 const latestQuotes = computed(() => {
   quoteRefresh.value
   return new Map(props.briefs.map(brief => [brief.id, getQuoteVersions(brief.id).at(-1) || null]))
+})
+const draftQuotes = computed(() => {
+  quoteRefresh.value
+  return new Map(props.briefs.map(brief => {
+    const draft = loadQuoteDraft(brief.id)
+    if (!draft.items.some(item => item.name.trim() || item.unitPriceCents)) return [brief.id, null]
+    try {
+      return [brief.id, calculateQuote(draft)]
+    } catch {
+      return [brief.id, null]
+    }
+  }))
 })
 const confirmedQuotes = computed(() => new Map(props.briefs.map(brief => {
   quoteRefresh.value
@@ -673,6 +685,11 @@ onBeforeUnmount(() => {
             <span>{{ tr('客户已确认报价', 'Client-approved quote', '依頼者が確認した見積もり') }}</span>
             <strong>{{ formatMoney(confirmedQuotes.get(brief.id).quoteVersion.calculation.totalCents / 100, confirmedQuotes.get(brief.id).quoteVersion.calculation.currency) }}</strong>
           </div>
+          <div v-if="draftQuotes.get(brief.id) && !confirmedQuotes.get(brief.id)" class="brief-draft-quote" :data-testid="`quote-draft-total-${brief.id}`">
+            <span>{{ tr('当前报价草稿', 'Current quote draft', '見積もりの下書き') }}</span>
+            <strong>{{ formatMoney(draftQuotes.get(brief.id).totalCents / 100, draftQuotes.get(brief.id).currency) }}</strong>
+            <small>{{ tr('仅创作者可见，生成报价单后可发给客户确认', 'Only you can see this draft; generate a quote to share it with the client.', '下書きは依頼者に表示されません。見積書を作成して共有してください。') }}</small>
+          </div>
           <p v-if="latestQuotes.get(brief.id)" class="brief-quote-status" :data-testid="`quote-status-${brief.id}`">
             {{ quoteStatusLabel(brief.id) }}
           </p>
@@ -683,7 +700,7 @@ onBeforeUnmount(() => {
             </select>
           </label>
           <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
-            {{ tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
+            {{ draftQuotes.get(brief.id) ? tr('继续编辑报价草稿', 'Continue editing quote draft', '見積もりの下書きを編集') : tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
           </RouterLink>
           <RouterLink
             v-if="latestQuotes.get(brief.id)"
@@ -869,6 +886,10 @@ onBeforeUnmount(() => {
 .client-feedback-count { padding: .32rem .65rem; border-radius: 999px; background: color-mix(in srgb, var(--c-primary) 14%, var(--c-card)); color: var(--c-primary-deep); font-size: .76rem; font-weight: 850; white-space: nowrap; }
 .quote-link { background: var(--c-primary-soft); }
 .quote-print-link { background: var(--c-secondary-soft); }
+.brief-confirmed-quote, .brief-draft-quote { display: grid; gap: .2rem; min-width: 10rem; padding: .65rem .8rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg-soft); }
+.brief-confirmed-quote span, .brief-draft-quote span, .brief-draft-quote small { color: var(--c-muted); font-size: .76rem; }
+.brief-confirmed-quote strong, .brief-draft-quote strong { color: var(--c-primary-deep); font-variant-numeric: tabular-nums; }
+.brief-draft-quote small { max-width: 19rem; line-height: 1.4; }
 .brief-quote-status { margin: 0; padding: .55rem .75rem; border-radius: 12px; background: var(--c-bg-soft); color: var(--c-muted); font-size: .8rem; font-weight: 800; }
 .brief-client { justify-content: start; min-width: 0; }
 .brief-avatar { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; flex: 0 0 auto; border-radius: 50%; background: var(--c-secondary-soft); color: var(--c-primary-deep); font-family: var(--font-heading); font-size: 1.15rem; }

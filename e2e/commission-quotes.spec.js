@@ -53,8 +53,10 @@ test('保存并预览委托报价，客户确认后刷新核对金额', async ({
   await expect(quoteDocument).toContainText('包含两轮小幅修改，确认后 14 天内交付。')
 
   await page.getByRole('link', { name: '返回报价编辑' }).click()
-  await page.goto('./#/commission-inbox')
+  await page.getByRole('link', { name: /返回委托工作台/ }).click()
   const manager = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
+  await expect(manager.getByTestId(`quote-draft-total-${projectId}`)).toContainText('¥1,125.00')
+  await expect(manager.getByTestId(`quote-editor-${projectId}`)).toContainText('继续编辑报价草稿')
   await manager.getByTestId('approval-solution-title').fill('樱花旅人插画方案')
   await manager.getByTestId('approval-solution-description').fill('旅人置身淡粉樱花雨中，包含角色与背景设计。')
   await expect(manager.getByTestId('approval-quote-version')).toHaveValue(/.+/)

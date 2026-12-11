@@ -54,6 +54,8 @@ npm run test:e2e
 
 应用复用委托项目中的客户和需求资料，不要求客户注册或新增授权流程。应用不连接支付网关，也不提供合同签署服务。
 
+可运行 `npm run smoke:commission-quotes`，在 Chromium 中从示例委托开始，完成分项费用编辑、草稿保存与重新打开、报价预览、客户确认以及刷新后核对确认金额。
+
 ## 配置委托需求表并收集客户回答
 
 1. 打开“委托工作台”，展开“客户需求收集”并点击“设置需求问题”。选择委托类型，添加问题、选择单行或长文本回答方式，并设置必填项后保存。每种委托类型可使用自己的问题模板。
@@ -197,7 +199,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 
 ```bash
 npm run smoke:commission-builder  # 委托需求提交与工作台流程
-npm run smoke:commission-quotes   # 报价保存重开、预览、部分收款与待收余额
+npm run smoke:commission-quotes   # 从委托需求编辑报价、预览、客户确认并刷新核对金额
 npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托详情状态
 npm run smoke:commission-deliverables # 发布最终作品交付页、客户下载和项目状态
 npm run smoke:client-proof-gallery # 创建校稿画廊、客户选稿及委托反馈汇总
