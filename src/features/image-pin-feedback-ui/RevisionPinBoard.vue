@@ -110,6 +110,7 @@ async function uploadVersion(event) {
     const next = addArtworkVersion(props.briefId, {
       label: `${tr('版本', 'Version', 'バージョン')} ${versions.value.length + 1}`,
       image: { name: file.name, type: file.type, dataUrl },
+      createdAt: new Date().toISOString(),
     })
     commit(next)
     selectedVersionId.value = versions.value.at(-1)?.id || ''

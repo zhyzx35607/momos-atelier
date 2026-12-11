@@ -48,6 +48,7 @@ function normalizeFile(file = {}, index = 0) {
     source: String(file.source || 'upload'),
     versionId: String(file.versionId || id),
     versionLabel: String(file.versionLabel || file.versionId || id),
+    createdAt: String(file.createdAt || ''),
   }
 }
 
@@ -81,6 +82,7 @@ function readRevisionFiles(storage, projectId) {
       source: 'Artwork Review',
       versionId: version.id,
       versionLabel: version.label,
+      createdAt: version.createdAt,
     }))
 }
 

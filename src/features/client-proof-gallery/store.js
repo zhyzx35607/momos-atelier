@@ -32,6 +32,8 @@ function normalizeGallery(gallery = {}) {
       type: String(file.type || 'image/jpeg'),
       size: Number(file.size) || 0,
       dataUrl: String(file.dataUrl || ''),
+      versionLabel: String(file.versionLabel || ''),
+      createdAt: String(file.createdAt || ''),
     })).filter(file => file.id) : [],
     editorKey: String(gallery.editorKey || ''),
     updatedAt: String(gallery.updatedAt || ''),
@@ -52,7 +54,16 @@ function withProjectFiles(gallery, storage) {
   const projectFiles = new Map(getProjectFiles(gallery.projectId, storage).map(file => [file.id, file]))
   return {
     ...gallery,
-    files: gallery.files.map(file => ({ ...projectFiles.get(file.id), ...file, dataUrl: file.dataUrl || projectFiles.get(file.id)?.dataUrl || '' })),
+    files: gallery.files.map(file => {
+      const projectFile = projectFiles.get(file.id)
+      return {
+        ...projectFile,
+        ...file,
+        dataUrl: file.dataUrl || projectFile?.dataUrl || '',
+        versionLabel: file.versionLabel || projectFile?.versionLabel || '',
+        createdAt: file.createdAt || projectFile?.createdAt || '',
+      }
+    }),
   }
 }
 

@@ -155,6 +155,7 @@ async function loadExample() {
       size: blob.size,
       dataUrl: await readAsDataUrl(blob),
       source: 'example',
+      createdAt: new Date().toISOString(),
     }])
   } catch {
     notice.value = tr('示例插画无法加载。', 'The example artwork could not be loaded.', 'サンプル作品を読み込めませんでした。')
@@ -172,6 +173,7 @@ async function uploadFiles(event) {
       type: file.type || 'application/octet-stream',
       size: file.size,
       dataUrl: await readAsDataUrl(file),
+      createdAt: new Date().toISOString(),
     })))
     selectFiles(records)
   } catch {

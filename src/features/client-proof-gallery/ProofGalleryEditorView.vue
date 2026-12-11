@@ -36,7 +36,9 @@ function payload() {
   return {
     projectId,
     title: title.value.trim(),
-    files: selectedFiles.value.map(({ id, name, type, size, dataUrl }) => ({ id, name, type, size, dataUrl })),
+    files: selectedFiles.value.map(({ id, name, type, size, dataUrl, versionLabel, createdAt }) => ({
+      id, name, type, size, dataUrl, versionLabel, createdAt,
+    })),
   }
 }
 

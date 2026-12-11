@@ -28,7 +28,7 @@ function normalizeVersion(version = {}, index = 0) {
     id: String(source.id || `version-${index + 1}`),
     label: String(source.label || source.image?.name || `Version ${index + 1}`),
     image: normalizeImage(source.image),
-    createdAt: timestamp(source.createdAt),
+    createdAt: String(source.createdAt || ''),
   }
 }
 

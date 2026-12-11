@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getProofGalleryByToken, getProofGalleryFeedback, saveProofGalleryFeedback } from './store.js'
 import { fetchSharedProofGallery, sharedProofGalleriesEnabled, submitSharedProofGalleryFeedback } from './api.js'
+import RevisionCompare from '../revision-compare/RevisionCompare.vue'
 
 const route = useRoute()
 const gallery = ref(null)
@@ -12,6 +13,9 @@ const pendingArtwork = ref('')
 const error = ref('')
 const notice = ref('')
 const shared = ref(false)
+const compareOpen = ref(false)
+const comparisonSourceId = ref('')
+const comparisonSection = ref(null)
 const choices = [
   { status: 'liked', label: '喜欢' },
   { status: 'changes-requested', label: '需修改' },
@@ -20,6 +24,30 @@ const choices = [
 ]
 const feedbackByArtwork = computed(() => new Map(feedback.value.map(item => [item.artworkId, item])))
 const selectedCount = computed(() => feedback.value.filter(item => item.status === 'selected').length)
+const compareVersions = computed(() => (gallery.value?.files || [])
+  .filter(file => file.type?.startsWith('image/') && file.dataUrl)
+  .map(file => ({ id: file.id, label: file.versionLabel || file.name, image: file, createdAt: file.createdAt })))
+const comparePair = computed(() => {
+  const selectedIndex = compareVersions.value.findIndex(version => version.id === comparisonSourceId.value)
+  const afterIndex = Math.max(1, selectedIndex)
+  return {
+    beforeId: compareVersions.value[afterIndex - 1]?.id || '',
+    afterId: compareVersions.value[afterIndex]?.id || '',
+  }
+})
+
+async function openCompare(fileId) {
+  comparisonSourceId.value = fileId
+  compareOpen.value = true
+  await nextTick()
+  comparisonSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+async function closeCompare() {
+  compareOpen.value = false
+  await nextTick()
+  document.getElementById(`proof-artwork-${comparisonSourceId.value}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 async function scrollToRequestedArtwork() {
   if (!route.hash) return
@@ -33,6 +61,8 @@ watch(() => route.params.token, async value => {
   const token = String(value || '')
   loading.value = true
   gallery.value = null
+  compareOpen.value = false
+  comparisonSourceId.value = ''
   feedback.value = []
   error.value = ''
   notice.value = ''
@@ -94,6 +124,17 @@ async function markArtwork(artworkId, status) {
         <p v-if="!shared" class="proof-local-note">此画廊和反馈保存在当前浏览器。</p>
       </header>
 
+      <section v-if="compareOpen" ref="comparisonSection" class="proof-comparison" data-testid="proof-version-comparison">
+        <button class="proof-compare-button" data-testid="proof-version-compare-close" type="button" @click="closeCompare">
+          返回校稿
+        </button>
+        <RevisionCompare
+          :versions="compareVersions"
+          :initial-before-id="comparePair.beforeId"
+          :initial-after-id="comparePair.afterId"
+        />
+      </section>
+
       <div class="client-proof-artworks">
         <article
           v-for="file in gallery.files"
@@ -110,6 +151,14 @@ async function markArtwork(artworkId, status) {
             </span>
           </div>
           <div class="proof-status-controls" :aria-label="`${file.name} 的选稿反馈`" :aria-busy="pendingArtwork === file.id">
+            <button
+              v-if="compareVersions.length > 1 && compareVersions.some(version => version.id === file.id)"
+              type="button"
+              data-testid="proof-version-compare-open"
+              @click="openCompare(file.id)"
+            >
+              比较版本
+            </button>
             <button
               v-for="choice in choices"
               :key="choice.status"
@@ -139,6 +188,8 @@ async function markArtwork(artworkId, status) {
 .client-proof-heading .proof-progress { color: var(--c-text); font-weight: 850; }
 .proof-local-note { font-size: .78rem; }
 .client-proof-artworks { display: grid; gap: 1.5rem; }
+.proof-comparison { display: grid; gap: .75rem; scroll-margin-top: 1.5rem; }
+.proof-compare-button { justify-self: start; min-height: 44px; padding: .6rem 1rem; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); font: inherit; font-weight: 800; cursor: pointer; }
 .client-proof-artwork { display: grid; gap: 1rem; scroll-margin-top: 1.5rem; }
 .client-proof-artwork > img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--c-bg-soft); }
 .proof-artwork-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

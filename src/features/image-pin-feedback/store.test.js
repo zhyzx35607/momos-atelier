@@ -69,6 +69,7 @@ describe('positioned feedback store', () => {
       versionLabel: '最终校稿',
       dataUrl,
     })
+    expect(getRevisionReview(briefId).versions[0].createdAt).toBe('')
 
     saveDelivery({ projectId: briefId, published: true, deliverables: [{ ...file, isFinal: true }] })
     expect(getDelivery(briefId).deliverables[0]).toMatchObject({ versionId: 'final-artwork', isFinal: true, dataUrl })
