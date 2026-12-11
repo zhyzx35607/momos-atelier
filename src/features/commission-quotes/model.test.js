@@ -94,4 +94,24 @@ describe('commission quote model', () => {
     expect(getConfirmedQuote('commission-confirmation').calculation.totalCents).toBe(12000)
     expect(confirmQuoteVersion('commission-confirmation', 'missing-version')).toBeNull()
   })
+
+  it('exposes only the current version as confirmed when stored history has stale flags', () => {
+    const first = generateQuoteVersion('commission-history', {
+      items: [{ id: 'sketch', name: '草图', quantity: 1, unitPriceCents: 10000 }],
+    })
+    const second = generateQuoteVersion('commission-history', {
+      items: [{ id: 'sketch', name: '草图', quantity: 1, unitPriceCents: 12000 }],
+    })
+    const allQuotes = JSON.parse(localStorage.getItem(quoteStorageKey))
+    allQuotes['commission-history'].confirmedVersionId = second.id
+    allQuotes['commission-history'].versions.forEach(version => { version.status = 'confirmed' })
+    localStorage.setItem(quoteStorageKey, JSON.stringify(allQuotes))
+
+    expect(getQuoteVersions('commission-history').map(({ id, status }) => [id, status])).toEqual([
+      [first.id, 'replaced'],
+      [second.id, 'confirmed'],
+    ])
+    expect(getConfirmedQuote('commission-history').id).toBe(second.id)
+    expect(getConfirmedQuote('commission-history').calculation.totalCents).toBe(12000)
+  })
 })

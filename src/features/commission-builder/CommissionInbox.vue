@@ -82,6 +82,13 @@ const confirmedQuotes = computed(() => new Map(props.briefs.map(brief => {
     .sort((left, right) => new Date(right.decisionAt).getTime() - new Date(left.decisionAt).getTime())[0] || null
   return [brief.id, approved]
 })))
+function quoteStatusLabel(briefId) {
+  const latest = latestQuotes.value.get(briefId)
+  if (!latest) return ''
+  if (latest.status === 'confirmed') return tr(`第 ${latest.version} 版已确认`, `Quote v${latest.version} confirmed`, `第${latest.version}版を確認済み`)
+  if (latest.status === 'replaced') return tr(`第 ${latest.version} 版已被替换`, `Quote v${latest.version} replaced`, `第${latest.version}版は差し替え済み`)
+  return tr(`第 ${latest.version} 版待客户确认`, `Quote v${latest.version} awaiting client`, `第${latest.version}版は確認待ち`)
+}
 const deliveryFeedbackByBrief = computed(() => {
   feedbackRefresh.value
   return new Map(props.briefs.map(brief => [
@@ -666,6 +673,9 @@ onBeforeUnmount(() => {
             <span>{{ tr('客户已确认报价', 'Client-approved quote', '依頼者が確認した見積もり') }}</span>
             <strong>{{ formatMoney(confirmedQuotes.get(brief.id).quoteVersion.calculation.totalCents / 100, confirmedQuotes.get(brief.id).quoteVersion.calculation.currency) }}</strong>
           </div>
+          <p v-if="latestQuotes.get(brief.id)" class="brief-quote-status" :data-testid="`quote-status-${brief.id}`">
+            {{ quoteStatusLabel(brief.id) }}
+          </p>
           <label class="status-control">
             <span>{{ tr('更新进度', 'Update status', 'ステータスを更新') }}</span>
             <select :value="brief.status || 'new'" :aria-label="`${tr('更新', 'Update status for', 'ステータスを更新')}: ${brief.clientName || brief.name || brief.id}`" :data-testid="`inbox-status-${brief.id}`" @change="updateStatus(brief, $event.target.value)">
@@ -859,6 +869,7 @@ onBeforeUnmount(() => {
 .client-feedback-count { padding: .32rem .65rem; border-radius: 999px; background: color-mix(in srgb, var(--c-primary) 14%, var(--c-card)); color: var(--c-primary-deep); font-size: .76rem; font-weight: 850; white-space: nowrap; }
 .quote-link { background: var(--c-primary-soft); }
 .quote-print-link { background: var(--c-secondary-soft); }
+.brief-quote-status { margin: 0; padding: .55rem .75rem; border-radius: 12px; background: var(--c-bg-soft); color: var(--c-muted); font-size: .8rem; font-weight: 800; }
 .brief-client { justify-content: start; min-width: 0; }
 .brief-avatar { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; flex: 0 0 auto; border-radius: 50%; background: var(--c-secondary-soft); color: var(--c-primary-deep); font-family: var(--font-heading); font-size: 1.15rem; }
 .brief-client h3 { font-size: 1.1rem; }

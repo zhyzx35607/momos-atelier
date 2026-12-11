@@ -96,11 +96,13 @@ export function saveQuoteDraft(projectId, draft, storage = globalThis.localStora
 
 export function getQuoteVersions(projectId, storage = globalThis.localStorage) {
   const record = recordFor(readAll(storage), projectId)
+  const confirmed = record.versions.find(version => version.id === record.confirmedVersionId)
+    || [...record.versions].reverse().find(version => version.status === 'confirmed')
   return structuredClone(record.versions.map(version => ({
     ...version,
-    status: version.id === record.confirmedVersionId || version.status === 'confirmed'
+    status: version === confirmed
       ? 'confirmed'
-      : version.status || 'pending',
+      : version.status === 'confirmed' ? 'replaced' : version.status || 'pending',
   })))
 }
 
@@ -141,11 +143,7 @@ export function confirmQuoteVersion(projectId, versionId, storage = globalThis.l
 }
 
 export function getConfirmedQuote(projectId, storage = globalThis.localStorage) {
-  const record = recordFor(readAll(storage), projectId)
-  const confirmed = record.versions.find(version => version.id === record.confirmedVersionId)
-    || [...record.versions].reverse().find(version => version.status === 'confirmed')
-  if (!confirmed) return null
-  return structuredClone({ ...confirmed, status: 'confirmed' })
+  return getQuoteVersions(projectId, storage).find(version => version.status === 'confirmed') ?? null
 }
 
 export function getQuoteVersion(projectId, versionId, storage = globalThis.localStorage) {

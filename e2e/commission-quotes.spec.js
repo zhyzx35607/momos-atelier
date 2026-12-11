@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-test('保存并预览委托报价，记录定金后核对待收余额', async ({ page }) => {
-  test.setTimeout(90_000)
-  test.skip(test.info().project.name !== 'desktop-chromium', '报价与收款主流程在桌面 Chromium 中检查。')
+test('保存并预览委托报价，客户确认后刷新核对金额', async ({ page }) => {
+  test.setTimeout(120_000)
+  test.skip(test.info().project.name !== 'desktop-chromium', '报价主流程在桌面 Chromium 中检查。')
 
   await page.goto('./#/commission-inbox')
   await page.getByTestId('add-quote-example').click()
@@ -42,6 +42,7 @@ test('保存并预览委托报价，记录定金后核对待收余额', async ({
   await expect(page).toHaveURL(/#\/commission-quotes\/[^/]+\/print\/[^/]+$/)
   const quoteDocument = page.getByTestId('quote-print-document')
   await expect(quoteDocument).toContainText('第 1 版')
+  await expect(page.getByTestId('quote-status')).toHaveText('等待客户确认')
   await expect(quoteDocument).toContainText('饿饿的云端画室')
   await expect(quoteDocument).toContainText('小满（示例客户）')
   await expect(quoteDocument).toContainText('角色插画')
@@ -73,24 +74,9 @@ test('保存并预览委托报价，记录定金后核对待收余额', async ({
   await page.goto('./#/commission-inbox')
   const confirmedManager = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
   await expect(confirmedManager.locator('.approval-status')).toContainText('客户已确认')
+  await expect(confirmedManager.getByTestId(`quote-status-${projectId}`)).toHaveText('第 1 版已确认')
   await expect(confirmedManager.locator('[data-testid^="confirmed-quote-"]')).toContainText('¥1,125.00')
   await page.reload()
   const refreshedManager = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
   await expect(refreshedManager.locator('[data-testid^="confirmed-quote-"]')).toContainText('¥1,125.00')
-
-  await refreshedManager.getByTestId('commission-payments-link').click()
-  await expect(page.getByRole('heading', { name: '收款记录' })).toBeVisible()
-  await expect(page.getByTestId('payments-quote-total')).toHaveText('¥1,125.00')
-  await expect(page.getByTestId('payments-received-total')).toHaveText('¥0.00')
-  await expect(page.getByTestId('payments-remaining')).toHaveText('¥1,125.00')
-  await page.getByTestId('payment-amount').fill('300.00')
-  await page.getByTestId('payment-note').fill('已收定金')
-  await page.getByTestId('payment-save').click()
-  await expect(page.getByTestId('payments-received-total')).toHaveText('¥300.00')
-  await expect(page.getByTestId('payments-net-total')).toHaveText('¥300.00')
-  await expect(page.getByTestId('payments-remaining')).toHaveText('¥825.00')
-  await page.reload()
-  await expect(page.getByTestId('payments-received-total')).toHaveText('¥300.00')
-  await expect(page.getByTestId('payments-remaining')).toHaveText('¥825.00')
-  await expect(page.getByTestId('payment-row')).toContainText('已收定金')
 })

@@ -12,6 +12,11 @@ const version = computed(() => getQuoteVersion(projectId.value, versionId.value)
 const quote = computed(() => version.value?.draft || {})
 const calculation = computed(() => version.value?.calculation || {})
 const currency = computed(() => quote.value.currency || calculation.value.currency || 'CNY')
+const quoteStatusLabel = computed(() => ({
+  confirmed: '客户已确认',
+  replaced: '已被新报价替代',
+  pending: '等待客户确认',
+})[version.value?.status] || '报价草稿')
 
 const lines = computed(() => {
   const items = Array.isArray(quote.value.items) ? quote.value.items : []
@@ -67,8 +72,12 @@ function printQuote() {
           <span>报价版本</span>
           <strong>第 {{ version.version }} 版</strong>
           <time :datetime="version.createdAt">{{ dateLabel(version.createdAt) }}</time>
+          <span class="quote-status" :class="`quote-status-${version.status || 'pending'}`" data-testid="quote-status">{{ quoteStatusLabel }}</span>
+          <time v-if="version.confirmedAt" class="quote-confirmed-at" :datetime="version.confirmedAt">确认于 {{ dateLabel(version.confirmedAt) }}</time>
         </div>
       </header>
+
+      <p v-if="version.status === 'replaced'" class="quote-replaced-notice" role="status">这份报价已被后续版本替代，请以最新报价及双方确认的版本为准。</p>
 
       <section class="quote-client" aria-label="委托与客户信息">
         <div><span>创作者</span><strong>饿饿的云端画室</strong></div>
@@ -132,6 +141,11 @@ function printQuote() {
 .quote-header h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: .06em; }
 .quote-number { display: grid; gap: .2rem; min-width: 8rem; text-align: right; color: #70636a; font-size: .85rem; }
 .quote-number strong { color: #30272c; font-size: 1.1rem; }
+.quote-number .quote-status { justify-self: end; width: fit-content; margin-top: .35rem; padding: .35rem .65rem; border-radius: 999px; background: #fff0d7; color: #805616; font-size: .72rem; font-weight: 900; }
+.quote-number .quote-status-confirmed { background: #e1f4e5; color: #25643b; }
+.quote-number .quote-status-replaced { background: #f1e8ec; color: #786570; }
+.quote-number .quote-confirmed-at { font-size: .72rem; }
+.quote-replaced-notice { margin: 1rem 0 0; padding: .8rem 1rem; border-left: 3px solid #a99aa2; background: #f8f5f6; color: #62565d; font-size: .85rem; line-height: 1.55; }
 .quote-client { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1.25rem; padding: 1.5rem 0; }
 .quote-client div { display: grid; gap: .3rem; min-width: 0; }
 .quote-client span, .quote-brief span { color: #887982; font-size: .8rem; font-weight: 800; }
@@ -167,10 +181,11 @@ function printQuote() {
   :global(.nav-wrap), :global(.footer), :global(.skip-link), :global(.sakura-fall), :global(.cursor-sparkles), :global(.quote-print-actions) { display: none !important; }
   .quote-print-page { margin: 0; padding: 0; }
   .quote-paper { width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; color: #222; }
-  .quote-client, .quote-totals, .quote-note, .quote-footer { break-inside: avoid; }
+  .quote-header, .quote-client, .quote-totals, .quote-note, .quote-footer, .quote-replaced-notice { break-inside: avoid; }
   .quote-lines { break-inside: auto; }
+  .quote-lines thead { display: table-header-group; }
   .quote-lines tr { break-inside: avoid; }
-  .quote-totals div, .quote-lines thead { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .quote-totals div, .quote-lines thead, .quote-status, .quote-balance { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   * { box-shadow: none !important; }
 }
 </style>
