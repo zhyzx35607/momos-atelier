@@ -87,18 +87,26 @@ test('两组实际修订图片均支持并排查看和鼠标或触屏滑动对�
       const y = bounds.y + bounds.height / 2
       const startX = bounds.x + bounds.width * 0.25
       const endX = bounds.x + bounds.width * 0.72
-      if (testInfo.project.use.hasTouch) {
-        const session = await page.context().newCDPSession(page)
-        await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: startX, y }] })
-        await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x: endX, y }] })
-        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-        await session.detach()
-      } else {
-        await page.mouse.move(startX, y)
-        await page.mouse.down()
-        await page.mouse.move(endX, y, { steps: 5 })
-        await page.mouse.up()
+      const drag = async (from, to) => {
+        if (testInfo.project.use.hasTouch) {
+          const session = await page.context().newCDPSession(page)
+          await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...from }] })
+          for (let step = 1; step <= 5; step += 1) {
+            await session.send('Input.dispatchTouchEvent', {
+              type: 'touchMove',
+              touchPoints: [{ id: 1, x: from.x + (to.x - from.x) * step / 5, y: from.y + (to.y - from.y) * step / 5 }],
+            })
+          }
+          await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+          await session.detach()
+        } else {
+          await page.mouse.move(from.x, from.y)
+          await page.mouse.down()
+          await page.mouse.move(to.x, to.y, { steps: 5 })
+          await page.mouse.up()
+        }
       }
+      await drag({ x: startX, y }, { x: endX, y })
       // Narrow touch screens can round pointer coordinates by 1–2%.
       await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThanOrEqual(70)
       const position = Number(await slider.inputValue())
@@ -108,6 +116,48 @@ test('两组实际修订图片均支持并排查看和鼠标或触屏滑动对�
       const afterDragPixels = await stage.screenshot()
       expect(beforeDragPixels.equals(afterDragPixels)).toBe(false)
       await testInfo.attach(`${label}-拖动后`, { body: afterDragPixels, contentType: 'image/png' })
+
+      const canvases = comparison.locator('.image-canvas')
+      const transforms = () => canvases.evaluateAll((elements) => elements.map((element) => {
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform)
+        return { scale: matrix.a, x: matrix.e, y: matrix.f }
+      }))
+      const initialTransforms = await transforms()
+      const zoom = comparison.getByTestId('comparison-zoom')
+      await zoom.scrollIntoViewIfNeeded()
+      const zoomBounds = await zoom.boundingBox()
+      const zoomY = zoomBounds.y + zoomBounds.height / 2
+      await drag(
+        { x: zoomBounds.x + 8, y: zoomY },
+        { x: zoomBounds.x + zoomBounds.width / 2, y: zoomY },
+      )
+      await expect(zoom).toHaveValue('200')
+      await expect.poll(async () => (await transforms()).map((value) => value.scale)).toEqual([2, 2])
+
+      const beforePan = await transforms()
+      const panToggle = comparison.getByTestId('comparison-pan-toggle')
+      await panToggle.click()
+      await expect(panToggle).toHaveAttribute('aria-pressed', 'true')
+      await stage.scrollIntoViewIfNeeded()
+      const stageBounds = await stage.boundingBox()
+      await drag(
+        { x: stageBounds.x + stageBounds.width * 0.35, y: stageBounds.y + stageBounds.height * 0.4 },
+        { x: stageBounds.x + stageBounds.width * 0.6, y: stageBounds.y + stageBounds.height * 0.6 },
+      )
+      const afterPan = await transforms()
+      for (let index = 0; index < 2; index += 1) {
+        expect(afterPan[index].x - beforePan[index].x).toBeGreaterThan(20)
+        expect(afterPan[index].y - beforePan[index].y).toBeGreaterThan(20)
+      }
+      expect(Math.abs((afterPan[0].x - beforePan[0].x) - (afterPan[1].x - beforePan[1].x))).toBeLessThan(1)
+      expect(Math.abs((afterPan[0].y - beforePan[0].y) - (afterPan[1].y - beforePan[1].y))).toBeLessThan(1)
+      await testInfo.attach(`${label}-同步缩放与平移`, { body: await stage.screenshot(), contentType: 'image/png' })
+
+      await comparison.getByTestId('comparison-reset').click()
+      await expect(zoom).toHaveValue('100')
+      await expect(slider).toHaveValue('50')
+      await expect(panToggle).toHaveAttribute('aria-pressed', 'false')
+      await expect.poll(transforms).toEqual(initialTransforms)
     })
   }
 

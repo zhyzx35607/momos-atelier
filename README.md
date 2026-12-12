@@ -240,8 +240,8 @@ npx playwright test e2e/client-shortlists.spec.js --project=desktop-chromium
 # 桌面与手机上的真实委托版本对比
 npx playwright test e2e/artwork-version-compare.spec.js
 
-# 检查现有客户校稿入口和客户画廊
-node scripts/smoke-artwork-version-compare.mjs
+# 检查真实委托、客户校稿入口、版本对比与交付画廊
+npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
 
