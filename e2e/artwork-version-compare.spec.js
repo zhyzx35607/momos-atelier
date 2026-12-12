@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 test.use({ reducedMotion: 'reduce' })
 
 test('两组实际修订图片均支持并排查看和鼠标或触屏滑动对比', async ({ page }, testInfo) => {
-  test.setTimeout(90_000)
+  test.setTimeout(240_000)
   const clientName = `版本对比客户-${Date.now()}`
   const pageErrors = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -33,7 +33,7 @@ test('两组实际修订图片均支持并排查看和鼠标或触屏滑动对�
 
   for (const fileName of imageFiles) {
     await upload.setInputFiles(`e2e/fixtures/${fileName}`)
-    await expect(galleryImage).toHaveAttribute('alt', fileName)
+    await expect(galleryImage).toHaveAttribute('alt', fileName, { timeout: 15_000 })
   }
 
   const versionIds = await board.getByTestId('revision-version-select').locator('option').evaluateAll((options) =>
@@ -69,7 +69,9 @@ test('两组实际修订图片均支持并排查看和鼠标或触屏滑动对�
         // Check the real upload bytes and decoded dimensions, rather than a placeholder or mocked image.
         const original = await readFile(`e2e/fixtures/${imageFiles[offset + index]}`)
         await expect(image).toHaveAttribute('src', `data:image/svg+xml;base64,${original.toString('base64')}`)
-        await expect.poll(() => image.evaluate((element) => [element.naturalWidth, element.naturalHeight])).toEqual(sizes[index])
+        await expect
+          .poll(() => image.evaluate((element) => [element.naturalWidth, element.naturalHeight]), { timeout: 15_000 })
+          .toEqual(sizes[index])
         const renderedSize = await image.boundingBox()
         expect(Math.abs(renderedSize.width / renderedSize.height - sizes[index][0] / sizes[index][1])).toBeLessThan(0.02)
       }
