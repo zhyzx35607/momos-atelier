@@ -56,20 +56,25 @@ function versionRequests(version) {
 }
 
 function setFrame(frameId, element) {
+  const previousElement = frameElements.get(frameId)
   if (!element) {
-    const old = frameElements.get(frameId)
-    if (old) resizeObserver?.unobserve(old)
+    if (previousElement) resizeObserver?.unobserve(previousElement)
     frameElements.delete(frameId)
     return
   }
-  frameElements.set(frameId, element)
-  resizeObserver?.observe(element)
+  if (previousElement !== element) {
+    if (previousElement) resizeObserver?.unobserve(previousElement)
+    frameElements.set(frameId, element)
+    resizeObserver?.observe(element)
+  }
   measureFrame(frameId, element)
 }
 
 function measureFrame(frameId, element = frameElements.get(frameId)) {
   if (!element) return
   const rect = element.getBoundingClientRect()
+  const previousSize = frameSizes.value[frameId]
+  if (previousSize?.width === rect.width && previousSize?.height === rect.height) return
   frameSizes.value = { ...frameSizes.value, [frameId]: { width: rect.width, height: rect.height } }
 }
 
