@@ -4,16 +4,6 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   const clientName = 'Deadline Client'
   const laterClientName = 'Later Deadline Client'
 
-  const dates = await page.evaluate(() => {
-    const offsetDate = (offset) => {
-      const date = new Date()
-      date.setDate(date.getDate() + offset)
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-    }
-
-    return { upcoming: offsetDate(2), later: offsetDate(5), overdue: offsetDate(-2) }
-  })
-
   await page.goto('./#/commission')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const createCommission = async (name, email) => {
@@ -40,6 +30,17 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const laterBrief = page.getByTestId('commission-inbox-item').filter({ hasText: laterClientName })
   await expect(laterBrief).toBeVisible()
+
+  await page.clock.setFixedTime(new Date('2026-06-15T18:00:00.000Z'))
+  const dates = await page.evaluate(() => {
+    const offsetDate = (offset) => {
+      const date = new Date()
+      date.setDate(date.getDate() + offset)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    }
+
+    return { upcoming: offsetDate(2), later: offsetDate(5), overdue: offsetDate(-2) }
+  })
 
   const dateInput = brief.locator('[data-testid^="delivery-date-input-"]')
   const saveDate = brief.locator('[data-testid^="save-delivery-date-"]')

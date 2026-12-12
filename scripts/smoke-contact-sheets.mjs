@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const tempRoot = tmpdir()
 const port = Number(process.env.CONTACT_SHEET_PORT || 4192)
 const origin = `http://127.0.0.1:${port}`
 const appUrl = `${origin}/momos-atelier/`
@@ -190,11 +192,8 @@ try {
   await waitForApp(app.server, app.getOutput)
 
   // 完整 Chromium 带内置 PDF 查看器；默认 headless shell 无法打开 PDF。
-  // Chromium 将配置目录放在 TMPDIR。经 /proc/self/cwd 访问可保持路径短，
-  // 同时让 Chromium 配置与 PDF 留在仓库内，退出时统一清理。
-  process.chdir(root)
-  assert.equal(await realpath('/proc/self/cwd'), await realpath(root), '临时目录的真实位置位于仓库工作区')
-  browserTemp = await mkdtemp('/proc/self/cwd/.contact-sheet-chromium-')
+  // Chromium 的配置目录与导出的 PDF 均放在系统临时目录中。
+  browserTemp = await mkdtemp(join(tempRoot, 'contact-sheet-chromium-'))
   process.env.TMPDIR = browserTemp
   browser = await chromium.launch({
     channel: 'chromium',
@@ -302,7 +301,7 @@ try {
   const reorderedDimensions = [dimensions[1], dimensions[2], dimensions[3], dimensions[0], ...dimensions.slice(4)]
   assert.deepEqual(dimensionsInBrowser, reorderedDimensions, '浏览器按新顺序读取了十一张不同宽高比的原图')
 
-  scratch = await mkdtemp(join(root, '.contact-sheet-smoke-'))
+  scratch = await mkdtemp(join(tempRoot, 'contact-sheet-smoke-'))
   const fourUpPdf = join(scratch, '四张一页.pdf')
   const nineUpPdf = join(scratch, '九张一页.pdf')
   const fourUpLongTextPdf = join(scratch, '四张一页-长文字.pdf')

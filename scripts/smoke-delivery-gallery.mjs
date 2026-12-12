@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -91,8 +92,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
 }
 
 const supplied = suppliedAppUrl()
-await mkdir(join(root, '.tmp'), { recursive: true })
-const runtimeDirectory = await mkdtemp(join(root, '.tmp', 'delivery-gallery-smoke-'))
+const runtimeDirectory = await mkdtemp(join(tmpdir(), 'delivery-gallery-smoke-'))
 const appPort = supplied ? null : await unusedPort()
 const apiPort = process.env.DELIVERY_GALLERY_API_URL ? null : await unusedPort()
 const baseUrl = appUrl(supplied || `http://127.0.0.1:${appPort}`)

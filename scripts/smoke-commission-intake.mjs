@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -47,8 +48,7 @@ async function stop(child) {
   }
 }
 
-await mkdir(join(root, '.data'), { recursive: true })
-const runtimeDirectory = await mkdtemp(join(root, '.data', 'commission-intake-smoke-'))
+const runtimeDirectory = await mkdtemp(join(tmpdir(), 'commission-intake-smoke-'))
 const apiPort = await unusedPort()
 const browserPort = await unusedPort()
 const apiUrl = `http://127.0.0.1:${apiPort}`

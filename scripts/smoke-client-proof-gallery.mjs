@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -49,8 +50,7 @@ async function openCommissionInbox(page) {
   await expect(page.getByRole('heading', { name: '委托工作台' })).toBeVisible()
 }
 
-await mkdir(join(root, '.tmp'), { recursive: true })
-const runtimeDirectory = await mkdtemp(join(root, '.tmp', 'client-proof-gallery-smoke-'))
+const runtimeDirectory = await mkdtemp(join(tmpdir(), 'client-proof-gallery-smoke-'))
 const apiPort = await unusedPort()
 const appPort = await unusedPort()
 const apiUrl = `http://127.0.0.1:${apiPort}`

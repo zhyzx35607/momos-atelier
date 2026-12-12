@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { request } from 'node:http'
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const temporaryDirectory = join(root, '.tmp', `delivery-gallery-api-${process.pid}`)
-mkdirSync(temporaryDirectory, { recursive: true })
+const temporaryDirectory = await mkdtemp(join(tmpdir(), 'delivery-gallery-api-'))
 
 async function unusedPort() {
   const probe = createServer()
@@ -205,5 +205,5 @@ try {
   process.stdout.write('Delivery gallery API smoke passed: create, share, update, metadata, read-only access, and legacy feedback.\n')
 } finally {
   server.kill('SIGTERM')
-  rmSync(temporaryDirectory, { recursive: true, force: true })
+  await rm(temporaryDirectory, { recursive: true, force: true })
 }

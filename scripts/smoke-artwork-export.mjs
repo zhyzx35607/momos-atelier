@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -11,7 +12,7 @@ const examplePath = join(root, 'public/artwork-review-example.svg')
 const exampleBytes = await readFile(examplePath)
 const port = Number(process.env.ARTWORK_EXPORT_SMOKE_PORT || 4192)
 const baseUrl = `http://127.0.0.1:${port}/momos-atelier/`
-const scratch = await mkdtemp(join(root, '.artwork-export-smoke-'))
+const scratch = await mkdtemp(join(tmpdir(), 'artwork-export-smoke-'))
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], {
   cwd: root,
   stdio: 'inherit',

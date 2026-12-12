@@ -1,6 +1,6 @@
 <script setup>
 // 顶部导航：胶囊造型 + 昼夜主题切换 + 移动端抽屉
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { tr, locale, setLocale, languages } from '../i18n.js'
@@ -9,6 +9,7 @@ import { theme, toggleTheme, restoreTheme } from '../theme.js'
 defineEmits(['commands'])
 const route = useRoute()
 const menuOpen = ref(false)
+watch(() => route.fullPath, () => { menuOpen.value = false })
 const LINKS = [
   { to: '/', label: ['首页', 'Home', 'ホーム'] },
   { to: '/works', label: ['作品集', 'Works', '作品集'] },
@@ -45,7 +46,7 @@ onBeforeUnmount(() => {
         <span class="logo-text">{{ tr('饿饿的画室', 'Momo’s Atelier', 'モモのアトリエ') }}</span>
       </RouterLink>
 
-      <ul class="links" :class="{ open: menuOpen }">
+      <ul id="primary-navigation" class="links" :class="{ open: menuOpen }">
         <li v-for="l in LINKS" :key="l.to">
           <RouterLink
             :to="l.to"
@@ -89,6 +90,8 @@ onBeforeUnmount(() => {
           :class="{ open: menuOpen }"
           :aria-label="menuOpen ? tr('关闭菜单', 'Close menu', 'メニューを閉じる') : tr('打开菜单', 'Open menu', 'メニューを開く')"
           :aria-expanded="menuOpen"
+          aria-controls="primary-navigation"
+          type="button"
           @click="menuOpen = !menuOpen"
         >
           <span></span><span></span><span></span>
@@ -230,6 +233,10 @@ onBeforeUnmount(() => {
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-clay-hover);
     padding: 12px;
+    max-height: calc(100vh - 110px);
+    max-height: calc(100dvh - 110px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     visibility: hidden;
     opacity: 0;
     transform: translateY(-12px) scale(0.98);
