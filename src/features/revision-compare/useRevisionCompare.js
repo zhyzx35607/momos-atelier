@@ -32,19 +32,21 @@ export function useRevisionCompare(props, resetView) {
     resetView()
   }
 
-  function syncVersions() {
+  function syncVersions(preferInitial = false) {
     const ids = props.versions.map((version) => version.id)
     if (ids.length < 2) {
       if (beforeId.value || afterId.value) setPair('', '')
       return
     }
 
-    const nextBeforeId = ids.includes(props.initialBeforeId)
-      ? props.initialBeforeId
-      : ids.includes(beforeId.value) ? beforeId.value : ids[0]
-    let nextAfterId = ids.includes(props.initialAfterId)
-      ? props.initialAfterId
-      : ids.includes(afterId.value) ? afterId.value : ids.at(-1)
+    const beforeCandidates = preferInitial
+      ? [props.initialBeforeId, beforeId.value]
+      : [beforeId.value, props.initialBeforeId]
+    const afterCandidates = preferInitial
+      ? [props.initialAfterId, afterId.value]
+      : [afterId.value, props.initialAfterId]
+    const nextBeforeId = beforeCandidates.find((id) => ids.includes(id)) || ids[0]
+    let nextAfterId = afterCandidates.find((id) => ids.includes(id)) || ids.at(-1)
     if (nextBeforeId === nextAfterId) nextAfterId = ids.find((id) => id !== nextBeforeId) || ''
 
     if (nextBeforeId !== beforeId.value || nextAfterId !== afterId.value) {
@@ -82,8 +84,8 @@ export function useRevisionCompare(props, resetView) {
     updateDefaultMode()
   }
 
-  watch(() => props.versions, syncVersions, { immediate: true })
-  watch(() => [props.initialBeforeId, props.initialAfterId], syncVersions)
+  watch(() => props.versions, () => syncVersions(), { immediate: true })
+  watch(() => [props.initialBeforeId, props.initialAfterId], () => syncVersions(true))
 
   return {
     beforeId,
