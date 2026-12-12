@@ -866,7 +866,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.commission-inbox { display: grid; gap: 1.25rem; }
+.commission-inbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .inbox-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; }
 .inbox-heading h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
 .inbox-heading p { max-width: 24rem; color: var(--c-muted); }

@@ -29,11 +29,10 @@ test('records, edits, and deletes receipts and refunds, preserves them after rel
   await paymentsLink.click()
 
   const quoteVersion = page.locator('#payment-quote-version')
-  const firstVersionId = await quoteVersion.locator('option').nth(1).getAttribute('value')
+  const firstVersionId = await quoteVersion.getByRole('option', { name: /第 1 版/ }).getAttribute('value')
   expect(firstVersionId).toBeTruthy()
   await quoteVersion.selectOption(firstVersionId)
-  await page.getByTestId('payment-agreed-amount').fill('1000.00')
-  await page.getByTestId('payment-total-save').click()
+  await saveAgreedTotal(page, '1000.00')
   await expect(page.getByTestId('payments-quote-total')).toHaveText('¥1,000.00')
   await addPayment(page, 'deposit', '300.00', '定金', '确认档期')
   await addPayment(page, 'milestone', '500.00', '阶段款', '草稿确认')
@@ -55,15 +54,21 @@ test('records, edits, and deletes receipts and refunds, preserves them after rel
   await expect(page.getByTestId('quote-item-price-0')).toBeVisible()
   await page.goto(`./#/commission-payments/${encodeURIComponent(projectId)}`)
 
-  const secondVersionId = await quoteVersion.locator('option').filter({ hasText: '第 2 版' }).getAttribute('value')
+  const secondVersionId = await quoteVersion.getByRole('option', { name: /第 2 版/ }).getAttribute('value')
   expect(secondVersionId).toBeTruthy()
   await quoteVersion.selectOption(secondVersionId)
   await expect(quoteVersion).toHaveValue(secondVersionId)
   await expect(page.getByTestId('payments-quote-total')).toHaveText('¥1,000.00')
   await expect(page.getByTestId('payments-net-total')).toHaveText('¥750.00')
   await expect(page.getByTestId('payments-remaining')).toHaveText('¥250.00')
+  await saveAgreedTotal(page, '1200.00')
+  await expect(page.getByTestId('payments-quote-total')).toHaveText('¥1,200.00')
+  await expect(page.getByTestId('payments-net-total')).toHaveText('¥750.00')
+  await expect(page.getByTestId('payments-remaining')).toHaveText('¥450.00')
   await quoteVersion.selectOption(firstVersionId)
   await expect(quoteVersion).toHaveValue(firstVersionId)
+  await expect(page.getByTestId('payments-quote-total')).toHaveText('¥1,200.00')
+  await saveAgreedTotal(page, '1000.00')
   await expect(page.getByTestId('payments-quote-total')).toHaveText('¥1,000.00')
   await expect(page.getByTestId('payments-net-total')).toHaveText('¥750.00')
   await expect(page.getByTestId('payments-remaining')).toHaveText('¥250.00')
@@ -71,6 +76,7 @@ test('records, edits, and deletes receipts and refunds, preserves them after rel
   await expect(page.getByTestId('payment-row').filter({ hasText: '尾款' })).toContainText('¥50.00')
 
   await page.reload()
+  await expect(quoteVersion).toHaveValue(firstVersionId)
   await expect(page.getByTestId('payments-net-total')).toHaveText('¥750.00')
   await expect(page.getByTestId('payments-remaining')).toHaveText('¥250.00')
   await expect(page.getByTestId('payment-row')).toHaveCount(4)
@@ -153,6 +159,11 @@ test('records, edits, and deletes receipts and refunds, preserves them after rel
   await expect(quoteVersions.nth(1)).toContainText('第 2 版')
   await expect(quoteVersions.nth(1)).toContainText('¥1,200.00')
 })
+
+async function saveAgreedTotal(page, amount) {
+  await page.getByTestId('payment-agreed-amount').fill(amount)
+  await page.getByTestId('payment-total-save').click()
+}
 
 async function addPayment(page, type, amount, label, note) {
   await page.getByTestId('payment-type').selectOption(type)

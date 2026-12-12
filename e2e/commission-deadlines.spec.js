@@ -31,19 +31,19 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   await createCommission(clientName, 'deadlines@example.test')
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  const brief = page.getByTestId('commission-inbox-item').filter({
-    has: page.locator('.brief-client h3').getByText(clientName, { exact: true }),
+  const briefFor = name => page.getByTestId('commission-inbox-item').filter({
+    has: page.getByRole('heading', { level: 3, name, exact: true }),
   })
+  const brief = briefFor(clientName)
   await expect(brief).toBeVisible()
 
   await page.goto('./#/commission')
   await createCommission(laterClientName, 'later-deadlines@example.test')
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  const laterBrief = page.getByTestId('commission-inbox-item').filter({
-    has: page.locator('.brief-client h3').getByText(laterClientName, { exact: true }),
-  })
+  const laterBrief = briefFor(laterClientName)
   await expect(laterBrief).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width)
 
   const dateInput = brief.locator('[data-testid^="delivery-date-input-"]')
   const saveDate = brief.locator('[data-testid^="save-delivery-date-"]')
