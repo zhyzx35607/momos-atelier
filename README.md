@@ -13,7 +13,7 @@
 
 ## 环境要求
 
-- 使用 Node.js 22.22.2 或更新的 Node.js 22 版本及 npm；此版本范围满足项目锁定依赖的最低要求，GitHub Actions CI 使用 Node.js 22。
+- 使用 Node.js 22.22.2 或更新的 Node.js 22.x 版本及 npm；锁定的 jsdom 及其依赖要求至少 Node.js 22.22.2，GitHub Actions 使用 Node.js 22。
 
 ## 安装与运行
 
@@ -45,7 +45,9 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-项目还提供委托、交付画廊、作品导出和选图册等针对性冒烟检查；可在 `package.json` 的 `scripts` 中查看全部 `smoke:*` 命令。选图册冒烟检查需要系统已安装 Poppler（提供 `pdfinfo` 与 `pdftotext`）；CI 还会直接运行作品导出与客户证明画廊的冒烟脚本。GitHub Actions 在 `main` 分支的推送和 Pull Request 上运行 lint、类型检查、单元测试、浏览器及冒烟检查和生产构建；`main` 分支检查通过后会部署到 GitHub Pages。
+Linux 环境若缺少 Chromium 的系统依赖，可运行 `npx playwright install --with-deps chromium` 安装；该命令需要管理员权限。
+
+项目还提供委托、交付画廊、作品导出和选图册等针对性冒烟检查；可在 `package.json` 的 `scripts` 中查看全部 `smoke:*` 命令。选图册冒烟检查需要系统已安装 Poppler（提供 `pdfinfo` 与 `pdftotext`）；CI 会安装 Poppler，并运行作品导出、客户证明画廊等冒烟检查。GitHub Actions 在推送到 `main` 和面向 `main` 的 Pull Request 上运行 lint、类型检查、单元测试、浏览器及冒烟检查和生产构建；只有推送到 `main` 且检查通过后才会部署到 GitHub Pages。
 
 ## 共享 API（可选）
 

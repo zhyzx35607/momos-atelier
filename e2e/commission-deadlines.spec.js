@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test'
 
 test('artist saves and changes commission deadlines, sorts projects, and filters delivery status', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
   const clientName = 'Deadline Client'
   const laterClientName = 'Later Deadline Client'
 
   const createCommission = async (name, email) => {
     await page.goto('./#/commission')
+    await page.reload()
     await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
     await page.locator('input[name="artworkType"][value="character"]').check()
     await page.getByTestId('commission-size').selectOption('medium')
