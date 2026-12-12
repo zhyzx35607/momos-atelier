@@ -31,14 +31,18 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   await createCommission(clientName, 'deadlines@example.test')
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  const brief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
+  const brief = page.getByTestId('commission-inbox-item').filter({
+    has: page.locator('.brief-client h3').getByText(clientName, { exact: true }),
+  })
   await expect(brief).toBeVisible()
 
   await page.goto('./#/commission')
   await createCommission(laterClientName, 'later-deadlines@example.test')
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  const laterBrief = page.getByTestId('commission-inbox-item').filter({ hasText: laterClientName })
+  const laterBrief = page.getByTestId('commission-inbox-item').filter({
+    has: page.locator('.brief-client h3').getByText(laterClientName, { exact: true }),
+  })
   await expect(laterBrief).toBeVisible()
 
   const dateInput = brief.locator('[data-testid^="delivery-date-input-"]')

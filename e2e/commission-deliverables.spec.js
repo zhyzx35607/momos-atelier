@@ -14,7 +14,7 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status')).toContainText('已保存')
 
-  await page.getByRole('link', { name: /画室工作台 · 委托收件箱/ }).click()
+  await page.goto('./#/commission-inbox')
   await expect(page.getByTestId('commission-inbox-item').filter({ hasText: clientName })).toBeVisible()
   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   const editorLink = brief.locator('[data-testid^="delivery-editor-"]')
@@ -42,8 +42,9 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   await expect(page.getByRole('status')).toContainText(/已发布|已保存在此浏览器/)
   await expect(page.getByTestId('delivery-client-view')).toBeVisible()
 
-  await page.getByRole('link', { name: /画室工作台 · 委托收件箱/ }).click()
-  await brief.getByTestId('commission-delivery-open-customer').click()
+  await page.goto('./#/commission-inbox')
+  const customerBrief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
+  await customerBrief.getByTestId('commission-delivery-open-customer').click()
   await expect.poll(() => new URL(page.url()).hash.split('?')[0]).toBe(`#/delivery/${projectId}`)
   const gallery = page.getByTestId('delivery-gallery')
   await expect(gallery.getByTestId('delivery-published-status')).toContainText('已交付 1 个文件')
@@ -61,7 +62,7 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   expect(download.suggestedFilename()).toBe('artwork-delivery-example.svg')
   expect(await readFile(await download.path())).toEqual(artworkContent)
 
-  await page.goBack()
+  await page.goto('./#/commission-inbox')
   const completedBrief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   await expect(completedBrief).toBeVisible()
   await expect(completedBrief.getByTestId('commission-delivery-panel').getByTestId('commission-delivery-published')).toContainText('已发布 1 个文件')
