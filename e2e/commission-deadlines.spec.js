@@ -4,9 +4,9 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   const clientName = 'Deadline Client'
   const laterClientName = 'Later Deadline Client'
 
-  await page.goto('./#/commission')
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   const createCommission = async (name, email) => {
+    await page.goto('./#/commission')
+    await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
     await page.locator('input[name="artworkType"][value="character"]').check()
     await page.getByTestId('commission-size').selectOption('medium')
     await page.getByTestId('commission-usage').selectOption('personal')
@@ -17,18 +17,21 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
     await page.getByTestId('submit-commission').click()
     await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
   }
+  const navigateToInbox = async () => {
+    await page.goto('./#/commission-inbox')
+    await expect(page.getByRole('heading', { name: 'Commission inbox', exact: true })).toBeVisible({ timeout: 15000 })
+  }
 
   await createCommission(clientName, 'deadlines@example.test')
-  await page.goto('./#/commission-inbox')
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  const brief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
-  await expect(brief).toBeVisible()
-
-  await page.goto('./#/commission')
   await createCommission(laterClientName, 'later-deadlines@example.test')
-  await page.goto('./#/commission-inbox')
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
-  const laterBrief = page.getByTestId('commission-inbox-item').filter({ hasText: laterClientName })
+  await navigateToInbox()
+  const brief = page.getByTestId('commission-inbox-item').filter({
+    has: page.getByRole('heading', { name: clientName, exact: true }),
+  })
+  const laterBrief = page.getByTestId('commission-inbox-item').filter({
+    has: page.getByRole('heading', { name: laterClientName, exact: true }),
+  })
+  await expect(brief).toBeVisible()
   await expect(laterBrief).toBeVisible()
 
   await page.clock.setFixedTime(new Date('2026-06-15T18:00:00.000Z'))
@@ -95,7 +98,6 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
     }]))
   }, { id: projectId })
   await page.reload()
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   await page.getByTestId('delivery-filter-completed').click()
   await expect(brief).toBeVisible()
   await expect(deliveryStatus).toContainText('Completed')

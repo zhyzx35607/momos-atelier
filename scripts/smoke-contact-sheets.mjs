@@ -185,6 +185,7 @@ let serverProcess
 let scratch
 let browserTemp
 const originalTmpdir = process.env.TMPDIR
+const originalWorkingDirectory = process.cwd()
 
 try {
   const app = startApp()
@@ -192,9 +193,10 @@ try {
   await waitForApp(app.server, app.getOutput)
 
   // 完整 Chromium 带内置 PDF 查看器；默认 headless shell 无法打开 PDF。
-  // Chromium 的配置目录与导出的 PDF 均放在系统临时目录中。
-  browserTemp = await mkdtemp(join(tempRoot, 'contact-sheet-chromium-'))
-  process.env.TMPDIR = browserTemp
+  // 从临时目录运行 Chromium，并使用相对 TMPDIR，缩短其套接字路径。
+  browserTemp = await mkdtemp(join(tempRoot, 'cs-'))
+  process.chdir(browserTemp)
+  process.env.TMPDIR = '.'
   browser = await chromium.launch({
     channel: 'chromium',
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -363,6 +365,7 @@ try {
   await context.close()
 } finally {
   await browser?.close()
+  process.chdir(originalWorkingDirectory)
   if (originalTmpdir === undefined) delete process.env.TMPDIR
   else process.env.TMPDIR = originalTmpdir
   if (browserTemp) await rm(browserTemp, { recursive: true, force: true })
