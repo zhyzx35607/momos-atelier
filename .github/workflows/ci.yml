@@ -12,23 +12,17 @@ permissions:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
+    env:
+      EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'push' && github.sha || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ env.EXPECTED_SHA }}
       - name: Verify checked-out commit
-        env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ -z "$EXPECTED_SHA" ]; then
-            echo "Expected commit SHA is empty."
-            exit 1
-          fi
-          actual_sha="$(git rev-parse HEAD)"
-          if [ "$actual_sha" != "$EXPECTED_SHA" ]; then
-            echo "Checked out $actual_sha, expected $EXPECTED_SHA."
-            exit 1
-          fi
+          actual_sha=$(git rev-parse HEAD)
+          echo "HEAD=$actual_sha EXPECTED_SHA=$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$actual_sha" == "$EXPECTED_SHA" ]]
       - uses: actions/setup-node@v4
         with:
           node-version: 22

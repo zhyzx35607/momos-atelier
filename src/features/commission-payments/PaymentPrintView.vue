@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { getQuoteVersions } from '../commission-quotes/model.js'
-import { calculatePaymentSummary, getPaymentData } from './model.js'
+import { calculatePaymentSummary, getPaymentData, resolvePaymentBasis } from './model.js'
 
 const route = useRoute()
 const generatedAt = new Date().toISOString()
@@ -11,11 +11,11 @@ const projectId = computed(() => String(route.params.id || ''))
 const brief = computed(() => briefs.find(item => item.id === projectId.value))
 const paymentData = computed(() => getPaymentData(projectId.value))
 const versions = computed(() => getQuoteVersions(projectId.value))
-const version = computed(() => versions.value.find(item => item.id === paymentData.value.quoteVersionId) || versions.value.at(-1) || null)
+const basis = computed(() => resolvePaymentBasis(paymentData.value, versions.value))
+const version = computed(() => basis.value.version)
 const hasAgreedTotal = computed(() => paymentData.value.totalCents !== null)
-const quoteCurrency = computed(() => version.value?.calculation?.currency || version.value?.draft?.currency || 'CNY')
-const currency = computed(() => hasAgreedTotal.value ? paymentData.value.currency : quoteCurrency.value)
-const summary = computed(() => calculatePaymentSummary(paymentData.value.totalCents ?? version.value, paymentData.value.records))
+const quoteCurrency = computed(() => basis.value.quoteCurrency)
+const summary = computed(() => calculatePaymentSummary(basis.value.totalCents, paymentData.value.records))
 const records = computed(() => [...paymentData.value.records].sort((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id)))
 const lines = computed(() => {
   const versionItems = version.value?.draft?.items || []
@@ -40,7 +40,7 @@ const methodLabels = {
   other: '其他',
 }
 
-function money(cents, currencyCode = currency.value) {
+function money(cents, currencyCode = basis.value.currency) {
   const amount = Number(cents || 0) / 100
   try {
     return new Intl.NumberFormat('zh-CN', { style: 'currency', currency: currencyCode, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)
@@ -67,7 +67,7 @@ function printRecord() {
 </script>
 
 <template>
-  <main v-if="brief && (hasAgreedTotal || version)" class="payment-print-page">
+  <main v-if="brief && basis.totalCents !== null" class="payment-print-page">
     <div class="payment-print-actions" aria-label="收款记录操作">
       <RouterLink class="payment-print-back" :to="`/commission-payments/${encodeURIComponent(projectId)}`">返回收款记录</RouterLink>
       <button class="payment-print-button" type="button" @click="printRecord">打印 / 另存为 PDF</button>

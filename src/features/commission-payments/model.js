@@ -71,6 +71,19 @@ export function getPaymentData(projectId, storage = globalThis.localStorage) {
   }
 }
 
+export function resolvePaymentBasis(payment, versions) {
+  const hasAgreedTotal = payment.totalCents !== null
+  const version = versions.find(item => item.id === payment.quoteVersionId)
+    ?? (hasAgreedTotal ? null : versions.at(-1) ?? null)
+  const quoteCurrency = version?.calculation?.currency || version?.draft?.currency || 'CNY'
+  return {
+    version,
+    quoteCurrency,
+    currency: hasAgreedTotal ? payment.currency : quoteCurrency,
+    totalCents: payment.totalCents ?? version?.calculation?.totalCents ?? null,
+  }
+}
+
 export function savePaymentTotal(projectId, totalCents, currency = 'CNY', storage = globalThis.localStorage) {
   if (!Number.isSafeInteger(totalCents) || totalCents < 0) throw new TypeError('委托总额必须是零或正数的整数分')
   const allPayments = readAll(storage)

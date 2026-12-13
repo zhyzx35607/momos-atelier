@@ -5,6 +5,7 @@ import {
   getPaymentData,
   parsePaymentAmount,
   paymentStorageKey,
+  resolvePaymentBasis,
   savePaymentEntry,
   savePaymentQuoteVersion,
   savePaymentTotal,
@@ -12,6 +13,21 @@ import {
 
 describe('commission payment model', () => {
   beforeEach(() => localStorage.clear())
+
+  it('uses the latest quote until a version is chosen, without overriding or relinking an agreed total', () => {
+    const first = { id: 'v1', calculation: { totalCents: 10000, currency: 'USD' } }
+    const latest = { id: 'v2', calculation: { totalCents: 12000, currency: 'EUR' } }
+    const versions = [first, latest]
+    const initial = getPaymentData('commission-demo')
+    expect(resolvePaymentBasis(initial, []).totalCents).toBeNull()
+    expect(resolvePaymentBasis(initial, versions)).toMatchObject({ version: latest, totalCents: 12000, currency: 'EUR' })
+    const selected = savePaymentQuoteVersion('commission-demo', first.id)
+    expect(resolvePaymentBasis(selected, versions)).toMatchObject({ version: first, totalCents: 10000, currency: 'USD' })
+    const agreed = savePaymentTotal('commission-demo', 0, 'CNY')
+    expect(resolvePaymentBasis(agreed, versions)).toMatchObject({ version: first, totalCents: 0, currency: 'CNY', quoteCurrency: 'USD' })
+    const unlinked = savePaymentQuoteVersion('commission-demo', '')
+    expect(resolvePaymentBasis(unlinked, versions)).toMatchObject({ version: null, totalCents: 0, currency: 'CNY' })
+  })
 
   it('persists the selected quote and creates, edits, and deletes exact-cent entries', () => {
     expect(getPaymentData('commission-demo').totalCents).toBeNull()

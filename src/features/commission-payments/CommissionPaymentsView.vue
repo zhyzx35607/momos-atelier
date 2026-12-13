@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { getQuoteVersions } from '../commission-quotes/model.js'
@@ -8,17 +8,24 @@ import {
   deletePaymentEntry,
   getPaymentData,
   parsePaymentAmount,
+  resolvePaymentBasis,
   savePaymentEntry,
   savePaymentQuoteVersion,
   savePaymentTotal,
 } from './model.js'
 
+const props = defineProps({
+  projectId: { type: String, default: '' },
+  inline: Boolean,
+})
 const route = useRoute()
-const projectId = computed(() => String(route.params.id || ''))
+const projectId = computed(() => props.projectId || String(route.params.id || ''))
+const idPrefix = props.inline ? `${useId()}-` : ''
 const brief = computed(() => briefs.find(item => item.id === projectId.value))
 const versions = ref([])
 const paymentData = ref({ quoteVersionId: '', totalCents: null, currency: 'CNY', records: [] })
-const selectedVersionId = ref('')
+const basis = computed(() => resolvePaymentBasis(paymentData.value, versions.value))
+const hasAgreedTotal = computed(() => paymentData.value.totalCents !== null)
 const editingId = ref('')
 const message = ref('')
 const totalMessage = ref('')
@@ -57,17 +64,21 @@ function loadProject() {
   if (!projectId.value) return
   versions.value = getQuoteVersions(projectId.value)
   paymentData.value = getPaymentData(projectId.value)
-  selectedVersionId.value = paymentData.value.quoteVersionId
+  const version = basis.value.version
+  if (version && version.id !== paymentData.value.quoteVersionId) {
+    paymentData.value = savePaymentQuoteVersion(projectId.value, version.id)
+  }
   agreedAmount.value = paymentData.value.totalCents === null ? '' : (paymentData.value.totalCents / 100).toFixed(2)
-  agreedCurrency.value = paymentData.value.currency
+  agreedCurrency.value = basis.value.currency
+  totalMessage.value = ''
+  cancelEdit()
 }
 
 watch(projectId, loadProject, { immediate: true })
 
-const selectedVersion = computed(() => versions.value.find(version => version.id === selectedVersionId.value) || null)
-const summary = computed(() => paymentData.value.totalCents === null
+const summary = computed(() => basis.value.totalCents === null
   ? null
-  : calculatePaymentSummary(paymentData.value.totalCents, paymentData.value.records))
+  : calculatePaymentSummary(basis.value.totalCents, paymentData.value.records))
 const sortedRecords = computed(() => [...paymentData.value.records].sort((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id)))
 const statusLabel = computed(() => {
   if (!summary.value) return ''
@@ -80,7 +91,7 @@ function artworkLabel(value) {
   return ({ portrait: '肖像插画', character: '角色插画', scene: '完整场景插画' })[value] || value || '插画委托'
 }
 
-function money(cents, currency = paymentData.value.currency) {
+function money(cents, currency = basis.value.currency) {
   const amount = Number(cents || 0) / 100
   try {
     return new Intl.NumberFormat('zh-CN', {
@@ -95,8 +106,8 @@ function money(cents, currency = paymentData.value.currency) {
 }
 
 function selectVersion(event) {
-  selectedVersionId.value = event.target.value
-  paymentData.value = savePaymentQuoteVersion(projectId.value, selectedVersionId.value)
+  paymentData.value = savePaymentQuoteVersion(projectId.value, event.target.value)
+  if (!hasAgreedTotal.value) agreedCurrency.value = basis.value.currency
 }
 
 function saveAgreedTotal() {
@@ -171,8 +182,8 @@ function removeEntry(entry) {
 </script>
 
 <template>
-  <main v-if="brief" class="payments-page container">
-    <header class="payments-heading">
+  <component :is="inline ? 'section' : 'main'" v-if="brief" :class="inline ? 'payments-inline' : 'payments-page container'">
+    <header v-if="!inline" class="payments-heading">
       <div>
         <p class="payments-eyebrow">原创插画委托</p>
         <h1>收款记录</h1>
@@ -180,29 +191,29 @@ function removeEntry(entry) {
       </div>
       <nav class="payments-actions" aria-label="收款记录操作">
         <RouterLink class="payments-link" :to="`/commission-quotes/${encodeURIComponent(projectId)}`">查看报价</RouterLink>
-        <RouterLink v-if="selectedVersion" class="payments-button" data-testid="payments-print-link" :to="`/commission-payments/${encodeURIComponent(projectId)}/print`">打印收款记录</RouterLink>
+        <RouterLink v-if="summary" class="payments-button" data-testid="payments-print-link" :to="`/commission-payments/${encodeURIComponent(projectId)}/print`">打印收款记录</RouterLink>
         <RouterLink class="payments-link" to="/commission-inbox">返回委托工作台</RouterLink>
       </nav>
     </header>
 
-    <section class="payments-card payments-total" aria-labelledby="payments-total-title">
+    <section class="payments-card payments-total" :aria-labelledby="`${idPrefix}payments-total-title`">
       <div>
-        <h2 id="payments-total-title">委托约定总额</h2>
-        <p>按约定币种登记总额和收款，报价功能可以稍后再使用。</p>
+        <h2 :id="`${idPrefix}payments-total-title`">委托约定总额</h2>
+        <p>未填写约定总额时，按所选报价版本计算应收金额。</p>
       </div>
       <form class="total-form" data-testid="payment-total-form" @submit.prevent="saveAgreedTotal">
-        <label for="payment-agreed-amount">总额</label>
+        <label :for="`${idPrefix}payment-agreed-amount`">总额</label>
         <input
-          id="payment-agreed-amount"
+          :id="`${idPrefix}payment-agreed-amount`"
           v-model="agreedAmount"
-          data-testid="payment-agreed-amount"
+          :data-testid="inline ? 'payment-total' : 'payment-agreed-amount'"
           type="text"
           inputmode="decimal"
           placeholder="例如 300.00"
           required
         />
-        <label for="payment-agreed-currency">币种</label>
-        <select id="payment-agreed-currency" v-model="agreedCurrency" data-testid="payment-agreed-currency">
+        <label :for="`${idPrefix}payment-agreed-currency`">币种</label>
+        <select :id="`${idPrefix}payment-agreed-currency`" v-model="agreedCurrency" data-testid="payment-agreed-currency">
           <option value="CNY">人民币（CNY）</option>
           <option value="USD">美元（USD）</option>
           <option value="EUR">欧元（EUR）</option>
@@ -216,30 +227,30 @@ function removeEntry(entry) {
     </section>
 
     <section class="payments-card payments-overview" aria-label="收款汇总">
-      <div class="payments-version">
-        <label for="payment-quote-version">关联报价版本（可选）</label>
-        <select id="payment-quote-version" :value="selectedVersionId" @change="selectVersion">
-          <option value="">不关联报价</option>
+      <div v-if="versions.length" class="payments-version">
+        <label :for="`${idPrefix}payment-quote-version`">{{ hasAgreedTotal ? '关联报价版本（可选）' : '应收报价版本' }}</label>
+        <select :id="`${idPrefix}payment-quote-version`" :value="basis.version?.id || ''" @change="selectVersion">
+          <option v-if="hasAgreedTotal" value="">不关联报价</option>
           <option v-for="version in versions" :key="version.id" :value="version.id">第 {{ version.version }} 版 · {{ money(version.calculation.totalCents, version.calculation.currency || 'CNY') }}</option>
         </select>
       </div>
       <dl v-if="summary" class="payments-summary">
-        <div><dt>约定总额</dt><dd data-testid="payments-quote-total">{{ money(summary.totalCents) }}</dd></div>
+        <div><dt>{{ hasAgreedTotal ? '约定总额' : '报价总额' }}</dt><dd data-testid="payments-quote-total">{{ money(summary.totalCents) }}</dd></div>
         <div><dt>已收金额</dt><dd data-testid="payments-received-total">{{ money(summary.receivedCents) }}</dd></div>
         <div><dt>累计退款</dt><dd data-testid="payments-refunded-total">{{ money(summary.refundedCents) }}</dd></div>
         <div><dt>净实收</dt><dd data-testid="payments-net-total">{{ money(summary.netReceivedCents) }}</dd></div>
-        <div class="payments-balance"><dt>{{ summary.overpaidCents > 0 ? '超收金额' : '待收余额' }}</dt><dd data-testid="payments-remaining">{{ summary.overpaidCents > 0 ? money(summary.overpaidCents) : money(summary.remainingCents) }}</dd></div>
+        <div class="payments-balance"><dt>{{ summary.overpaidCents > 0 ? '超收金额' : '待收余额' }}</dt><dd data-testid="payments-remaining">{{ summary.overpaidCents > 0 ? `超收 ${money(summary.overpaidCents)}` : money(summary.remainingCents) }}</dd></div>
       </dl>
       <p v-else class="payments-empty-quote">请先填写委托约定总额，页面会根据收退款记录显示待收余额。</p>
       <p v-if="summary" class="payments-status" :data-status="summary.status" data-testid="payments-status">{{ statusLabel }}</p>
-      <p v-if="selectedVersion" class="payments-quote-note">收款状态按委托约定总额和净实收计算。报价版本仅用于关联和打印参考明细。</p>
+      <p v-if="hasAgreedTotal && basis.version" class="payments-quote-note">收款状态按委托约定总额和净实收计算。报价版本仅用于关联和打印参考明细。</p>
       <p class="payments-quote-note">这里仅供创作者登记已发生的收退款，不接入在线支付。</p>
     </section>
 
     <section class="payments-layout">
       <form class="payments-card payment-form" @submit.prevent="saveEntry">
         <h2>{{ editingId ? '编辑收退款记录' : '新增收退款记录' }}</h2>
-        <p class="payment-currency-note">金额使用 {{ paymentData.currency }} 计价。</p>
+        <p class="payment-currency-note">金额使用 {{ basis.currency }} 计价。</p>
         <label>款项类型
           <select v-model="form.type" data-testid="payment-type">
             <option value="deposit">定金</option>
@@ -251,7 +262,7 @@ function removeEntry(entry) {
         <label>日期
           <input v-model="form.date" data-testid="payment-date" type="date" required />
         </label>
-        <label>金额（元）
+        <label>金额（{{ basis.currency }}）
           <input v-model="form.amount" data-testid="payment-amount" type="text" inputmode="decimal" placeholder="例如 300.00" required />
         </label>
         <label>收退款方式
@@ -273,9 +284,9 @@ function removeEntry(entry) {
         </div>
       </form>
 
-      <section class="payments-card payment-history" aria-labelledby="payment-history-title">
+      <section class="payments-card payment-history" :aria-labelledby="`${idPrefix}payment-history-title`">
         <div class="payment-history-heading">
-          <div><h2 id="payment-history-title">收退款明细</h2><p>按记录日期排列，随时更新或删除。</p></div>
+          <div><h2 :id="`${idPrefix}payment-history-title`">收退款明细</h2><p>按记录日期排列，随时更新或删除。</p></div>
           <span>{{ sortedRecords.length }} 条</span>
         </div>
         <p v-if="!sortedRecords.length" class="payment-empty">还没有收退款记录。</p>
@@ -296,8 +307,8 @@ function removeEntry(entry) {
         </ul>
       </section>
     </section>
-  </main>
-  <main v-else class="container payments-missing">
+  </component>
+  <main v-else-if="!inline" class="container payments-missing">
     <section class="payments-card"><h1>找不到这份委托</h1><p>请回到委托工作台查看现有项目。</p><RouterLink to="/commission-inbox">返回委托工作台</RouterLink></section>
   </main>
 </template>

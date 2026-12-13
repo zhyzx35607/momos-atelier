@@ -4,9 +4,18 @@ import { fileURLToPath } from 'node:url'
 
 test('委托修改意见关联校稿、更新状态并在移除作品后保留正文', async ({ page }) => {
   test.setTimeout(90_000)
+  const errors = []
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`)
+  })
+  page.on('pageerror', error => errors.push(`pageerror: ${error.message}`))
+  page.on('response', response => {
+    if (response.status() >= 500) errors.push(`HTTP ${response.status()}: ${response.url()}`)
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
   const clientName = `修改意见验收客户-${Date.now()}`
+  const idea = '创建真实委托，用于检查客户修改意见的校稿关联和处理状态。'
   await page.goto('./#/commission', { waitUntil: 'domcontentloaded' })
   const languageSelector = page.getByTestId('language-selector')
   await expect(languageSelector).toBeVisible()
@@ -16,12 +25,13 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
   await page.getByTestId('commission-name').fill(clientName)
   await page.getByTestId('commission-email').fill('feedback@example.test')
-  await page.getByTestId('commission-idea').fill('创建真实委托，用于检查客户修改意见的校稿关联和处理状态。')
+  await page.getByTestId('commission-idea').fill(idea)
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status')).toContainText('已保存')
 
   await page.goto('./#/commission-inbox', { waitUntil: 'domcontentloaded' })
   const projectCard = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
+  await expect(projectCard).toContainText(idea)
   const editorLink = projectCard.locator('[data-testid^="delivery-editor-"]')
   await editorLink.click()
   await expect(page.getByTestId('delivery-editor')).toBeVisible()
@@ -48,6 +58,7 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
 
   await page.goto('./#/commission-inbox', { waitUntil: 'domcontentloaded' })
   const feedbackPanel = page.getByTestId(`client-feedback-${projectId}`)
+  const openCount = feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)
   await expect(feedbackPanel).toBeVisible()
   const addFeedback = async (text, artworkId) => {
     await feedbackPanel.getByTestId(`client-feedback-content-${projectId}`).fill(text)
@@ -63,21 +74,18 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   const secondText = '第二版背景的云朵请改成暖色。'
   const firstItem = await addFeedback(firstText, artworkIds[0])
   const secondItem = await addFeedback(secondText, artworkIds[1])
-  await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 2 条')
+  await expect(openCount).toContainText('未完成 2 条')
 
   await firstItem.getByTestId(/client-feedback-status-/).selectOption('in-progress')
   await secondItem.getByTestId(/client-feedback-status-/).selectOption('completed')
-  await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
+  await expect(openCount).toContainText('未完成 1 条')
   await page.reload()
 
-  const persistedPanel = page.getByTestId(`client-feedback-${projectId}`)
-  const persistedFirstItem = persistedPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: firstText })
-  const persistedSecondItem = persistedPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: secondText })
-  await expect(persistedFirstItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
-  await expect(persistedSecondItem.getByTestId(/client-feedback-status-/)).toHaveValue('completed')
-  await expect(persistedPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
+  await expect(firstItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
+  await expect(secondItem.getByTestId(/client-feedback-status-/)).toHaveValue('completed')
+  await expect(openCount).toContainText('未完成 1 条')
 
-  await persistedFirstItem.getByTestId(/client-feedback-open-artwork-/).click()
+  await firstItem.getByTestId(/client-feedback-open-artwork-/).click()
   await expect(page.locator(`#proof-artwork-${artworkIds[0]}`)).toBeVisible()
 
   // 从已发布校稿画廊中移除第一版，确保意见正文不依赖作品文件存在。
@@ -88,9 +96,8 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await expect(page.getByRole('status')).toContainText('画廊已保存在此浏览器')
 
   await page.goto('./#/commission-inbox', { waitUntil: 'domcontentloaded' })
-  const finalPanel = page.getByTestId(`client-feedback-${projectId}`)
-  const retainedItem = finalPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: firstText })
-  await expect(retainedItem.getByTestId(/client-feedback-text-/)).toHaveText(firstText)
-  await expect(retainedItem.getByTestId(/client-feedback-removed-artwork-/)).toContainText('已移除')
-  await expect(finalPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
+  await expect(firstItem.getByTestId(/client-feedback-text-/)).toHaveText(firstText)
+  await expect(firstItem.getByTestId(/client-feedback-removed-artwork-/)).toContainText('已移除')
+  await expect(openCount).toContainText('未完成 1 条')
+  expect(errors).toEqual([])
 })

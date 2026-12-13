@@ -872,7 +872,7 @@ onBeforeUnmount(() => {
 .inbox-heading p { max-width: 24rem; color: var(--c-muted); }
 .inbox-kicker { color: var(--c-primary-deep); font-size: .7rem; letter-spacing: .16em; font-weight: 900; }
 .inbox-tabs { display: flex; gap: .55rem; overflow-x: auto; }
-.delivery-controls { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.delivery-controls { display: flex; min-width: 0; align-items: end; justify-content: space-between; gap: 1rem; }
 .delivery-tabs { min-width: 0; }
 .delivery-sort-control { display: grid; flex: 0 0 auto; gap: .3rem; color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .delivery-sort-control select { min-width: 9rem; padding: .55rem .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-card); color: var(--c-text); font: inherit; font-weight: 800; }

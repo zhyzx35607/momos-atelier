@@ -242,7 +242,7 @@ async function copyLink() {
         <h1>{{ tr('准备客户画廊', 'Prepare a delivery gallery', '納品ギャラリーを準備') }}</h1>
         <p>{{ tr(`为 ${project.clientName} 的委托选择文件并添加说明。`, `Choose files and add notes for ${project.clientName}’s project.`, `${project.clientName} の依頼にファイルとメモを追加します。`) }}</p>
       </div>
-      <RouterLink class="delivery-back" to="/commission-inbox">{{ tr('返回工作台', 'Back to workspace', 'ワークスペースに戻る') }} →</RouterLink>
+      <RouterLink class="delivery-back" to="/commission-inbox">{{ tr('画室工作台 · 委托收件箱', 'Artist workspace · Commission inbox', 'アトリエ · 依頼受信箱') }} →</RouterLink>
     </header>
 
     <section class="delivery-project clay-card" aria-labelledby="delivery-project-heading">

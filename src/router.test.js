@@ -20,5 +20,9 @@ describe('routes and navigation safety', () => {
     const saved = { left: 0, top: 240 }
     expect(scrollBehavior({}, {}, saved)).toBe(saved)
   })
+  it('lets asynchronously loaded client galleries scroll to their artwork', () => {
+    expect(scrollBehavior({ name: 'client-proof-gallery', hash: '#proof-artwork-artwork-1' }, {}, null)).toBe(false)
+    expect(scrollBehavior({ name: 'delivery-gallery', hash: '#delivery-artwork-artwork-1' }, {}, null)).toBe(false)
+  })
   it('starts new route views at the top', () => expect(scrollBehavior({ path: '/blog' }, { path: '/works' })).toEqual({ top: 0 }))
 })
