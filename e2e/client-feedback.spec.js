@@ -66,7 +66,12 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 2 条')
 
   await firstItem.getByTestId(/client-feedback-status-/).selectOption('in-progress')
-  await secondItem.getByTestId(/client-feedback-status-/).selectOption('completed')
+  const secondStatus = secondItem.getByTestId(/client-feedback-status-/)
+  await expect(secondStatus).toHaveValue('pending')
+  await secondStatus.selectOption('in-progress')
+  await expect(secondStatus).toHaveValue('in-progress')
+  await secondStatus.selectOption('completed')
+  await expect(secondStatus).toHaveValue('completed')
   await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
   await page.reload()
 

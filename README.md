@@ -180,6 +180,17 @@ npx playwright test e2e/artwork-version-compare.spec.js
 
 删除关联的校稿作品不会删除或清空意见正文，项目详情中仍可查看并继续更新该意见。可运行 `npm run smoke:client-feedback`，在真实浏览器中检查新增意见、作品关联、状态更新及刷新后的保留情况。
 
+在本次 Ubuntu 验证环境中，可以复用 `/root/.cache/ms-playwright` 中预装的 Chromium。使用 Node.js 22 在仓库根目录执行下列命令。首次设置其他 Linux 环境时，请按上文准备 Chromium 及其系统依赖。
+
+```bash
+npm ci
+export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
+export CHROMIUM_PATH=/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome
+npm run smoke:client-feedback
+```
+
+检查会在真实 Chromium 中创建委托、上传并关联两张校稿作品，添加两条修改意见、更新状态并刷新核对。随后移除一张关联作品，确认意见正文仍保留。
+
 ## 跨设备分享交付画廊
 
 先启动共享 API，并在启动 Vite 时配置 API 地址，再发布交付页并复制生成的完整客户链接。客户通过链接读取已发布的画廊；创作者从原浏览器更新内容后，客户刷新页面即可查看更新。
@@ -245,7 +256,7 @@ npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
 
-在全新 Ubuntu 工作区从依赖安装开始复现 CI，可按以下顺序运行；清单与 workflow 一致，包含 CI 必需的 smoke 步骤。Playwright 安装器准备 Chromium 及其系统依赖，`poppler-utils` 在 PDF/选图册相关检查前安装。`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
+在全新 Ubuntu 工作区从依赖安装开始复现 CI，请使用 Node.js 22，并按下列顺序执行与 CI 工作流一致的命令。Playwright 安装器会准备 Chromium 及其系统依赖。PDF 和选图册相关检查需要先安装 `poppler-utils`。`npm run test:e2e` 在真实 Chromium 中检查报价草稿保存重开、报价预览、客户确认及刷新后查看确认金额等流程。需求收集冒烟检查会启动临时 API 和 Vite，实际创建表单、提交客户回答，再检查项目详情与内部备注。
 
 ```bash
 npm ci

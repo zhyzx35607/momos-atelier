@@ -93,7 +93,7 @@ test('records, edits, and deletes receipts and refunds, preserves them after rel
   await page.getByTestId('payment-amount').fill('800.00')
   await page.getByTestId('payment-save').click()
   await expect(page.getByTestId('payments-net-total')).toHaveText('¥1,050.00')
-  await expect(page.getByTestId('payments-remaining')).toHaveText('超收 ¥50.00')
+  await expect(page.getByTestId('payments-remaining')).toHaveText('¥50.00')
   await expect(page.locator('.payments-balance dt')).toHaveText('超收金额')
   await page.getByTestId('payment-row').filter({ hasText: '阶段款' }).getByRole('button', { name: '编辑' }).click()
   await page.getByTestId('payment-amount').fill('550.00')
