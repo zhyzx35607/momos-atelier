@@ -12,6 +12,7 @@ permissions:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     env:
       EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'push' && github.sha || '' }}
     steps:
@@ -31,25 +32,94 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run smoke:commission-milestones
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      - run: node scripts/smoke-artwork-export.mjs
-      - run: node scripts/smoke-watermarked-previews.mjs
-      - run: npm run smoke:contact-sheets
-      - run: node scripts/smoke-artwork-palettes.mjs
-      - run: npm run smoke:image-feedback
-      - run: npm run smoke:delivery-gallery
-      - run: npm run smoke:client-proof-gallery
-      - run: npm run smoke:commission-intake
-      - run: npm run smoke:commission-invoices
-      - run: npm run test:e2e
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-build
+          path: dist
+          retention-days: 1
+
+  end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'push' && github.sha || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+      - name: Verify checked-out commit
+        run: |
+          actual_sha=$(git rev-parse HEAD)
+          echo "HEAD=$actual_sha EXPECTED_SHA=$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$actual_sha" == "$EXPECTED_SHA" ]]
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: commission-milestones
+            command: npm run smoke:commission-milestones
+          - name: artwork-export
+            command: node scripts/smoke-artwork-export.mjs
+            poppler: true
+          - name: watermarked-previews
+            command: node scripts/smoke-watermarked-previews.mjs
+          - name: contact-sheets
+            command: npm run smoke:contact-sheets
+          - name: artwork-palettes
+            command: node scripts/smoke-artwork-palettes.mjs
+          - name: image-feedback
+            command: npm run smoke:image-feedback
+          - name: delivery-gallery
+            command: npm run smoke:delivery-gallery
+          - name: client-proof-gallery
+            command: npm run smoke:client-proof-gallery
+          - name: commission-intake
+            command: npm run smoke:commission-intake
+          - name: commission-invoices
+            command: npm run smoke:commission-invoices
+    name: smoke (${{ matrix.name }})
+    env:
+      EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'push' && github.sha || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+      - name: Verify checked-out commit
+        run: |
+          actual_sha=$(git rev-parse HEAD)
+          echo "HEAD=$actual_sha EXPECTED_SHA=$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$actual_sha" == "$EXPECTED_SHA" ]]
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - if: matrix.poppler == true
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: ${{ matrix.command }}
 
   deploy-pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test-and-build
+    needs: [test-and-build, end-to-end, smoke]
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     permissions:
       contents: read
       actions: read
@@ -60,12 +130,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+          name: site-build
+          path: dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
