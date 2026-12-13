@@ -15,17 +15,17 @@ async function request(path, options) {
 }
 
 export async function createSharedApproval(approval) {
-  const result = await request('/approvals', { method: 'POST', body: JSON.stringify(approval) })
+  const result = await request('/api/approvals', { method: 'POST', body: JSON.stringify(approval) })
   return result.approval
 }
 
 export async function fetchSharedApproval(token) {
-  const result = await request(`/approvals/${encodeURIComponent(token)}`)
+  const result = await request(`/api/approvals/${encodeURIComponent(token)}`)
   return result.approval
 }
 
 export async function submitSharedApproval(token, decision, note = '') {
-  const result = await request(`/approvals/${encodeURIComponent(token)}/decision`, {
+  const result = await request(`/api/approvals/${encodeURIComponent(token)}/decision`, {
     method: 'POST',
     body: JSON.stringify({ decision, note }),
   })

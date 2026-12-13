@@ -37,10 +37,10 @@ npm test           # Vitest
 npm run build      # 生产构建
 ```
 
-运行浏览器端到端检查前，先安装 Chromium：
+端到端检查由 Playwright 启动真实 Chromium。首次运行或浏览器缓存中没有当前 Playwright 所需版本时，先安装 Chromium；在 Linux 上同时安装浏览器系统依赖。安装后的浏览器可供后续运行复用：
 
 ```bash
-npx playwright install chromium
+npx playwright install --with-deps chromium
 npm run test:e2e
 ```
 
@@ -89,7 +89,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://你的服务器地址:4174 npm run dev 
 
 ## 记录委托收款
 
-在“委托工作台”打开项目的收款记录，选择作为应收依据的已生成报价版本。收到定金或尾款后，分别新增对应收款记录，并填写日期、金额、方式和备注；阶段款与退款也可按同样方式记录。需要更正时可编辑或删除记录。项目会根据所选版本展示应收、已收、累计退款、净实收和待收余额，发生超收时显示超收金额；每次新增、编辑或删除流水后，汇总金额随之更新。切换报价版本只会改变应收基数与余额，已有收退款流水会保留；打印页会跟随当前选中的报价版本，并列出对应报价、委托名称、客户、收退款明细和汇总，供双方核对。打印页会注明“非税务发票”。查看完整真实页面流程可运行 `npm run smoke:commission-payments`，使用 `-- --help` 查看简体中文说明。
+在“委托工作台”打开项目的收款记录，先填写并保存委托约定总额，再按日期、金额、方式和备注登记定金、阶段款、尾款或退款。需要更正时可编辑或删除记录。项目会根据约定总额展示已收、累计退款、净实收和待收余额，发生超收时显示超收金额；每次新增、编辑或删除流水后，汇总金额随之更新。已生成的报价版本可选作关联和打印参考，不会改变约定总额或待收余额；打印页会列出对应报价、委托名称、客户、收退款明细和汇总，供双方核对，并注明“非税务发票”。查看完整真实页面流程可运行 `npm run smoke:commission-payments`，使用 `-- --help` 查看简体中文说明。
 
 ## 从委托生成收款单
 
@@ -245,7 +245,7 @@ npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
 
-GitHub Actions 在 Node.js 22 上按以下顺序执行检查；`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
+在全新 Ubuntu 工作区从依赖安装开始复现 CI，可按以下顺序运行；清单与 workflow 一致，包含 CI 必需的 smoke 步骤。Playwright 安装器准备 Chromium 及其系统依赖，`poppler-utils` 在 PDF/选图册相关检查前安装。`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
 
 ```bash
 npm ci
@@ -253,6 +253,7 @@ npm run lint
 npm run typecheck
 npm test
 npx playwright install --with-deps chromium
+npm run smoke:commission-milestones
 sudo apt-get update && sudo apt-get install -y poppler-utils
 node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs

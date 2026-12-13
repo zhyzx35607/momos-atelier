@@ -16,6 +16,7 @@
     "smoke:commission-invoices": "playwright test e2e/commission-invoice.spec.js --project=desktop-chromium",
     "smoke:commission-quotes": "playwright test e2e/commission-quotes.spec.js --project=desktop-chromium",
     "smoke:commission-approvals": "playwright test e2e/commission-approvals.spec.js --project=desktop-chromium",
+    "smoke:commission-approvals-shared": "node scripts/smoke-commission-approvals-shared.mjs",
     "smoke:commission-deliverables": "playwright test e2e/commission-deliverables.spec.js --project=desktop-chromium",
     "smoke:client-feedback": "playwright test e2e/client-feedback.spec.js --project=desktop-chromium",
     "smoke:commission-milestones": "node scripts/smoke-commission-milestones.mjs",
