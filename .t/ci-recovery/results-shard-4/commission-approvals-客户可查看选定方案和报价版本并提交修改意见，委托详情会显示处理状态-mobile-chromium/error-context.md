@@ -1,0 +1,381 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: commission-approvals.spec.js >> 客户可查看选定方案和报价版本并提交修改意见，委托详情会显示处理状态
+- Location: e2e/commission-approvals.spec.js:3:1
+
+# Error details
+
+```
+Test timeout of 60000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=f1e3]:
+  - link "跳到正文" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main-content"
+  - banner [ref=f1e5]:
+    - navigation "主导航" [ref=f1e6]:
+      - link "回到首页" [ref=f1e7] [cursor=pointer]:
+        - /url: "#/"
+        - generic [ref=f1e10]: 饿饿的画室
+      - generic [ref=f1e11]:
+        - combobox "语言" [ref=f1e12]:
+          - option "简体中文" [selected]
+          - option "English"
+          - option "日本語"
+        - button "快速搜索" [ref=f1e13] [cursor=pointer]: ⌕
+        - button "切换到梦境夜模式" [ref=f1e14] [cursor=pointer]
+        - button "打开菜单" [ref=f1e19] [cursor=pointer]
+  - main [ref=f1e23]:
+    - generic [ref=f1e24]:
+      - generic [ref=f1e25]:
+        - generic [ref=f1e26]:
+          - text: 画室管理
+          - heading "委托工作台" [level=1] [ref=f1e27]
+          - paragraph [ref=f1e28]: 调整公开估价，再整理收到的需求。
+        - link "查看客户表单 →" [ref=f1e29] [cursor=pointer]:
+          - /url: "#/commission"
+      - button "添加“樱花旅人”原创示例委托" [ref=f1e30] [cursor=pointer]:
+        - generic [aria-hidden] [ref=f1e31]: ✿
+        - text: 添加“樱花旅人”原创示例委托
+      - region "估价选项" [ref=f1e32]:
+        - generic [ref=f1e33]:
+          - generic [ref=f1e34]:
+            - text: 艺术家可编辑
+            - heading "估价选项" [level=2] [ref=f1e35]
+            - paragraph [ref=f1e36]: 这些价格会即时反映在客户表单中，只作为沟通参考。
+          - button "保存价格" [ref=f1e37] [cursor=pointer]
+        - generic [ref=f1e38]:
+          - group "画作类型 1" [ref=f1e39]:
+            - generic [ref=f1e41]:
+              - text: 选项名称
+              - textbox "选项名称" [ref=f1e42]: Portrait
+            - generic [ref=f1e43]:
+              - text: 基础价格 (CNY)
+              - spinbutton "基础价格 (CNY)" [ref=f1e44]: "600"
+          - group "画作类型 2" [ref=f1e45]:
+            - generic [ref=f1e47]:
+              - text: 选项名称
+              - textbox "选项名称" [ref=f1e48]: Character illustration
+            - generic [ref=f1e49]:
+              - text: 基础价格 (CNY)
+              - spinbutton "基础价格 (CNY)" [ref=f1e50]: "1100"
+          - group "画作类型 3" [ref=f1e51]:
+            - generic [ref=f1e53]:
+              - text: 选项名称
+              - textbox "选项名称" [ref=f1e54]: Full scene
+            - generic [ref=f1e55]:
+              - text: 基础价格 (CNY)
+              - spinbutton "基础价格 (CNY)" [ref=f1e56]: "1900"
+        - generic [ref=f1e57]:
+          - group "尺寸倍率" [ref=f1e58]:
+            - generic [ref=f1e60]:
+              - text: 选项名称
+              - textbox "选项名称 ×" [ref=f1e61]: Small
+              - generic [ref=f1e62]:
+                - spinbutton [ref=f1e63]: "0.75"
+                - text: ×
+            - generic [ref=f1e64]:
+              - text: 选项名称
+              - textbox "选项名称 ×" [ref=f1e65]: Medium
+              - generic [ref=f1e66]:
+                - spinbutton [ref=f1e67]: "1"
+                - text: ×
+            - generic [ref=f1e68]:
+              - text: 选项名称
+              - textbox "选项名称 ×" [ref=f1e69]: Large
+              - generic [ref=f1e70]:
+                - spinbutton [ref=f1e71]: "1.5"
+                - text: ×
+          - group "用途倍率" [ref=f1e72]:
+            - generic [ref=f1e74]:
+              - text: 选项名称
+              - textbox "选项名称 ×" [ref=f1e75]: Personal use
+              - generic [ref=f1e76]:
+                - spinbutton [ref=f1e77]: "1"
+                - text: ×
+            - generic [ref=f1e78]:
+              - text: 选项名称
+              - textbox "选项名称 ×" [ref=f1e79]: Commercial use
+              - generic [ref=f1e80]:
+                - spinbutton [ref=f1e81]: "2"
+                - text: ×
+          - group "排期倍率" [ref=f1e82]:
+            - generic [ref=f1e84]:
+              - text: 选项名称
+              - textbox "选项名称 ×" [ref=f1e85]: Flexible schedule
+              - generic [ref=f1e86]:
+                - spinbutton [ref=f1e87]: "1"
+                - text: ×
+            - generic [ref=f1e88]:
+              - text: 选项名称
+              - textbox "选项名称 ×" [ref=f1e89]: Rush
+              - generic [ref=f1e90]:
+                - spinbutton [ref=f1e91]: "1.3"
+                - text: ×
+      - region "委托收件箱" [ref=f1e92]:
+        - generic [ref=f1e93]:
+          - generic [ref=f1e94]:
+            - text: 画室工作台
+            - heading "委托收件箱" [level=2] [ref=f1e95]
+          - paragraph [ref=f1e96]: 在这里整理收到的创作想法。
+        - generic [ref=f1e98]:
+          - generic [ref=f1e99]:
+            - heading "客户需求收集" [level=3] [ref=f1e100]
+            - paragraph [ref=f1e101]: 按委托类型保存问题，生成链接后即可请客户补充需求。
+          - button "设置需求问题" [ref=f1e102] [cursor=pointer]
+        - tablist "按进度筛选" [ref=f1e103]:
+          - tab "新请求 1" [selected] [ref=f1e104] [cursor=pointer]:
+            - text: 新请求
+            - generic [ref=f1e105]: "1"
+          - tab "沟通中 0" [ref=f1e106] [cursor=pointer]:
+            - text: 沟通中
+            - generic [ref=f1e107]: "0"
+          - tab "已接受 0" [ref=f1e108] [cursor=pointer]:
+            - text: 已接受
+            - generic [ref=f1e109]: "0"
+          - tab "已完成 0" [ref=f1e110] [cursor=pointer]:
+            - text: 已完成
+            - generic [ref=f1e111]: "0"
+        - generic [ref=f1e112]:
+          - tablist "按交付状态筛选" [ref=f1e113]:
+            - tab "全部交付状态 1" [selected] [ref=f1e114] [cursor=pointer]:
+              - text: 全部交付状态
+              - generic [ref=f1e115]: "1"
+            - tab "临近交付 0" [ref=f1e116] [cursor=pointer]:
+              - text: 临近交付
+              - generic [ref=f1e117]: "0"
+            - tab "已逾期 0" [ref=f1e118] [cursor=pointer]:
+              - text: 已逾期
+              - generic [ref=f1e119]: "0"
+            - tab "已完成 0" [ref=f1e120] [cursor=pointer]:
+              - text: 已完成
+              - generic [ref=f1e121]: "0"
+          - generic [ref=f1e122]:
+            - generic [ref=f1e123]: 交付日期排序
+            - combobox "交付日期排序" [ref=f1e124]:
+              - option "由近到远" [selected]
+              - option "由远到近"
+        - article [ref=f1e126]:
+          - generic [ref=f1e127]:
+            - generic [ref=f1e128]:
+              - generic [aria-hidden] [ref=f1e129]: 小
+              - heading "小满（示例客户）" [level=3] [ref=f1e131]
+            - generic [ref=f1e132]:
+              - generic [ref=f1e133]: 未完成修改 0 条
+              - generic [ref=f1e134]: 新请求
+          - paragraph [ref=f1e135]: 原创委托示例：画一位在樱花雨中读书的旅人，采用淡粉与雾紫配色，氛围安静而梦幻。
+          - generic [ref=f1e136]:
+            - generic [ref=f1e137]:
+              - term [ref=f1e138]: 作品类型
+              - definition [ref=f1e139]: Character illustration
+            - generic [ref=f1e140]:
+              - term [ref=f1e141]: 尺寸
+              - definition [ref=f1e142]: Medium
+            - generic [ref=f1e143]:
+              - term [ref=f1e144]: 用途
+              - definition [ref=f1e145]: Personal use
+            - generic [ref=f1e146]:
+              - term [ref=f1e147]: 期望交付
+              - definition [ref=f1e148]: Flexible schedule
+          - generic [ref=f1e149]:
+            - generic [ref=f1e150]:
+              - generic [ref=f1e151]:
+                - strong [ref=f1e152]: 约定交付日期
+                - generic [ref=f1e153]: 尚未设置
+              - generic [ref=f1e154]: 未设置日期
+            - paragraph [ref=f1e155]: 尚未设置约定交付日期
+            - region "交付状态" [ref=f1e156]:
+              - generic [ref=f1e157]:
+                - strong [ref=f1e158]: 客户交付
+                - generic [ref=f1e159]: 尚未创建交付页面
+              - link "准备交付页面 →" [ref=f1e161] [cursor=pointer]:
+                - /url: "#/delivery-editor/commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9"
+            - generic [ref=f1e162]:
+              - generic [ref=f1e163]: 设置或修改交付日期
+              - textbox "设置或修改交付日期" [ref=f1e164]
+              - button "保存日期" [ref=f1e165] [cursor=pointer]
+          - generic [ref=f1e166]:
+            - generic [ref=f1e167]:
+              - generic [ref=f1e168]: 参考估价
+              - strong [ref=f1e169]: CN¥0.00
+              - generic [ref=f1e170]: 待沟通确认，不是正式报价
+            - generic [ref=f1e171]:
+              - generic [ref=f1e172]: 客户已确认报价
+              - strong [ref=f1e173]: CN¥1,280.00
+            - paragraph [ref=f1e174]: 第 1 版已确认
+            - generic [ref=f1e175]:
+              - generic [ref=f1e176]: 更新进度
+              - 'combobox "更新: 小满（示例客户）" [ref=f1e177]':
+                - option "新请求" [selected]
+                - option "沟通中"
+                - option "已接受"
+                - option "已完成"
+            - link "继续编辑报价草稿 →" [ref=f1e178] [cursor=pointer]:
+              - /url: "#/commission-quotes/commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9"
+            - link "打印第 1 版报价单 →" [ref=f1e179] [cursor=pointer]:
+              - /url: "#/commission-quotes/commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9/print/quote-04839a52-b655-4d52-9441-62fa13a15a40"
+            - link "收款记录 →" [ref=f1e180] [cursor=pointer]:
+              - /url: "#/commission-payments/commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9"
+            - link "生成收款单 →" [ref=f1e181] [cursor=pointer]:
+              - /url: "#/commission-invoices/commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9"
+            - link "制作选图册 →" [ref=f1e182] [cursor=pointer]:
+              - /url: "#/contact-sheet?projectId=commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9&projectName=%E5%B0%8F%E6%BB%A1%EF%BC%88%E7%A4%BA%E4%BE%8B%E5%AE%A2%E6%88%B7%EF%BC%89"
+          - generic [ref=f1e184]:
+            - paragraph [ref=f1e185]: 创建专属需求页面，让客户补充创作方向和交付要求。
+            - button "生成需求收集页面 →" [ref=f1e186] [cursor=pointer]
+          - time [ref=f1e187]: 收到 · Dec 14, 2026
+          - region "校稿画廊反馈" [ref=f1e188]:
+            - generic [ref=f1e189]:
+              - heading "校稿画廊" [level=4] [ref=f1e190]
+              - link "创建校稿画廊 →" [ref=f1e191] [cursor=pointer]:
+                - /url: "#/proof-gallery-editor/commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9"
+            - paragraph [ref=f1e192]: 从委托作品附件中选择候选图，生成客户校稿页面。
+          - region "客户修改意见" [ref=f1e193]:
+            - generic [ref=f1e194]:
+              - generic [ref=f1e195]:
+                - heading "客户修改意见" [level=4] [ref=f1e196]
+                - paragraph [ref=f1e197]: 集中记录客户提出的修改，并逐条跟进。
+              - generic [ref=f1e198]: 未完成 0 条
+            - generic [ref=f1e199]:
+              - generic [ref=f1e200]: 修改内容
+              - textbox "修改内容" [ref=f1e201]:
+                - /placeholder: 记录客户希望调整的内容。
+              - generic [ref=f1e202]:
+                - generic [ref=f1e203]: 关联校稿作品
+                - combobox "关联校稿作品" [disabled] [ref=f1e204]:
+                  - option "不关联作品" [selected]
+                - button "添加意见" [disabled] [ref=f1e205]
+              - paragraph [ref=f1e206]: 尚无可关联的校稿作品。可先在校稿画廊中添加委托作品。
+            - paragraph [ref=f1e207]: 还没有记录修改意见。
+          - region "客户报价门户" [ref=f1e208]:
+            - generic [ref=f1e209]:
+              - generic [ref=f1e210]:
+                - text: 报价与付款
+                - heading "客户报价门户" [level=4] [ref=f1e211]
+              - generic [ref=f1e212]: draft
+            - generic [ref=f1e213]:
+              - generic [ref=f1e214]:
+                - text: 报价标题
+                - textbox "报价标题" [ref=f1e215]: 小满（示例客户） 委托报价
+              - generic [ref=f1e216]:
+                - text: 约定范围
+                - textbox "约定范围" [ref=f1e217]: 原创委托示例：画一位在樱花雨中读书的旅人，采用淡粉与雾紫配色，氛围安静而梦幻。
+              - generic [ref=f1e218]:
+                - generic [ref=f1e219]:
+                  - text: 正式报价
+                  - spinbutton "正式报价" [ref=f1e220]: "0"
+                - generic [ref=f1e221]:
+                  - text: 货币
+                  - textbox "货币" [ref=f1e222]: CNY
+                - generic [ref=f1e223]:
+                  - text: 交付日期或排期
+                  - textbox "交付日期或排期" [ref=f1e224]: 常规排期
+                - generic [ref=f1e225]:
+                  - text: 包含的修改次数
+                  - spinbutton "包含的修改次数" [ref=f1e226]
+              - button "发送报价 →" [ref=f1e227] [cursor=pointer]
+            - generic [ref=f1e228]:
+              - generic [ref=f1e229]:
+                - text: 客户分享链接
+                - textbox "客户分享链接" [ref=f1e230]: http://127.0.0.1:4190/momos-atelier/#/client-portal/commission-942f47f7-5e30-45f9-a1bb-8e7112b5cab9
+              - button "复制链接" [ref=f1e231] [cursor=pointer]
+            - region "付款与交付节点" [ref=f1e232]:
+              - generic [ref=f1e233]:
+                - generic [ref=f1e234]:
+                  - heading "付款与交付节点" [level=5] [ref=f1e235]
+                  - paragraph [ref=f1e236]: 节点和备注会显示在客户门户中。
+                - button "＋ 添加节点" [ref=f1e237] [cursor=pointer]
+              - paragraph [ref=f1e238]: 还没有付款或交付节点。
+              - button "保存节点更新" [ref=f1e240] [cursor=pointer]
+          - generic [ref=f1e241]:
+            - generic [ref=f1e243]:
+              - text: 项目进度
+              - heading "委托阶段" [level=2] [ref=f1e244]
+            - paragraph [ref=f1e245]: 添加并排序阶段，保存后客户可查看更新。
+            - paragraph [ref=f1e246]: 还没有阶段，添加后即可安排草稿、审核和交付等进度。
+            - generic [ref=f1e247]:
+              - button "添加阶段" [ref=f1e248] [cursor=pointer]
+              - button "保存阶段" [ref=f1e249] [cursor=pointer]
+          - region "分享方案与报价" [ref=f1e250]:
+            - generic [ref=f1e251]:
+              - generic [ref=f1e252]:
+                - text: 客户方案确认
+                - heading "分享方案与报价" [level=3] [ref=f1e253]
+                - paragraph [ref=f1e254]: 选择一版已生成的报价，并写清本次要客户确认的方案。
+              - generic [ref=f1e255]: 客户已确认
+            - generic [ref=f1e256]:
+              - generic [ref=f1e257]:
+                - text: 方案标题
+                - textbox "方案标题" [ref=f1e258]:
+                  - /placeholder: 例如：春日角色插画方案
+                  - text: 委托方案
+              - generic [ref=f1e259]:
+                - text: 方案说明
+                - textbox "方案说明" [ref=f1e260]:
+                  - /placeholder: 说明画面构思、色彩和交付范围。
+                  - text: 原创委托示例：画一位在樱花雨中读书的旅人，采用淡粉与雾紫配色，氛围安静而梦幻。
+              - generic [ref=f1e261]:
+                - text: 报价版本
+                - combobox "报价版本" [ref=f1e262]:
+                  - option "请选择报价版本" [disabled]
+                  - option "第 1 版 · ¥1,280.00" [selected]
+              - button "生成客户确认页面" [ref=f1e263] [cursor=pointer]
+            - generic [ref=f1e264]:
+              - generic [ref=f1e265]: 最新分享链接
+              - generic [ref=f1e266]:
+                - textbox "最新分享链接" [ref=f1e267]: http://127.0.0.1:4190/momos-atelier/#/commission-approvals/9998acf5-21c7-4efc-8886-fae3210f5998
+                - button "复制链接" [ref=f1e268] [cursor=pointer]
+            - list "方案确认记录" [ref=f1e269]:
+              - listitem [ref=f1e270]:
+                - generic [ref=f1e271]:
+                  - strong [ref=f1e272]: 樱花旅人插画方案（确认版） · 第 1 版
+                  - generic [ref=f1e273]: 客户已确认 · 2026年12月14日 01:24
+                - link "查看页面 ↗" [ref=f1e274] [cursor=pointer]:
+                  - /url: http://127.0.0.1:4190/momos-atelier/#/commission-approvals/9998acf5-21c7-4efc-8886-fae3210f5998
+              - listitem [ref=f1e275]:
+                - generic [ref=f1e276]:
+                  - strong [ref=f1e277]: 樱花旅人插画方案 · 第 1 版
+                  - generic [ref=f1e278]: 客户提出修改 · 2026年12月14日 01:24
+                  - paragraph [ref=f1e279]: 客户意见：希望把背景改成室内窗边，并将交付时间延后一周。
+                - link "查看页面 ↗" [ref=f1e280] [cursor=pointer]:
+                  - /url: http://127.0.0.1:4190/momos-atelier/#/commission-approvals/45e133d8-a358-4ed4-ba98-041933885e6a
+          - region "作品修改审阅" [ref=f1e281]:
+            - generic [ref=f1e282]:
+              - generic [ref=f1e283]:
+                - heading "作品修改请求" [level=3] [ref=f1e284]
+                - paragraph [ref=f1e285]: 0 项待处理
+              - generic [ref=f1e287] [cursor=pointer]:
+                - generic [ref=f1e288]: 上传作品
+                - button "上传作品" [ref=f1e289]
+            - paragraph [ref=f1e290]: 上传作品版本后，客户就可以在画面上留下修改请求。
+          - region "客户选片单" [ref=f1e291]:
+            - generic [ref=f1e293]:
+              - text: 客户确认
+              - heading "客户选片单" [level=4] [ref=f1e294]
+            - paragraph [ref=f1e295]: 客户提交选片单后，会在这里按分享入口保留每次确认记录。
+  - contentinfo [ref=f1e296]:
+    - generic [ref=f1e297]:
+      - generic [ref=f1e298]:
+        - text: 饿饿的云端画室
+        - generic [ref=f1e299]: モモのくもアトリエ
+        - paragraph [ref=f1e300]: 用画笔收集世界上所有温柔的颜色。
+      - navigation "社交媒体链接" [ref=f1e301]:
+        - link "Bilibili" [ref=f1e302] [cursor=pointer]:
+          - /url: https://space.bilibili.com
+        - link "X / Twitter" [ref=f1e305] [cursor=pointer]:
+          - /url: https://x.com
+        - link "Pixiv" [ref=f1e308] [cursor=pointer]:
+          - /url: https://www.pixiv.net
+        - link "Email" [ref=f1e311] [cursor=pointer]:
+          - /url: mailto:momo@example.com
+      - paragraph [ref=f1e314]: © 2026 Momo · 用 ♥ 与樱花绘制 · 本站插画均为原创程序绘制
+```
