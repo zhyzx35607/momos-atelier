@@ -1,0 +1,254 @@
+{
+  "total_count": 2,
+  "jobs": [
+    {
+      "id": 151606105434,
+      "run_id": 49275961998,
+      "workflow_name": "Momo's Atelier CI",
+      "head_branch": "ai/auto-20261214-momos-e2e-completion-rootcause",
+      "run_url": "https://api.github.com/repos/zhyzx35607/momos-atelier/actions/runs/49275961998",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV9ugd88AAAAjTG2VWg",
+      "head_sha": "81a61674a964db2528130bb4e58fb85828d55c58",
+      "url": "https://api.github.com/repos/zhyzx35607/momos-atelier/actions/jobs/151606105434",
+      "html_url": "https://github.com/zhyzx35607/momos-atelier/actions/runs/49275961998/job/151606105434",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-14T11:29:21Z",
+      "started_at": "2026-12-14T11:29:23Z",
+      "completed_at": "2026-12-14T11:38:07Z",
+      "name": "test-and-build",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-14T11:29:23Z",
+          "completed_at": "2026-12-14T11:29:24Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-14T11:29:24Z",
+          "completed_at": "2026-12-14T11:29:26Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-14T11:29:26Z",
+          "completed_at": "2026-12-14T11:29:29Z"
+        },
+        {
+          "name": "Run npm ci",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-14T11:29:29Z",
+          "completed_at": "2026-12-14T11:29:31Z"
+        },
+        {
+          "name": "Run npm run lint",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-14T11:29:31Z",
+          "completed_at": "2026-12-14T11:29:34Z"
+        },
+        {
+          "name": "Run npm run typecheck",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-14T11:29:34Z",
+          "completed_at": "2026-12-14T11:29:36Z"
+        },
+        {
+          "name": "Run npm test",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-14T11:29:36Z",
+          "completed_at": "2026-12-14T11:29:45Z"
+        },
+        {
+          "name": "Run npx playwright install --with-deps chromium",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-14T11:29:45Z",
+          "completed_at": "2026-12-14T11:30:03Z"
+        },
+        {
+          "name": "Run npm run smoke:commission-milestones",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-14T11:30:03Z",
+          "completed_at": "2026-12-14T11:30:10Z"
+        },
+        {
+          "name": "Run sudo apt-get update && sudo apt-get install -y poppler-utils",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-14T11:30:10Z",
+          "completed_at": "2026-12-14T11:30:14Z"
+        },
+        {
+          "name": "Run node scripts/smoke-artwork-export.mjs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-14T11:30:14Z",
+          "completed_at": "2026-12-14T11:30:24Z"
+        },
+        {
+          "name": "Run node scripts/smoke-watermarked-previews.mjs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-14T11:30:24Z",
+          "completed_at": "2026-12-14T11:30:37Z"
+        },
+        {
+          "name": "Run npm run smoke:contact-sheets",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-14T11:30:37Z",
+          "completed_at": "2026-12-14T11:30:57Z"
+        },
+        {
+          "name": "Run node scripts/smoke-artwork-palettes.mjs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-14T11:30:57Z",
+          "completed_at": "2026-12-14T11:31:14Z"
+        },
+        {
+          "name": "Run npm run smoke:image-feedback",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-14T11:31:14Z",
+          "completed_at": "2026-12-14T11:31:31Z"
+        },
+        {
+          "name": "Run npm run smoke:delivery-gallery",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-14T11:31:31Z",
+          "completed_at": "2026-12-14T11:31:47Z"
+        },
+        {
+          "name": "Run npm run smoke:client-proof-gallery",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-14T11:31:47Z",
+          "completed_at": "2026-12-14T11:31:57Z"
+        },
+        {
+          "name": "Run npm run smoke:commission-intake",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-14T11:31:57Z",
+          "completed_at": "2026-12-14T11:32:07Z"
+        },
+        {
+          "name": "Run npm run smoke:commission-invoices",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-14T11:32:07Z",
+          "completed_at": "2026-12-14T11:32:11Z"
+        },
+        {
+          "name": "Run npm run test:e2e",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 20,
+          "started_at": "2026-12-14T11:32:11Z",
+          "completed_at": "2026-12-14T11:38:05Z"
+        },
+        {
+          "name": "Run npm run build",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 21,
+          "started_at": "2026-12-14T11:38:05Z",
+          "completed_at": "2026-12-14T11:38:05Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 41,
+          "started_at": "2026-12-14T11:38:05Z",
+          "completed_at": "2026-12-14T11:38:05Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 42,
+          "started_at": "2026-12-14T11:38:05Z",
+          "completed_at": "2026-12-14T11:38:05Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 43,
+          "started_at": "2026-12-14T11:38:05Z",
+          "completed_at": "2026-12-14T11:38:05Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/zhyzx35607/momos-atelier/check-runs/151606105434",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000014794,
+      "runner_name": "GitHub Actions 1000014794",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 151611339944,
+      "run_id": 49275961998,
+      "workflow_name": "Momo's Atelier CI",
+      "head_branch": "ai/auto-20261214-momos-e2e-completion-rootcause",
+      "run_url": "https://api.github.com/repos/zhyzx35607/momos-atelier/actions/runs/49275961998",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV9ugd88AAAAjTL10qA",
+      "head_sha": "81a61674a964db2528130bb4e58fb85828d55c58",
+      "url": "https://api.github.com/repos/zhyzx35607/momos-atelier/actions/jobs/151611339944",
+      "html_url": "https://github.com/zhyzx35607/momos-atelier/actions/runs/49275961998/job/151611339944",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-14T11:38:08Z",
+      "started_at": "2026-12-14T11:38:08Z",
+      "completed_at": "2026-12-14T11:38:08Z",
+      "name": "deploy-pages",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/zhyzx35607/momos-atelier/check-runs/151611339944",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    }
+  ]
+}
