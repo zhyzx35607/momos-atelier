@@ -22,13 +22,15 @@
 
 ## 安装与一键运行
 
-需要 Node.js 22 和 npm。在仓库根目录运行下面这一条命令即可安装依赖并启动开发服务器，这是本地体验完整界面的最短路径：
+需要 Node.js 22 和 npm。首次安装或需要重装依赖时，在仓库根目录运行下面的命令：
 
 ```bash
 npm ci && npm run dev
 ```
 
-打开终端显示的本地地址即可使用。常用检查命令如下：
+`npm ci` 按 `package-lock.json` 中的锁定版本安装依赖，不会改写锁定文件。若安装因网络中断失败，检查网络后重新运行；若提示依赖清单与锁定文件不一致，请先同步项目依赖配置，不要删除锁定文件。
+
+打开终端显示的本地地址即可使用。停止开发服务器时，在运行它的终端按 `Ctrl+C`；之后再次启动只需运行 `npm run dev`。若默认端口已被占用，请使用终端显示的实际地址。常用检查命令如下：
 
 ```bash
 npm run lint       # ESLint
@@ -144,7 +146,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 3. 客户打开链接后可逐张查看作品，并为每张作品标记“喜欢”“需修改”或“最终选中”。再次选择其他状态会更新该作品的反馈，也可清除标记。画廊包含同一作品的两版修订图片时，点击“比较版本”即可选择前后图片并核对改动。客户无需注册。
 4. 回到委托详情的“校稿画廊”区域查看喜欢、需修改、最终选中和待反馈的数量，以及每张作品当前状态和提交时间。共享模式下，反馈会自动刷新。
 
-未配置共享委托 API 时，画廊和反馈仅保存在当前浏览器，链接不能用于跨设备同步。要让客户跨设备查看和提交反馈，先在一个终端启动共享 API：
+未配置共享委托 API 时，画廊和反馈仅保存在当前浏览器；生成的链接不能让其他浏览器或设备同步查看、提交反馈。要用独立的客户浏览器完整体验校稿流程，先在一个终端启动共享 API：
 
 ```bash
 node scripts/commission-approvals-api.mjs
@@ -156,7 +158,9 @@ node scripts/commission-approvals-api.mjs
 VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 ```
 
-将 `127.0.0.1` 替换为客户和创作者都能访问的服务地址。校稿画廊单次请求上限为 20 MiB，图片以 JSON 内容发送，编码后的大小可能高于原文件。可运行 `npm run smoke:client-proof-gallery` 检查委托入口、创建画廊、客户逐张反馈及创作者汇总。
+上面的 `127.0.0.1` 仅适用于同一台电脑。客户在其他设备访问时，API 和前端都必须监听可访问的网络地址；可按“跨设备分享交付画廊”中的方式设置 `APPROVALS_API_HOST` 并使用 `--host 0.0.0.0` 启动前端，同时把 API 地址改为双方都能访问的主机名或 IP。
+
+校稿画廊单次请求上限为 20 MiB，图片以 JSON 内容发送，编码后的大小可能高于原文件。若超过限制，请缩小图片或减少单次提交的作品后重试。可运行 `npm run smoke:client-proof-gallery` 检查委托入口、创建画廊、客户逐张反馈及创作者汇总；冒烟流程也会验证 API 重启后，客户反馈和创作者汇总仍可读取。
 
 ## 对比作品修改前后的版本
 
@@ -202,7 +206,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 
 供其他设备访问时，启动 API 的命令加上 `APPROVALS_API_HOST=0.0.0.0`，前端命令使用 `VITE_COMMISSION_APPROVALS_API_URL=http://你的服务器地址:4174 npm run dev -- --host 0.0.0.0`。将“你的服务器地址”替换为双方可访问的主机名或 IP，并使用该主机的前端地址打开工作台、发布页面。API 还支持 `APPROVALS_API_PORT`（端口）、`APPROVALS_DATA_FILE`（数据文件路径）和 `APPROVALS_CORS_ORIGIN`（允许访问的前端来源）。静态部署时，在构建命令前设置 `VITE_COMMISSION_APPROVALS_API_URL`，该地址会在构建时写入前端。
 
-共享内容写入 API 数据文件，重启服务后仍可读取。创作者的编辑资料与分享管理信息保存在创建时的浏览器中，请使用原浏览器继续编辑。
+共享内容写入 API 数据文件，服务重启后会从该文件继续读取。创作者的编辑资料与分享管理信息保存在创建时的浏览器中，请使用原浏览器继续编辑。
 
 ## 制作可打印选图册
 
@@ -223,6 +227,7 @@ npm run smoke:commission-milestones # 共享持久化及独立客户会话中的
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
 npm run smoke:commission-invoices # 收款单数据带入、备注编辑、再次打开与打印预览
 npm run smoke:commission-payments -- --help # 查看收款冒烟检查说明
+node scripts/smoke_commission_ci_recovery.mjs # 合成委托、校稿及 API 重启后的恢复验证
 npm run smoke:artwork-revisions   # 作品修改意见的版本固定行为
 npm run smoke:image-feedback     # 点位批注、回复处理、版本归属与重启后保留
 npm run smoke:image-feedback -- --help
@@ -244,6 +249,8 @@ npx playwright test e2e/artwork-version-compare.spec.js
 npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
+
+`node scripts/smoke_commission_ci_recovery.mjs` 需要已安装的 Playwright Chromium；也可通过 `CHROMIUM_PATH` 指定 Chromium 可执行文件。脚本启动临时 API 和 Vite 服务，使用合成委托与隔离的创作者、客户浏览器检查校稿画廊、反馈，以及 API 重启后客户选择、创作者反馈汇总和委托阶段的恢复。运行数据会清理；脱敏的 `results.json` 和截图保留在 `$TMPDIR`（或系统临时目录）下随机命名的 `commission-ci-recovery-evidence-*` 目录中。成功运行会生成 `commission-created.png`、`proof-gallery-published.png`、`client-proof-browsing.png`、`client-proof-comparison.png`、`client-proof-recovered.png` 和 `creator-feedback-recovered.png`。该冒烟检查验证的是本地恢复流程，不单独证明 CI 失败的根因；运行记录见 [CI 恢复验证记录](docs/ci-recovery-verification.md)。
 
 GitHub Actions 在 Node.js 22 上按以下顺序执行检查；`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
 
@@ -269,7 +276,9 @@ npm run build
 
 ## 本地数据说明
 
-这是一个静态单页应用。委托项目、交付文件记录、报价草稿与版本、画廊和选片资料保存在当前浏览器的本地存储中，不会自动同步到其他浏览器或设备。要让客户跨设备查看已发布的交付画廊，请配置共享 API 并发送发布后的客户链接。打印版可由创作者在浏览器中另存为 PDF。
+委托项目、报价草稿与版本等创作者资料保存在当前浏览器中；未使用共享 API 的画廊和选片资料也仅保存在本机，不会自动同步到其他浏览器或设备。启用共享 API 后，跨设备使用的委托回答、校稿反馈及交付内容保存在 API 数据文件中；服务重启后可继续读取。该文件不是自动备份，请定期自行备份。需要恢复时，先停止 API，将备份还原到 `APPROVALS_DATA_FILE` 指定的位置（默认 `.data/commission-approvals.json`），再重新启动服务；没有备份时无法保证找回已丢失的数据。
+
+API 数据文件不能代替浏览器配置文件备份；恢复 API 文件不会自动恢复浏览器本地资料或编辑凭据，请保留创建时使用的浏览器配置文件。链接打不开或反馈提交失败时，先确认 API 服务仍在运行，并检查客户设备能否访问前端配置的 API 地址；`127.0.0.1` 只指当前设备。打印版可由创作者在浏览器中另存为 PDF。
 
 真实浏览器冒烟流程和最近一次结果见[委托需求收集表冒烟记录](docs/commission-intake-smoke.md)、[最终作品交付页冒烟记录](docs/commission-deliverables-smoke.md)和[交付图库冒烟记录](docs/client-delivery-gallery-smoke.md)。
 

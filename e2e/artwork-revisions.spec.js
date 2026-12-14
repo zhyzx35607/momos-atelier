@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 const example = fileURLToPath(new URL('../public/artwork-review-example.svg', import.meta.url))
 const briefId = 'commission-revision-interaction'
 
+test.use({ reducedMotion: 'reduce' })
+
 test('project revision pins stay on their version and support keyboard review', async ({ page }) => {
   test.setTimeout(90_000)
   await page.addInitScript(({ id }) => {

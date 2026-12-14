@@ -14,7 +14,7 @@ const artworkPaths = ['artwork-delivery-example.svg', 'artwork-palette-smoke.svg
   .map(name => join(root, 'public', name))
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.log('用法：npm run smoke:client-proof-gallery\n启动临时共享 API 和真实应用，验证委托创建、附件上传、客户选稿及创作者反馈汇总。')
+  console.log('用法：npm run smoke:client-proof-gallery\n启动临时共享 API 和真实应用，验证委托创建、附件上传、客户选稿、创作者反馈汇总及 API 重启后的校稿恢复。')
   process.exit(0)
 }
 
@@ -43,6 +43,17 @@ async function waitFor(url, child) {
   throw new Error(`服务启动超时：${url}`)
 }
 
+async function stop(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return
+  const exited = new Promise(resolve => child.once('exit', resolve))
+  child.kill('SIGTERM')
+  await Promise.race([exited, delay(5_000, undefined, { ref: false })])
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill('SIGKILL')
+    await exited
+  }
+}
+
 async function openCommissionInbox(page) {
   await page.locator('a[href="#/commission-inbox"]').first().click()
   await page.waitForURL(/#\/commission-inbox$/)
@@ -55,17 +66,22 @@ const apiPort = await unusedPort()
 const appPort = await unusedPort()
 const apiUrl = `http://127.0.0.1:${apiPort}`
 const baseUrl = `http://127.0.0.1:${appPort}/momos-atelier/`
-const apiProcess = spawn(process.execPath, [join(root, 'scripts/commission-approvals-api.mjs')], {
-  cwd: root,
-  env: {
-    ...process.env,
-    APPROVALS_API_HOST: '127.0.0.1',
-    APPROVALS_API_PORT: String(apiPort),
-    APPROVALS_DATA_FILE: join(runtimeDirectory, 'records.json'),
-    APPROVALS_CORS_ORIGIN: new URL(baseUrl).origin,
-  },
-  stdio: 'inherit',
-})
+const apiArgs = [join(root, 'scripts/commission-approvals-api.mjs')]
+const apiEnv = {
+  ...process.env,
+  APPROVALS_API_HOST: '127.0.0.1',
+  APPROVALS_API_PORT: String(apiPort),
+  APPROVALS_DATA_FILE: join(runtimeDirectory, 'records.json'),
+  APPROVALS_CORS_ORIGIN: new URL(baseUrl).origin,
+}
+function startApi() {
+  return spawn(process.execPath, apiArgs, {
+    cwd: root,
+    env: apiEnv,
+    stdio: 'inherit',
+  })
+}
+let apiProcess = startApi()
 const appProcess = spawn(process.execPath, [
   join(root, 'node_modules/vite/bin/vite.js'),
   '--host', '127.0.0.1', '--port', String(appPort), '--strictPort', '--bypass-lock',
@@ -161,6 +177,10 @@ try {
   await clientPage.getByTestId(`proof-status-${firstId}-selected`).click()
   await expect(feedback.getByTestId(`proof-feedback-status-${firstId}`)).toContainText('最终选中', { timeout: 15_000 })
   await expect(feedback.locator('dl div').filter({ hasText: '最终选中' }).locator('dd')).toHaveText('1')
+
+  await stop(apiProcess)
+  apiProcess = startApi()
+  await waitFor(`${apiUrl}/health`, apiProcess)
   await clientPage.reload()
   await expect(clientPage.getByTestId(`proof-status-${firstId}-selected`)).toHaveAttribute('aria-pressed', 'true')
   await expect(clientPage.getByTestId(`proof-status-${secondId}-changes-requested`)).toHaveAttribute('aria-pressed', 'true')
@@ -173,18 +193,10 @@ try {
   await expect(stages.getByTestId('stage-progress-count')).toHaveText('已完成 1 / 1')
   await expect(feedback.getByTestId(`proof-feedback-status-${firstId}`)).toContainText('最终选中')
   await expect(feedback.getByTestId(`proof-feedback-status-${secondId}`)).toContainText('需修改')
-  console.log('校稿画廊冒烟通过：真实创建委托并上传两张作品，独立客户会话完成喜欢、需修改和最终选中，创作者实时收到汇总，刷新后客户信息与委托阶段均保留。')
+  console.log('校稿画廊冒烟通过：真实创建委托并上传两张作品，独立客户会话完成喜欢、需修改和最终选中，API 重启后客户选择、创作者汇总、委托信息与阶段均恢复。')
 } finally {
   await browser?.close()
-  for (const child of [appProcess, apiProcess]) {
-    if (child.exitCode !== null || child.signalCode !== null) continue
-    const exited = new Promise(resolve => child.once('exit', resolve))
-    child.kill('SIGTERM')
-    await Promise.race([exited, delay(5_000, undefined, { ref: false })])
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL')
-      await exited
-    }
-  }
+  await stop(appProcess)
+  await stop(apiProcess)
   await rm(runtimeDirectory, { recursive: true, force: true })
 }
