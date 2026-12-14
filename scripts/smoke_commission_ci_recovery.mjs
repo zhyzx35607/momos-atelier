@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const smokeTemporaryRoot = process.platform === 'linux' ? '/tmp' : tmpdir()
 const command = 'node scripts/smoke_commission_ci_recovery.mjs'
 const clientName = 'CI Recovery Sample Client'
 const clientEmail = 'ci-recovery@example.test'
@@ -34,7 +35,7 @@ let finalizationPromise
 let interrupted = false
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.log(`${command}\nUses installed Chromium and temporary API/Vite services to verify commission proof browsing and recovery.\nSanitized screenshots and results remain under $TMPDIR (or the system temporary directory); runtime data is removed.`)
+  console.log(`${command}\nUses installed Chromium and temporary API/Vite services to verify commission proof browsing and recovery.\nSanitized screenshots and results remain in a short temporary directory; runtime data is removed.`)
   process.exit(0)
 }
 
@@ -220,9 +221,8 @@ async function inspectProofImages(page, artworkIds) {
 }
 
 try {
-  await mkdir(tmpdir(), { recursive: true })
-  evidenceDirectory = await mkdtemp(join(tmpdir(), 'commission-ci-recovery-evidence-'))
-  runtimeDirectory = await mkdtemp(join(tmpdir(), 'commission-ci-recovery-runtime-'))
+  evidenceDirectory = await mkdtemp(join(smokeTemporaryRoot, 'mcr-evidence-'))
+  runtimeDirectory = await mkdtemp(join(smokeTemporaryRoot, 'mcr-runtime-'))
   const executablePath = process.env.CHROMIUM_PATH || chromium.executablePath()
   await access(executablePath, constants.X_OK)
   const apiPort = await unusedPort()

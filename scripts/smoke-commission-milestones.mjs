@@ -7,6 +7,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const smokeTemporaryRoot = process.platform === 'linux' ? '/tmp' : tmpdir()
+const smokeEnvironment = {
+  ...process.env,
+  ...(process.platform === 'linux' ? { TMPDIR: smokeTemporaryRoot } : {}),
+}
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node scripts/smoke-commission-milestones.mjs\n启动临时共享 API 并运行桌面 Chromium 测试，验证客户独立会话读取最新委托阶段。')
@@ -48,14 +53,14 @@ async function stop(child) {
   }
 }
 
-const runtimeDirectory = await mkdtemp(join(tmpdir(), 'commission-milestones-smoke-'))
+const runtimeDirectory = await mkdtemp(join(smokeTemporaryRoot, 'mms-'))
 const apiPort = await unusedPort()
 const browserPort = await unusedPort()
 const apiUrl = `http://127.0.0.1:${apiPort}`
 const apiProcess = spawn(process.execPath, [join(root, 'scripts/commission-approvals-api.mjs')], {
   cwd: root,
   env: {
-    ...process.env,
+    ...smokeEnvironment,
     APPROVALS_API_HOST: '127.0.0.1',
     APPROVALS_API_PORT: String(apiPort),
     APPROVALS_DATA_FILE: join(runtimeDirectory, 'records.json'),
@@ -73,7 +78,7 @@ try {
   ], {
     cwd: root,
     env: {
-      ...process.env,
+      ...smokeEnvironment,
       PLAYWRIGHT_TEST_PORT: String(browserPort),
       VITE_COMMISSION_APPROVALS_API_URL: apiUrl,
     },

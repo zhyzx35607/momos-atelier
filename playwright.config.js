@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+if (process.platform === 'linux') process.env.TMPDIR = '/tmp'
+
 const chromium = {
   ...devices['Desktop Chrome'],
   launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] },

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const smokeTemporaryRoot = process.platform === 'linux' ? '/tmp' : tmpdir()
 const clientName = '校稿冒烟客户'
 const clientEmail = 'proof@example.test'
 const artworkPaths = ['artwork-delivery-example.svg', 'artwork-palette-smoke.svg']
@@ -60,8 +62,7 @@ async function openCommissionInbox(page) {
   await expect(page.getByRole('heading', { name: '委托工作台' })).toBeVisible()
 }
 
-await mkdir(join(root, '.tmp'), { recursive: true })
-const runtimeDirectory = await mkdtemp(join(root, '.tmp', 'client-proof-gallery-smoke-'))
+const runtimeDirectory = await mkdtemp(join(smokeTemporaryRoot, 'mcp-'))
 const apiPort = await unusedPort()
 const appPort = await unusedPort()
 const apiUrl = `http://127.0.0.1:${apiPort}`
@@ -94,11 +95,18 @@ let browser
 
 try {
   await Promise.all([waitFor(`${apiUrl}/health`, apiProcess), waitFor(baseUrl, appProcess)])
-  browser = await chromium.launch({
-    headless: true,
-    executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ['--no-sandbox'],
-  })
+  const originalTmpdir = process.env.TMPDIR
+  try {
+    if (process.platform === 'linux') process.env.TMPDIR = '/tmp'
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.CHROMIUM_PATH || undefined,
+      args: ['--no-sandbox'],
+    })
+  } finally {
+    if (originalTmpdir === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = originalTmpdir
+  }
   const creatorContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const clientContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const creatorPage = await creatorContext.newPage()
