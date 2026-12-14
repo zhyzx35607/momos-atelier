@@ -22,13 +22,25 @@
 
 ## 安装与一键运行
 
-需要 Node.js 22 和 npm。在仓库根目录运行下面这一条命令即可安装依赖并启动开发服务器，这是本地体验完整界面的最短路径：
+需要 Node.js 22 和 npm（npm 随 Node.js 一起安装）。在仓库根目录先执行冷安装，`npm ci` 会严格按照 `package-lock.json` 安装依赖：
+
+```bash
+npm ci
+```
+
+依赖安装完成后启动开发服务器：
+
+```bash
+npm run dev
+```
+
+浏览器打开终端显示的地址；默认 Vite 地址为 `http://localhost:5173/momos-atelier/`，其中 `/momos-atelier/` 是应用基础路径。想要一次完成安装并启动，可直接运行：
 
 ```bash
 npm ci && npm run dev
 ```
 
-打开终端显示的本地地址即可使用。常用检查命令如下：
+常用静态检查和构建命令如下：
 
 ```bash
 npm run lint       # ESLint
@@ -37,12 +49,30 @@ npm test           # Vitest
 npm run build      # 生产构建
 ```
 
-运行浏览器端到端检查前，先安装 Chromium：
+完成冷安装后，可用下面的一条命令执行静态检查、单元测试、端到端检查并构建生产包（首次运行会安装本地 Chromium）：
+
+```bash
+npm ci && npx playwright install chromium && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build
+```
+
+## 校稿与验证
+
+运行真实浏览器检查前，先安装 Chromium：
 
 ```bash
 npx playwright install chromium
-npm run test:e2e
 ```
+
+然后依次执行端到端和校稿相关冒烟检查：
+
+```bash
+npm run test:e2e
+npm run smoke:client-proof-gallery
+npm run smoke:artwork-version-compare
+npm run smoke:client-feedback
+```
+
+这些检查会自动管理临时 Vite 服务；`npm run smoke:client-proof-gallery` 还会启动临时共享 API，检查结束后会自动清理，无需手动准备服务。
 
 ## 制作并打印委托报价
 
@@ -253,6 +283,7 @@ npm run lint
 npm run typecheck
 npm test
 npx playwright install --with-deps chromium
+npm run smoke:commission-milestones
 sudo apt-get update && sudo apt-get install -y poppler-utils
 node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
