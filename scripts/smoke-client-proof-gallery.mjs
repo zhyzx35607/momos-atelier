@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -43,41 +44,84 @@ async function waitFor(url, child) {
   throw new Error(`服务启动超时：${url}`)
 }
 
+async function waitForViteDependencies(baseUrl, child) {
+  const appBase = new URL(baseUrl)
+  const appPath = appBase.pathname.endsWith('/') ? appBase.pathname.slice(0, -1) : appBase.pathname
+  const entryUrls = ['src/main.js', 'src/App.vue', 'src/router/index.js']
+    .map(path => `${baseUrl}${path}`)
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`应用服务提前退出：${child.exitCode ?? child.signalCode}`)
+    }
+    try {
+      const sourceResponses = await Promise.all(entryUrls.map(url => fetch(url)))
+      if (sourceResponses.every(response => response.ok)) {
+        const source = (await Promise.all(sourceResponses.map(response => response.text()))).join('\n')
+        const dependencyUrls = [...new Set(source.match(/\/node_modules\/\.vite\/deps\/[^"'\s]+?\.js\?v=[^"'\s]+/g) || [])]
+          .map(path => new URL(`${appPath}${path}`, appBase.origin).toString())
+        const dependencyResponses = await Promise.all(dependencyUrls.map(url => fetch(url)))
+        if (dependencyResponses.every(response => response.ok)) return
+      }
+    } catch { /* Vite 优化依赖尚未就绪。 */ }
+    await delay(200)
+  }
+  throw new Error(`应用依赖启动超时：${baseUrl}`)
+}
+
 async function openCommissionInbox(page) {
   await page.locator('a[href="#/commission-inbox"]').first().click()
   await page.waitForURL(/#\/commission-inbox$/)
   await expect(page.getByRole('heading', { name: '委托工作台' })).toBeVisible()
 }
 
-await mkdir(join(root, '.tmp'), { recursive: true })
-const runtimeDirectory = await mkdtemp(join(root, '.tmp', 'client-proof-gallery-smoke-'))
-const apiPort = await unusedPort()
-const appPort = await unusedPort()
-const apiUrl = `http://127.0.0.1:${apiPort}`
-const baseUrl = `http://127.0.0.1:${appPort}/momos-atelier/`
-const apiProcess = spawn(process.execPath, [join(root, 'scripts/commission-approvals-api.mjs')], {
-  cwd: root,
-  env: {
-    ...process.env,
-    APPROVALS_API_HOST: '127.0.0.1',
-    APPROVALS_API_PORT: String(apiPort),
-    APPROVALS_DATA_FILE: join(runtimeDirectory, 'records.json'),
-    APPROVALS_CORS_ORIGIN: new URL(baseUrl).origin,
-  },
-  stdio: 'inherit',
-})
-const appProcess = spawn(process.execPath, [
-  join(root, 'node_modules/vite/bin/vite.js'),
-  '--host', '127.0.0.1', '--port', String(appPort), '--strictPort', '--bypass-lock',
-], {
-  cwd: root,
-  env: { ...process.env, VITE_COMMISSION_APPROVALS_API_URL: apiUrl },
-  stdio: 'inherit',
-})
+const browserErrors = []
+function watchBrowserErrors(context, label) {
+  context.on('page', page => {
+    page.on('pageerror', error => browserErrors.push(`${label} pageerror: ${error.message}`))
+    page.on('console', message => {
+      if (message.type() === 'error' && !message.text().includes('Failed to load resource: the server responded with a status of 404')) {
+        browserErrors.push(`${label} console.error: ${message.text()}`)
+      }
+    })
+    page.on('response', response => {
+      if (response.status() >= 500) browserErrors.push(`${label} HTTP ${response.status()}: ${response.url()}`)
+    })
+  })
+}
+
+let runtimeDirectory
+let apiProcess
+let appProcess
 let browser
 
 try {
+  runtimeDirectory = await mkdtemp(join(tmpdir(), 'client-proof-gallery-smoke-'))
+  const apiPort = await unusedPort()
+  const appPort = await unusedPort()
+  const apiUrl = `http://127.0.0.1:${apiPort}`
+  const baseUrl = `http://127.0.0.1:${appPort}/momos-atelier/`
+  apiProcess = spawn(process.execPath, [join(root, 'scripts/commission-approvals-api.mjs')], {
+    cwd: root,
+    env: {
+      ...process.env,
+      APPROVALS_API_HOST: '127.0.0.1',
+      APPROVALS_API_PORT: String(apiPort),
+      APPROVALS_DATA_FILE: join(runtimeDirectory, 'records.json'),
+      APPROVALS_CORS_ORIGIN: new URL(baseUrl).origin,
+    },
+    stdio: 'inherit',
+  })
+  appProcess = spawn(process.execPath, [
+    join(root, 'node_modules/vite/bin/vite.js'),
+    '--host', '127.0.0.1', '--port', String(appPort), '--strictPort', '--bypass-lock',
+  ], {
+    cwd: root,
+    env: { ...process.env, VITE_COMMISSION_APPROVALS_API_URL: apiUrl },
+    stdio: 'inherit',
+  })
   await Promise.all([waitFor(`${apiUrl}/health`, apiProcess), waitFor(baseUrl, appProcess)])
+  await waitForViteDependencies(baseUrl, appProcess)
   browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -85,6 +129,8 @@ try {
   })
   const creatorContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const clientContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  watchBrowserErrors(creatorContext, '创作者')
+  watchBrowserErrors(clientContext, '客户')
   const creatorPage = await creatorContext.newPage()
   await creatorPage.emulateMedia({ reducedMotion: 'reduce' })
   await creatorPage.goto(`${baseUrl}#/commission`)
@@ -173,11 +219,20 @@ try {
   await expect(stages.getByTestId('stage-progress-count')).toHaveText('已完成 1 / 1')
   await expect(feedback.getByTestId(`proof-feedback-status-${firstId}`)).toContainText('最终选中')
   await expect(feedback.getByTestId(`proof-feedback-status-${secondId}`)).toContainText('需修改')
+  await creatorContext.close()
+  await clientContext.close()
+  assert.deepEqual(browserErrors, [], '校稿流程出现浏览器错误或 HTTP 5xx')
   console.log('校稿画廊冒烟通过：真实创建委托并上传两张作品，独立客户会话完成喜欢、需修改和最终选中，创作者实时收到汇总，刷新后客户信息与委托阶段均保留。')
+} catch (error) {
+  if (browserErrors.length) console.error(browserErrors.join('\n'))
+  throw error
 } finally {
-  await browser?.close()
+  await browser?.close().catch(error => {
+    console.error(`浏览器清理失败：${error.message}`)
+    process.exitCode = 1
+  })
   for (const child of [appProcess, apiProcess]) {
-    if (child.exitCode !== null || child.signalCode !== null) continue
+    if (!child || child.exitCode !== null || child.signalCode !== null) continue
     const exited = new Promise(resolve => child.once('exit', resolve))
     child.kill('SIGTERM')
     await Promise.race([exited, delay(5_000, undefined, { ref: false })])
@@ -186,5 +241,5 @@ try {
       await exited
     }
   }
-  await rm(runtimeDirectory, { recursive: true, force: true })
+  if (runtimeDirectory) await rm(runtimeDirectory, { recursive: true, force: true })
 }

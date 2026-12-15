@@ -30,6 +30,7 @@
     "smoke:client-proof-gallery": "node scripts/smoke-client-proof-gallery.mjs",
     "smoke:watermarked-previews": "node scripts/smoke-watermarked-previews.mjs",
     "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",
+    "smoke:proofing": "node scripts/smoke-client-proof-gallery.mjs",
     "smoke:revision-pins": "npm run smoke:positioned-feedback"
   },
   "dependencies": {

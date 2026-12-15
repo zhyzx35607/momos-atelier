@@ -156,7 +156,31 @@ node scripts/commission-approvals-api.mjs
 VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 ```
 
-将 `127.0.0.1` 替换为客户和创作者都能访问的服务地址。校稿画廊单次请求上限为 20 MiB，图片以 JSON 内容发送，编码后的大小可能高于原文件。可运行 `npm run smoke:client-proof-gallery` 检查委托入口、创建画廊、客户逐张反馈及创作者汇总。
+将 `127.0.0.1` 替换为客户和创作者都能访问的服务地址。校稿画廊单次请求上限为 20 MiB，图片以 JSON 内容发送，编码后的大小可能高于原文件。
+
+### 校稿画廊冒烟验证
+
+安装依赖并准备 Chromium 后，在仓库根目录运行以下命令。
+
+```bash
+npm run smoke:proofing
+```
+
+该命令会自动启动临时共享委托 API、Vite 和无头 Chromium，并使用随机端口和隔离的临时数据。检查流程会真实创建委托、上传两张作品、发布校稿画廊，在独立的客户会话中分别提交“喜欢”“需修改”和“最终选中”，再回到创作者会话核对反馈汇总、客户资料和委托阶段。命令成功时会输出“校稿画廊冒烟通过”。旧的 `npm run smoke:client-proof-gallery` 仍可直接运行同一套检查。
+
+检查失败时先确认依赖已安装，缺失时执行 `npm ci`。已有 Playwright 浏览器缓存时，可通过 `PLAYWRIGHT_BROWSERS_PATH` 指定目录后重跑。例如，工厂环境可复用现有缓存。
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright npm run smoke:proofing
+```
+
+如果要使用系统已有的 Chromium，可指定可执行文件后重跑。
+
+```bash
+CHROMIUM_PATH=/你的/Chromium/可执行文件路径 npm run smoke:proofing
+```
+
+检查完成或失败时，脚本会尝试清理浏览器、临时服务和数据。若通过终端中断了检查，请确认本次启动的 Vite 和委托 API 进程已退出，并清理遗留的临时目录后再重跑。随机端口无需手动配置。若浏览器仍无法启动，请保留终端中的第一条错误信息，用于判断是 Chromium 路径、依赖安装还是应用启动问题。
 
 ## 对比作品修改前后的版本
 
@@ -219,6 +243,7 @@ npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托
 npm run smoke:commission-deliverables # 发布最终作品交付页、客户下载和项目状态
 npm run smoke:delivery-gallery # 只读交付画廊、大图预览、独立客户下载与刷新保留
 npm run smoke:client-proof-gallery # 创建校稿画廊、客户选稿及委托反馈汇总
+npm run smoke:proofing           # 校稿画廊完整流程、独立客户会话和刷新后持久化
 npm run smoke:commission-milestones # 共享持久化及独立客户会话中的阶段进度
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
 npm run smoke:commission-invoices # 收款单数据带入、备注编辑、再次打开与打印预览
@@ -245,7 +270,7 @@ npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
 
-GitHub Actions 在 Node.js 22 上按以下顺序执行检查；`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
+GitHub Actions 在 Node.js 22 上按以下顺序执行检查。`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注。
 
 ```bash
 npm ci
@@ -253,6 +278,7 @@ npm run lint
 npm run typecheck
 npm test
 npx playwright install --with-deps chromium
+npm run smoke:commission-milestones
 sudo apt-get update && sudo apt-get install -y poppler-utils
 node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
