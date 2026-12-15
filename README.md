@@ -158,7 +158,7 @@ node scripts/commission-approvals-api.mjs
 VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 ```
 
-将 `127.0.0.1` 替换为客户和创作者都能访问的服务地址。校稿画廊单次请求上限为 20 MiB，图片以 JSON 内容发送，编码后的大小可能高于原文件。可运行 `npm run smoke:client-proof-gallery` 检查委托入口、创建画廊、客户逐张反馈及创作者汇总。
+将 `127.0.0.1` 替换为客户和创作者都能访问的服务地址。校稿画廊单次请求上限为 20 MiB，图片以 JSON 内容发送，编码后的大小可能高于原文件。可运行 `npm run smoke:client-proof-gallery` 检查委托入口、创建画廊、客户逐张反馈及创作者汇总。冒烟流程使用临时 API 数据文件和独立的创作者/客户浏览器上下文，实际打开并查看图片，覆盖刷新恢复以及停止 API 后重启恢复；每次通过或失败都会把截图、流程日志、API/Vite 原始日志和 JSON/Markdown 核对结果保存到 `docs/verification/client-proof-gallery/<运行时间>/`。
 
 ## 对比作品修改前后的版本
 
@@ -273,7 +273,7 @@ npm run build
 
 这是一个静态单页应用。委托项目、交付文件记录、报价草稿与版本、画廊和选片资料保存在当前浏览器的本地存储中，不会自动同步到其他浏览器或设备。要让客户跨设备查看已发布的交付画廊，请配置共享 API 并发送发布后的客户链接。打印版可由创作者在浏览器中另存为 PDF。
 
-真实浏览器冒烟流程和最近一次结果见[委托需求收集表冒烟记录](docs/commission-intake-smoke.md)、[最终作品交付页冒烟记录](docs/commission-deliverables-smoke.md)和[交付图库冒烟记录](docs/client-delivery-gallery-smoke.md)。
+真实浏览器冒烟流程和最近一次结果见[委托需求收集表冒烟记录](docs/commission-intake-smoke.md)、[最终作品交付页冒烟记录](docs/commission-deliverables-smoke.md)、[交付图库冒烟记录](docs/client-delivery-gallery-smoke.md)以及每次校稿流程生成的 `docs/verification/client-proof-gallery/` 证据目录。
 
 ## 设计系统
 

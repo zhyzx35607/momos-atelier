@@ -131,13 +131,13 @@ function openPrintView() {
           <input v-model="form.issueDate" data-testid="invoice-date" type="date" required />
         </label>
         <label>项目说明
-          <textarea v-model="form.projectDescription" data-testid="invoice-description" rows="5" maxlength="1200" />
+          <textarea v-model="form.projectDescription" data-testid="invoice-description" rows="5" maxlength="1200"></textarea>
         </label>
         <label>应收金额（{{ preview.currency }}）
           <input v-model="form.amount" data-testid="invoice-amount" type="number" min="0" step="0.01" inputmode="decimal" required />
         </label>
         <label>付款备注
-          <textarea v-model="form.paymentNote" data-testid="invoice-note" rows="4" maxlength="1000" placeholder="例如：请在收到收款单后 7 日内付款。" />
+          <textarea v-model="form.paymentNote" data-testid="invoice-note" rows="4" maxlength="1000" placeholder="例如：请在收到收款单后 7 日内付款。"></textarea>
         </label>
         <p v-if="validationMessage" class="invoice-validation" role="alert">{{ validationMessage }}</p>
       </form>

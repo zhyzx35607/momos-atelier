@@ -31,6 +31,7 @@ test-results
 *.sw?
 
 docs/verification/watermarked-previews/
+docs/verification/client-proof-gallery/
 # Node compile caches are generated artifacts and can embed dependency text.
 .task-*/node-compile-cache/
 .smoke-core-tmp/node-compile-cache/
