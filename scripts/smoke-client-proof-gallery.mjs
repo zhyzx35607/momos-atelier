@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -49,23 +50,45 @@ async function openCommissionInbox(page) {
   await expect(page.getByRole('heading', { name: '委托工作台' })).toBeVisible()
 }
 
-await mkdir(join(root, '.tmp'), { recursive: true })
-const runtimeDirectory = await mkdtemp(join(root, '.tmp', 'client-proof-gallery-smoke-'))
+async function expectGalleryImagesLoaded(page, artworkIds) {
+  for (const id of artworkIds) {
+    const image = page.getByTestId(`proof-image-${id}`)
+    await expect(image).toBeVisible()
+    await expect.poll(() => image.evaluate(element => element.complete && element.naturalWidth > 0)).toBe(true)
+  }
+}
+
+async function stopProcess(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return
+  const exited = new Promise(resolve => child.once('exit', resolve))
+  child.kill('SIGTERM')
+  await Promise.race([exited, delay(5_000, undefined, { ref: false })])
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill('SIGKILL')
+    await exited
+  }
+}
+
+const runtimeDirectory = await mkdtemp(join(tmpdir(), 'client-proof-gallery-smoke-'))
+const dataFile = join(runtimeDirectory, 'records.json')
 const apiPort = await unusedPort()
 const appPort = await unusedPort()
 const apiUrl = `http://127.0.0.1:${apiPort}`
 const baseUrl = `http://127.0.0.1:${appPort}/momos-atelier/`
-const apiProcess = spawn(process.execPath, [join(root, 'scripts/commission-approvals-api.mjs')], {
-  cwd: root,
-  env: {
-    ...process.env,
-    APPROVALS_API_HOST: '127.0.0.1',
-    APPROVALS_API_PORT: String(apiPort),
-    APPROVALS_DATA_FILE: join(runtimeDirectory, 'records.json'),
-    APPROVALS_CORS_ORIGIN: new URL(baseUrl).origin,
-  },
-  stdio: 'inherit',
-})
+function startApi() {
+  return spawn(process.execPath, [join(root, 'scripts/commission-approvals-api.mjs')], {
+    cwd: root,
+    env: {
+      ...process.env,
+      APPROVALS_API_HOST: '127.0.0.1',
+      APPROVALS_API_PORT: String(apiPort),
+      APPROVALS_DATA_FILE: dataFile,
+      APPROVALS_CORS_ORIGIN: new URL(baseUrl).origin,
+    },
+    stdio: 'inherit',
+  })
+}
+let apiProcess = startApi()
 const appProcess = spawn(process.execPath, [
   join(root, 'node_modules/vite/bin/vite.js'),
   '--host', '127.0.0.1', '--port', String(appPort), '--strictPort', '--bypass-lock',
@@ -144,11 +167,7 @@ try {
   const clientPage = await clientContext.newPage()
   await clientPage.goto(shareUrl)
   await clientPage.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
-  for (const id of artworkIds) {
-    const image = clientPage.getByTestId(`proof-image-${id}`)
-    await expect(image).toBeVisible()
-    await expect.poll(() => image.evaluate(element => element.complete && element.naturalWidth > 0)).toBe(true)
-  }
+  await expectGalleryImagesLoaded(clientPage, artworkIds)
   assert.deepEqual(await clientPage.evaluate(() => JSON.parse(localStorage.getItem('momo-commission-briefs-v1') || '[]')), [])
   assert.equal(await clientPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false)
 
@@ -165,6 +184,15 @@ try {
   await expect(clientPage.getByTestId(`proof-status-${firstId}-selected`)).toHaveAttribute('aria-pressed', 'true')
   await expect(clientPage.getByTestId(`proof-status-${secondId}-changes-requested`)).toHaveAttribute('aria-pressed', 'true')
 
+  await stopProcess(apiProcess)
+  apiProcess = startApi()
+  await waitFor(`${apiUrl}/health`, apiProcess)
+
+  await clientPage.reload()
+  await expectGalleryImagesLoaded(clientPage, artworkIds)
+  await expect(clientPage.getByTestId(`proof-status-${firstId}-selected`)).toHaveAttribute('aria-pressed', 'true')
+  await expect(clientPage.getByTestId(`proof-status-${secondId}-changes-requested`)).toHaveAttribute('aria-pressed', 'true')
+
   await creatorPage.reload()
   await creatorPage.getByTestId('inbox-filter-accepted').click()
   await expect(brief).toContainText(clientEmail)
@@ -173,18 +201,10 @@ try {
   await expect(stages.getByTestId('stage-progress-count')).toHaveText('已完成 1 / 1')
   await expect(feedback.getByTestId(`proof-feedback-status-${firstId}`)).toContainText('最终选中')
   await expect(feedback.getByTestId(`proof-feedback-status-${secondId}`)).toContainText('需修改')
-  console.log('校稿画廊冒烟通过：真实创建委托并上传两张作品，独立客户会话完成喜欢、需修改和最终选中，创作者实时收到汇总，刷新后客户信息与委托阶段均保留。')
+  console.log('校稿画廊冒烟通过：真实创建委托并上传两张作品，独立客户会话完成喜欢、需修改和最终选中，刷新及 API 重启后客户图片与反馈状态仍可读取，创作者汇总保持同步。')
 } finally {
   await browser?.close()
-  for (const child of [appProcess, apiProcess]) {
-    if (child.exitCode !== null || child.signalCode !== null) continue
-    const exited = new Promise(resolve => child.once('exit', resolve))
-    child.kill('SIGTERM')
-    await Promise.race([exited, delay(5_000, undefined, { ref: false })])
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL')
-      await exited
-    }
-  }
+  await stopProcess(appProcess)
+  await stopProcess(apiProcess)
   await rm(runtimeDirectory, { recursive: true, force: true })
 }

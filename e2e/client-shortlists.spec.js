@@ -138,7 +138,9 @@ test('客户可保存并提交选片，艺术家能导出名单并核对作品�
   await expect(printPage.locator('body')).toContainText('午后花园')
   await expect(printPage.locator('body')).toContainText(secondClientNote)
 
-  await artistPage.getByTestId('shortlist-locate-cover-v1').click()
+  const locateCover = artistPage.getByTestId('shortlist-locate-cover-v1')
+  await locateCover.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await locateCover.click()
   await expect(artistPage).toHaveURL(/#artwork-cover-v1$/)
   await expect(artistPage.locator('#artwork-cover-v1')).toBeInViewport()
 

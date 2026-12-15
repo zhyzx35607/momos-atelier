@@ -44,6 +44,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+交付画廊检查需要 Playwright Chromium。若浏览器无法启动，可先在仓库根目录运行 `npm ci` 安装依赖，再运行 `npx playwright install chromium`。若要指定其他 Chromium 可执行文件，可设置 `CHROMIUM_PATH`。随后运行 `npm run smoke:delivery-gallery`，脚本会启动临时 Vite 服务和交付 API，并检查发布、客户查看、下载及手机布局。
+
 ## 制作并打印委托报价
 
 1. 打开“委托工作台”，在已有需求的项目卡片中选择“编辑分项报价”。编辑页会带入项目名称、客户资料和需求说明；也可点击“添加‘樱花旅人’原创示例委托”体验完整流程。
