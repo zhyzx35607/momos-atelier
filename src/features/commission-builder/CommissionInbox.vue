@@ -866,7 +866,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.commission-inbox { display: grid; gap: 1.25rem; }
+.commission-inbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .inbox-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; }
 .inbox-heading h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
 .inbox-heading p { max-width: 24rem; color: var(--c-muted); }
@@ -879,7 +879,7 @@ onBeforeUnmount(() => {
 .inbox-tab { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid var(--c-line); border-radius: 999px; padding: .55rem .9rem; color: var(--c-muted); white-space: nowrap; font-weight: 800; }
 .inbox-tab.active { background: var(--c-primary); color: #fff; border-color: transparent; }
 .tab-count { display: grid; place-items: center; min-width: 1.35rem; height: 1.35rem; border-radius: 50%; background: color-mix(in srgb, var(--c-card) 80%, transparent); color: var(--c-text); font-size: .72rem; }
-.brief-list { display: grid; gap: 1rem; }
+.brief-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .brief-card { padding: clamp(1rem, 3vw, 1.5rem); }
 .brief-topline, .brief-bottomline, .brief-client { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .brief-topline-badges { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
@@ -918,7 +918,7 @@ onBeforeUnmount(() => {
 .brief-details div { min-width: 0; }
 .brief-details dt { color: var(--c-muted); font-size: .72rem; font-weight: 800; }
 .brief-details dd { font-weight: 800; overflow-wrap: anywhere; }
-.delivery-deadline-panel { display: grid; gap: .7rem; margin-top: .85rem; padding: .9rem 1rem; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-bg-soft); }
+.delivery-deadline-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; margin-top: .85rem; padding: .9rem 1rem; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-bg-soft); }
 .delivery-deadline-summary { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
 .delivery-deadline-summary > div { display: grid; gap: .2rem; }
 .delivery-deadline-summary > div strong { font-size: .9rem; }
