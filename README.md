@@ -22,13 +22,16 @@
 
 ## 安装与一键运行
 
-需要 Node.js 22 和 npm。在仓库根目录运行下面这一条命令即可安装依赖并启动开发服务器，这是本地体验完整界面的最短路径：
+需要 Node.js 22.x 和 npm。先在仓库根目录确认版本，再安装依赖并启动开发服务器：
 
 ```bash
-npm ci && npm run dev
+node --version
+npm --version
+npm ci
+npm run dev
 ```
 
-打开终端显示的本地地址即可使用。常用检查命令如下：
+`node --version` 应显示 `v22` 开头的版本号。等待 Vite 在终端显示 `Local` 地址后，在浏览器打开该地址即可使用；若启动命令报错，先处理终端中的第一条错误，再继续运行检查。常用检查命令如下：
 
 ```bash
 npm run lint       # ESLint
@@ -160,7 +163,14 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 
 ### 校稿画廊冒烟验证
 
-安装依赖并准备 Chromium 后，在仓库根目录运行以下命令。
+首次运行时，在仓库根目录安装项目依赖和 Playwright 使用的 Chromium：
+
+```bash
+npm ci
+npx playwright install chromium
+```
+
+准备完成后，在仓库根目录运行推荐命令：
 
 ```bash
 npm run smoke:proofing
@@ -168,19 +178,19 @@ npm run smoke:proofing
 
 该命令会自动启动临时共享委托 API、Vite 和无头 Chromium，并使用随机端口和隔离的临时数据。检查流程会真实创建委托、上传两张作品、发布校稿画廊，在独立的客户会话中分别提交“喜欢”“需修改”和“最终选中”，再回到创作者会话核对反馈汇总、客户资料和委托阶段。命令成功时会输出“校稿画廊冒烟通过”。旧的 `npm run smoke:client-proof-gallery` 仍可直接运行同一套检查。
 
-检查失败时先确认依赖已安装，缺失时执行 `npm ci`。已有 Playwright 浏览器缓存时，可通过 `PLAYWRIGHT_BROWSERS_PATH` 指定目录后重跑。例如，工厂环境可复用现有缓存。
+失败时按顺序排查：先查看终端第一条错误；确认当前目录是仓库根目录且依赖已安装，必要时重新执行 `npm ci`；再安装 Chromium，或确认自定义浏览器路径可用。已有 Playwright 浏览器缓存时，可用 `PLAYWRIGHT_BROWSERS_PATH` 指定缓存目录后重跑，例如：
 
 ```bash
-PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright npm run smoke:proofing
+PLAYWRIGHT_BROWSERS_PATH=/path/to/playwright-cache npm run smoke:proofing
 ```
 
-如果要使用系统已有的 Chromium，可指定可执行文件后重跑。
+如果要使用系统已有的 Chromium，可指定可执行文件后重跑：
 
 ```bash
 CHROMIUM_PATH=/你的/Chromium/可执行文件路径 npm run smoke:proofing
 ```
 
-检查完成或失败时，脚本会尝试清理浏览器、临时服务和数据。若通过终端中断了检查，请确认本次启动的 Vite 和委托 API 进程已退出，并清理遗留的临时目录后再重跑。随机端口无需手动配置。若浏览器仍无法启动，请保留终端中的第一条错误信息，用于判断是 Chromium 路径、依赖安装还是应用启动问题。
+检查完成或失败时，脚本会清理浏览器、临时服务和隔离的临时数据，不会使用 `.data/commission-approvals.json` 等业务数据文件。若通过终端中断了检查，先确认本次启动的 Vite 和委托 API 进程已退出；如仍有本次检查遗留的临时目录，只清理确认属于本次检查的目录后再重跑，不要删除或改写真实业务数据。脚本会自动选择随机端口，无需手动配置。若仍失败，请保留第一条错误信息，以便区分 Chromium、依赖或应用启动问题。
 
 ## 对比作品修改前后的版本
 

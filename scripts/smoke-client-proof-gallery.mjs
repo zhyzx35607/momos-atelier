@@ -72,7 +72,19 @@ async function waitForViteDependencies(baseUrl, child) {
 async function openCommissionInbox(page) {
   await page.locator('a[href="#/commission-inbox"]').first().click()
   await page.waitForURL(/#\/commission-inbox$/)
-  await expect(page.getByRole('heading', { name: '委托工作台' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '委托工作台' })).toBeVisible({ timeout: 15_000 })
+}
+
+async function expectClientGalleryLoaded(page, artworkIds) {
+  const gallery = page.getByTestId('client-proof-gallery')
+  const timeout = 30_000
+  await expect(gallery).toBeVisible({ timeout })
+  await expect(gallery.getByRole('heading', { level: 1 })).toContainText(clientName, { timeout })
+  for (const id of artworkIds) {
+    const image = page.getByTestId(`proof-image-${id}`)
+    await expect(image).toBeVisible({ timeout })
+    await expect.poll(() => image.evaluate(element => element.complete && element.naturalWidth > 0)).toBe(true)
+  }
 }
 
 const browserErrors = []
@@ -190,11 +202,7 @@ try {
   const clientPage = await clientContext.newPage()
   await clientPage.goto(shareUrl)
   await clientPage.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
-  for (const id of artworkIds) {
-    const image = clientPage.getByTestId(`proof-image-${id}`)
-    await expect(image).toBeVisible()
-    await expect.poll(() => image.evaluate(element => element.complete && element.naturalWidth > 0)).toBe(true)
-  }
+  await expectClientGalleryLoaded(clientPage, artworkIds)
   assert.deepEqual(await clientPage.evaluate(() => JSON.parse(localStorage.getItem('momo-commission-briefs-v1') || '[]')), [])
   assert.equal(await clientPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false)
 
@@ -208,6 +216,7 @@ try {
   await expect(feedback.getByTestId(`proof-feedback-status-${firstId}`)).toContainText('最终选中', { timeout: 15_000 })
   await expect(feedback.locator('dl div').filter({ hasText: '最终选中' }).locator('dd')).toHaveText('1')
   await clientPage.reload()
+  await expectClientGalleryLoaded(clientPage, artworkIds)
   await expect(clientPage.getByTestId(`proof-status-${firstId}-selected`)).toHaveAttribute('aria-pressed', 'true')
   await expect(clientPage.getByTestId(`proof-status-${secondId}-changes-requested`)).toHaveAttribute('aria-pressed', 'true')
 
