@@ -6,7 +6,7 @@ const help = `检查委托收款登记、更正和余额显示的真实浏览器
 
 运行方式：npm run smoke:commission-payments。
 查看此说明：npm run smoke:commission-payments -- --help。
-流程会创建示例委托，填写 300 元约定总额，登记 100 元定金和 180 元尾款，再将尾款更正为 200 元。刷新后核对已收 300 元、待收 0 元和“已收齐”，并确认客户页面看不到内部收款备注。测试使用桌面 Chromium 启动本地应用。`
+流程会创建示例委托，进入独立的收款记录页并填写 300 元委托约定总额，登记 100 元定金和 180 元尾款，再将尾款更正为 200 元。刷新后核对已收 300 元、待收 0 元和“已收齐”，并确认客户页面看不到内部收款备注。测试使用桌面 Chromium 启动本地应用。`
 
 if (process.argv.includes('--help')) {
   process.stdout.write(`${help}\n`)
