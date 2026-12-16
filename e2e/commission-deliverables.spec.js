@@ -43,6 +43,8 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   await expect(page.getByTestId('delivery-client-view')).toBeVisible()
 
   await page.getByRole('link', { name: '返回工作台 →', exact: true }).click()
+  await expect(brief.getByTestId('commission-delivery-published')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   await brief.getByTestId('commission-delivery-open-customer').click()
   await expect.poll(() => new URL(page.url()).hash.split('?')[0]).toBe(`#/delivery/${projectId}`)
   const gallery = page.getByTestId('delivery-gallery')

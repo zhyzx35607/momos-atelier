@@ -137,7 +137,7 @@ function saveSettings() {
 </template>
 
 <style scoped>
-.owner-page { display: grid; gap: 2rem; padding: clamp(2rem, 5vw, 4rem) 0 5rem; }
+.owner-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: clamp(2rem, 5vw, 4rem) 0 5rem; }
 .owner-intro, .pricing-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
 .owner-kicker, .pricing-kicker { color: var(--c-primary-deep); font-size: .72rem; font-weight: 900; letter-spacing: .14em; }
 .owner-intro h1 { margin: .35rem 0; font-size: clamp(2rem, 5vw, 3rem); }
