@@ -1,0 +1,31 @@
+{
+  "result": "passed",
+  "project": "desktop-chromium",
+  "syntheticData": {
+    "clientName": "脱敏校稿验收客户",
+    "email": "feedback@example.test",
+    "artwork": "public/artwork-delivery-example.svg"
+  },
+  "navigation": "委托表单 → 委托卡片详情 → 交付编辑器上传 → 返回详情 → 创建校稿 → 返回详情 → 关联作品 → 浏览器返回 → 管理校稿 → 返回详情",
+  "linkedArtworkTop": -12.375,
+  "verified": [
+    "真实界面创建与上传",
+    "详情入口创建和管理校稿",
+    "关联作品锚点定位",
+    "画廊标记需修改并回显",
+    "三种修改意见状态与未完成数量",
+    "刷新持久化",
+    "移除选稿后正文与状态保留"
+  ],
+  "errors": {
+    "consoleErrors": [],
+    "routerWarnings": [],
+    "pageErrors": [],
+    "http5xx": []
+  },
+  "screenshots": [
+    "proof-gallery-01-commission-entry.png",
+    "proof-gallery-02-linked-artwork.png",
+    "proof-gallery-03-retained-feedback.png"
+  ]
+}
