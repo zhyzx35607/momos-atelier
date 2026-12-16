@@ -37,7 +37,7 @@ npm test           # Vitest
 npm run build      # 生产构建
 ```
 
-运行浏览器端到端检查前，先安装 Chromium：
+需要单独重建干净的依赖安装时，可在仓库根目录运行 `npm ci`。运行浏览器端到端检查前，先安装 Playwright 使用的 Chromium：
 
 ```bash
 npx playwright install chromium
@@ -127,7 +127,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 4. 新画廊的客户页面是只读的，不显示选片、确认成品或修改意见表单。创作者仍可从委托详情点击“编辑交付页面”，调整内容后点击“更新交付画廊”；已复制的分享地址继续使用。刷新编辑器或客户页后，已保存的内容仍会保留。
 5. 返回委托详情的“客户交付”区域，确认“已发布”状态。点击“查看客户页面”可再次打开已发布页面；项目完成后点击“标记项目已完成”，工作台会将项目移入“已完成”列表。
 
-交付内容默认保存在当前浏览器的本地存储中，本地试用时需在创建页面的同一浏览器打开客户链接。要发送给独立浏览器或其他设备，请在发布前按下方“跨设备分享交付画廊”配置共享 API。旧有允许客户反馈的交付画廊仍保留原有反馈记录与操作。
+本地从头体验时，先在“委托工作台”创建或打开委托，在“客户交付”区域点击“准备交付页面”，上传作品并选入画廊。点击“预览客户画廊”后可点作品查看大图；关闭大图后点击“返回编辑器”，再点击“返回工作台”回到委托详情。交付内容默认保存在当前浏览器的本地存储中，本地试用时需在创建页面的同一浏览器打开客户链接；只在本机启动应用或提供静态页面，不会让客户在其他设备看到这些内容。要跨设备访问，请按下方“跨设备分享交付画廊”配置共享 API，并确保客户和创作者都能访问该服务。旧有允许客户反馈的交付画廊仍保留原有反馈记录与操作。
 
 运行 `npm run smoke:delivery-gallery`，可在真实 Chromium 中创建委托、上传图片、选择并排序交付文件，发布后通过独立客户会话查看大图和下载文件，并检查未选文件不可见、刷新后内容保留以及手机布局。`npm run smoke:commission-deliverables` 继续检查委托入口、最终作品发布、下载与项目完成状态。
 
@@ -244,6 +244,20 @@ npx playwright test e2e/artwork-version-compare.spec.js
 npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
+
+需要单独检查本地画廊预览和委托收件箱时，可运行：
+
+```bash
+node scripts/smoke_gallery_ci_recovery.mjs
+```
+
+该脚本启动本地 Vite，注入合成委托与图片，再用 Chromium 检查交付画廊预览、大图打开与关闭，以及委托收件箱详情。它不通过界面创建委托或上传作品，也不检查客户校稿画廊。脚本默认使用 Playwright 安装的 Chromium；如需复用系统 Chromium，可将 `CHROMIUM_PATH` 设为浏览器可执行文件路径后运行：
+
+```bash
+CHROMIUM_PATH=/path/to/chromium node scripts/smoke_gallery_ci_recovery.mjs
+```
+
+成功时会输出 JSON 结果和截图路径；截图保存在仓库根目录下 `.tmp/gallery-ci-recovery-时间戳/` 临时目录中。
 
 GitHub Actions 在 Node.js 22 上按以下顺序执行检查；`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
 
