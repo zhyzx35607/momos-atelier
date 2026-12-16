@@ -221,6 +221,7 @@ npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托
 npm run smoke:commission-deliverables # 发布最终作品交付页、客户下载和项目状态
 npm run smoke:delivery-gallery # 只读交付画廊、大图预览、独立客户下载与刷新保留
 npm run smoke:client-proof-gallery # 创建校稿画廊、客户选稿及委托反馈汇总
+npm run smoke:client-feedback # 修改意见新增、作品关联、处理状态与刷新保留
 npm run smoke:commission-milestones # 共享持久化及独立客户会话中的阶段进度
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
 npm run smoke:commission-invoices # 收款单数据带入、备注编辑、再次打开与打印预览
@@ -273,6 +274,7 @@ npm run lint
 npm run typecheck
 npm test
 npx playwright install --with-deps chromium
+npm run smoke:commission-milestones
 sudo apt-get update && sudo apt-get install -y poppler-utils
 node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
@@ -281,6 +283,7 @@ node scripts/smoke-artwork-palettes.mjs
 npm run smoke:image-feedback
 npm run smoke:delivery-gallery
 npm run smoke:client-proof-gallery
+npm run smoke:client-feedback
 npm run smoke:commission-intake
 npm run smoke:commission-invoices
 npm run test:e2e

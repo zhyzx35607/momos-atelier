@@ -4,6 +4,16 @@ import { fileURLToPath } from 'node:url'
 
 test('委托修改意见关联校稿、更新状态并在移除作品后保留正文', async ({ page }) => {
   test.setTimeout(90_000)
+  const consoleErrors = []
+  const pageErrors = []
+  const http5xx = []
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('pageerror', error => pageErrors.push(error.message))
+  page.on('response', response => {
+    if (response.status() >= 500 && response.status() < 600) http5xx.push(`${response.status()} ${response.url()}`)
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
   const clientName = `修改意见验收客户-${Date.now()}`
@@ -91,6 +101,20 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   const finalPanel = page.getByTestId(`client-feedback-${projectId}`)
   const retainedItem = finalPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: firstText })
   await expect(retainedItem.getByTestId(/client-feedback-text-/)).toHaveText(firstText)
-  await expect(retainedItem.getByTestId(/client-feedback-removed-artwork-/)).toContainText('已移除')
+  const removedArtwork = retainedItem.getByTestId(/client-feedback-removed-artwork-/)
+  await expect(removedArtwork).toContainText('校稿第一版.svg')
+  await expect(removedArtwork).toContainText('已移除')
+  await expect(retainedItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
   await expect(finalPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
+
+  await page.reload()
+  const refreshedPanel = page.getByTestId(`client-feedback-${projectId}`)
+  const refreshedItem = refreshedPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: firstText })
+  await expect(refreshedItem.getByTestId(/client-feedback-text-/)).toHaveText(firstText)
+  await expect(refreshedItem.getByTestId(/client-feedback-removed-artwork-/)).toContainText('校稿第一版.svg')
+  await expect(refreshedItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
+  await expect(refreshedPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
+  expect(consoleErrors).toEqual([])
+  expect(pageErrors).toEqual([])
+  expect(http5xx).toEqual([])
 })
