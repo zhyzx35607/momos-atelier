@@ -115,7 +115,9 @@ async function unusedPort() {
 async function waitFor(url, child) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`Vite exited with code ${child.exitCode}`)
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`Vite exited (code: ${child.exitCode}, signal: ${child.signalCode})`)
+    }
     try {
       const response = await fetch(url)
       if (response.ok) return
@@ -126,14 +128,19 @@ async function waitFor(url, child) {
 }
 
 async function stop(child) {
-  if (!child || child.exitCode !== null) return
-  const exited = new Promise(resolve => child.once('exit', resolve))
+  if (!child) return null
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return { exitCode: child.exitCode, signalCode: child.signalCode }
+  }
+  const exited = new Promise(resolve => {
+    child.once('exit', (exitCode, signalCode) => resolve({ exitCode, signalCode }))
+  })
   child.kill('SIGTERM')
   await Promise.race([exited, delay(1500)])
-  if (child.exitCode === null) {
+  if (child.exitCode === null && child.signalCode === null) {
     child.kill('SIGKILL')
-    await exited
   }
+  return exited
 }
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
@@ -161,7 +168,10 @@ const server = spawn(process.execPath, [
   stdio: 'inherit',
 })
 
+const browserErrors = { console: [], pageerror: [], http5xx: [] }
+const screenshots = []
 let browser
+let serverExit
 try {
   await waitFor(baseUrl, server)
   browser = await chromium.launch({
@@ -171,14 +181,15 @@ try {
   })
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   const page = await context.newPage()
-  const browserErrors = []
 
   page.on('console', message => {
-    if (message.type() === 'error') browserErrors.push(`console: ${message.text()}`)
+    if (message.type() === 'error') browserErrors.console.push(message.text())
   })
-  page.on('pageerror', error => browserErrors.push(`page: ${error.message}`))
+  page.on('pageerror', error => browserErrors.pageerror.push(error.message))
   page.on('response', response => {
-    if (response.status() >= 500) browserErrors.push(`HTTP ${response.status()}: ${response.url()}`)
+    if (response.status() >= 500 && response.status() < 600) {
+      browserErrors.http5xx.push(`HTTP ${response.status()}: ${response.url()}`)
+    }
   })
   await page.addInitScript(seed => {
     const seedMarker = 'momo-gallery-ci-recovery-seeded-v1'
@@ -209,6 +220,7 @@ try {
   assert.equal(await thumbnail.locator('img').evaluate(image => image.naturalWidth), 720, 'The synthetic gallery image decodes')
   const galleryScreenshot = join(screenshotDirectory, 'delivery-gallery.png')
   await page.screenshot({ path: galleryScreenshot, fullPage: true })
+  screenshots.push(galleryScreenshot)
 
   await thumbnail.click()
   const imageDialog = page.getByTestId('delivery-image-dialog')
@@ -219,6 +231,7 @@ try {
   assert.equal(await fullImage.evaluate(image => image.naturalWidth), 720, 'The full-size preview decodes the synthetic artwork')
   const previewScreenshot = join(screenshotDirectory, 'artwork-preview.png')
   await page.screenshot({ path: previewScreenshot, fullPage: true })
+  screenshots.push(previewScreenshot)
   await page.getByTestId('delivery-image-close').click()
   await imageDialog.waitFor({ state: 'hidden' })
 
@@ -226,19 +239,38 @@ try {
   await page.getByTestId('delivery-editor').waitFor({ state: 'visible' })
   await page.getByRole('link', { name: /返回工作台|Back to workspace/ }).click()
   await inboxCard.waitFor({ state: 'visible' })
+  assert.equal(new URL(page.url()).hash, '#/commission-inbox', 'The gallery flow returns to the creator workspace')
+  await inboxCard.getByRole('heading', { name: clientName, exact: true }).waitFor({ state: 'visible' })
   const inboxText = await inboxCard.innerText()
-  assert.ok(inboxText.includes(clientEmail), 'The inbox card shows the redacted email')
+  assert.ok(inboxText.includes(clientEmail), 'The inbox card shows the synthetic email')
   assert.ok(inboxText.includes(briefIdea), 'The inbox card shows the synthetic brief')
-  assert.equal(await inboxCard.locator(`a[href="mailto:${clientEmail}"]`).count(), 1, 'The redacted email is linked in the inbox detail card')
+  assert.equal(await inboxCard.locator(`a[href="mailto:${clientEmail}"]`).count(), 1, 'The synthetic email is linked in the inbox detail card')
+  assert.deepEqual(
+    (await inboxCard.locator('.brief-details dd').allTextContents()).map(value => value.trim()),
+    ['Character illustration', 'Medium', 'Personal use', 'Flexible schedule'],
+    'The inbox detail card preserves the artwork type, size, usage, and deadline',
+  )
+  assert.equal(await inboxCard.getByTestId(`inbox-status-${projectId}`).inputValue(), fixture.brief.status, 'The commission status is preserved')
+  assert.match(await inboxCard.locator('.brief-estimate strong').innerText(), /1,100/, 'The synthetic estimate is preserved')
+  await inboxCard.getByTestId('commission-delivery-draft').waitFor({ state: 'visible' })
+  const deliverySummary = await inboxCard.getByTestId('commission-delivery-summary').innerText()
+  assert.ok(deliverySummary.includes(artworkTitle), 'The inbox detail card shows the final artwork')
+  assert.ok(deliverySummary.includes(fixture.delivery[projectId].note), 'The inbox detail card shows the delivery note')
   const inboxScreenshot = join(screenshotDirectory, 'commission-inbox-detail.png')
   await inboxCard.screenshot({ path: inboxScreenshot })
-
-  assert.deepEqual(browserErrors, [], `Browser errors or HTTP 5xx responses were observed:\n${browserErrors.join('\n')}`)
-  console.log(JSON.stringify({
-    result: '通过',
-    screenshots: [galleryScreenshot, previewScreenshot, inboxScreenshot],
-  }, null, 2))
+  screenshots.push(inboxScreenshot)
 } finally {
-  await browser?.close()
-  await stop(server)
+  try {
+    await browser?.close()
+  } finally {
+    serverExit = await stop(server)
+  }
 }
+
+assert.deepEqual(browserErrors, { console: [], pageerror: [], http5xx: [] }, 'Browser errors or HTTP 5xx responses were observed')
+console.log(JSON.stringify({
+  result: '通过',
+  screenshots,
+  browserErrors,
+  serverExit,
+}, null, 2))
