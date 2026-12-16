@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { posts, localizedPost } from '../data/posts.js'
 import { locale, tr } from '../i18n.js'
-import { entries, journalPost } from '../journal/store.js'
+import { entries, journalPost, countWords } from '../journal/store.js'
 import { renderMarkdown } from '../journal/markdown.js'
 
 const route = useRoute()
@@ -14,6 +14,10 @@ const post = computed(() => all.value[idx.value])
 const prev = computed(() => all.value[idx.value - 1])
 const next = computed(() => all.value[idx.value + 1])
 const content = computed(() => renderMarkdown(post.value?.markdown ?? post.value?.paragraphs?.join('\n\n') ?? ''))
+const currentWordCount = computed(() => post.value?.markdown !== undefined ? countWords(post.value.markdown) : 0)
+const wordGoalProgress = computed(() => post.value?.wordGoal
+  ? Math.min(100, Math.floor(currentWordCount.value / post.value.wordGoal * 100))
+  : 0)
 </script>
 
 <template>
@@ -34,6 +38,18 @@ const content = computed(() => renderMarkdown(post.value?.markdown ?? post.value
       </div>
 
       <div class="letter-body">
+        <div v-if="post.markdown !== undefined" class="reading-word-status" data-testid="journal-reading-word-status">
+          <span>{{ tr('当前字数', 'Current word count', '現在の文字数') }}：{{ currentWordCount }}</span>
+          <div v-if="post.wordGoal" class="reading-word-progress" data-testid="journal-reading-word-progress">
+            <div class="reading-word-progress-label">
+              <span>{{ tr('目标进度', 'Goal progress', '目標の進捗') }}：{{ currentWordCount }} / {{ post.wordGoal }}</span>
+              <span>{{ wordGoalProgress }}%</span>
+            </div>
+            <div class="reading-word-progress-track" role="progressbar" :aria-label="tr('目标字数进度', 'Word goal progress', '目標文字数の進捗')" :aria-valuemin="0" :aria-valuemax="post.wordGoal" :aria-valuenow="Math.min(currentWordCount, post.wordGoal)">
+              <span class="reading-word-progress-fill" :style="{ width: `${wordGoalProgress}%` }"></span>
+            </div>
+          </div>
+        </div>
         <div class="markdown-body" v-html="content"></div>
         <RouterLink v-if="post.markdown !== undefined" :to="{ name: 'journal-editor', params: { id: post.id } }">{{ tr('编辑手帐', 'Edit entry', '記事を編集') }}</RouterLink>
         <p v-else class="sign">— Momo</p>
@@ -124,6 +140,34 @@ const content = computed(() => renderMarkdown(post.value?.markdown ?? post.value
   padding: 44px 48px;
   /* 信纸横线 */
   background-image: repeating-linear-gradient(transparent 0 35px, var(--c-line) 35px 36px);
+}
+.reading-word-status {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  color: var(--c-muted);
+  font-size: 0.9rem;
+}
+.reading-word-progress {
+  display: grid;
+  gap: 0.35rem;
+}
+.reading-word-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.reading-word-progress-track {
+  height: 0.55rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--c-bg-soft);
+}
+.reading-word-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-primary);
 }
 .letter-body p {
   margin-bottom: 24px;

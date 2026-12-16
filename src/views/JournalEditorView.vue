@@ -2,17 +2,29 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { tr } from '../i18n.js'
-import { entries, saveEntry, downloadMarkdown, diffVersions } from '../journal/store.js'
+import { entries, saveEntry, downloadMarkdown, diffVersions, countWords } from '../journal/store.js'
 import { renderMarkdown } from '../journal/markdown.js'
 
 const route = useRoute()
 const router = useRouter()
 const title = ref('')
 const markdown = ref('')
+const wordGoalInput = ref('')
 const status = ref('')
 const versionAId = ref('')
 const versionBId = ref('')
 const preview = computed(() => renderMarkdown(markdown.value))
+const currentWordCount = computed(() => countWords(markdown.value))
+const hasWordGoalInput = computed(() => String(wordGoalInput.value).trim() !== '')
+const wordGoal = computed(() => {
+  const value = String(wordGoalInput.value).trim()
+  if (!/^\d+$/.test(value)) return null
+  const goal = Number(value)
+  return Number.isSafeInteger(goal) && goal > 0 ? goal : null
+})
+const wordGoalProgress = computed(() => wordGoal.value
+  ? Math.min(100, Math.floor(currentWordCount.value / wordGoal.value * 100))
+  : 0)
 const currentEntry = computed(() => entries.find(entry => entry.id === route.params.id))
 const savedVersions = computed(() => currentEntry.value?.versions ?? [])
 const versionA = computed(() => savedVersions.value.find(version => version.id === versionAId.value))
@@ -36,14 +48,16 @@ watch(() => route.params.id, id => {
   const entry = entries.find(e => e.id === id)
   title.value = entry?.title ?? ''
   markdown.value = entry?.markdown ?? ''
+  wordGoalInput.value = entry?.wordGoal ?? ''
   status.value = id && !entry ? 'missing' : ''
   selectDefaultVersions(entry)
 }, { immediate: true })
 
 async function save() {
   if (!title.value.trim() || !markdown.value.trim()) { status.value = 'required'; return }
+  if (hasWordGoalInput.value && !wordGoal.value) { status.value = 'invalidWordGoal'; return }
   try {
-    const entry = saveEntry({ id: route.params.id, title: title.value, markdown: markdown.value })
+    const entry = saveEntry({ id: route.params.id, title: title.value, markdown: markdown.value, wordGoal: wordGoal.value })
     selectDefaultVersions(entry)
     if (route.params.id !== entry.id) await router.replace({ name: 'journal-editor', params: { id: entry.id } })
     status.value = 'saved'
@@ -56,6 +70,7 @@ const messages = computed(() => ({
   failed: tr('无法写入本地存储，请先导出。', 'Could not save locally. Export a copy to keep your work.', '保存できません。エクスポートしてください。'),
   missing: tr('此设备上找不到这篇手帐。', 'This entry was not found on this device.', 'この端末に記事がありません。'),
   required: tr('请输入标题和正文。', 'Enter a title and an entry.', 'タイトルと本文を入力してください。'),
+  invalidWordGoal: tr('目标字数必须是正整数。', 'The word goal must be a positive whole number.', '目標文字数は正の整数にしてください。'),
 }))
 </script>
 
@@ -67,10 +82,30 @@ const messages = computed(() => ({
     </div>
     <form class="clay-card editor-card" @submit.prevent="save">
       <label>{{ tr('标题', 'Title', 'タイトル') }}<input v-model="title" data-testid="journal-title" required maxlength="100" /></label>
+      <label class="word-goal-field">{{ tr('目标字数（可选）', 'Word goal (optional)', '目標文字数（任意）') }}
+        <input v-model="wordGoalInput" data-testid="journal-word-goal" type="number" min="1" step="1" inputmode="numeric" aria-describedby="journal-word-goal-hint" />
+      </label>
+      <p id="journal-word-goal-hint" class="word-goal-hint">{{ tr('只统计正文；留空则不设目标。', 'Only the body is counted; leave blank for no goal.', '本文のみを数えます。空欄の場合は目標を設定しません。') }}</p>
       <div class="editor-panels">
-        <label>Markdown<textarea v-model="markdown" data-testid="journal-markdown" required maxlength="100000" rows="16" placeholder="## ✦"></textarea></label>
+        <div class="markdown-editor">
+          <label for="journal-markdown">Markdown</label>
+          <textarea id="journal-markdown" v-model="markdown" data-testid="journal-markdown" required maxlength="100000" rows="16" placeholder="## ✦" aria-describedby="journal-word-count"></textarea>
+          <span id="journal-word-count" class="word-count" data-testid="journal-word-count" aria-live="polite" aria-atomic="true">{{ tr('当前字数', 'Current word count', '現在の文字数') }}：{{ currentWordCount }}</span>
+        </div>
         <section>
           <h2>{{ tr('实时预览', 'Live preview', 'ライブプレビュー') }}</h2>
+          <div class="preview-word-status">
+            <span>{{ tr('当前字数', 'Current word count', '現在の文字数') }}：{{ currentWordCount }}</span>
+            <div v-if="wordGoal" class="word-progress" data-testid="journal-word-progress">
+              <div class="word-progress-label">
+                <span>{{ tr('目标进度', 'Goal progress', '目標の進捗') }}：{{ currentWordCount }} / {{ wordGoal }}</span>
+                <span>{{ wordGoalProgress }}%</span>
+              </div>
+              <div class="word-progress-track" role="progressbar" :aria-label="tr('目标字数进度', 'Word goal progress', '目標文字数の進捗')" :aria-valuemin="0" :aria-valuemax="wordGoal" :aria-valuenow="Math.min(currentWordCount, wordGoal)">
+                <span class="word-progress-fill" :style="{ width: `${wordGoalProgress}%` }"></span>
+              </div>
+            </div>
+          </div>
           <div class="markdown-body" v-html="preview"></div>
         </section>
       </div>
@@ -135,9 +170,18 @@ const messages = computed(() => ({
 .editor-card { padding: clamp(1rem, 4vw, 2.4rem); }
 .editor label { display: grid; gap: .4rem; font-weight: 800; min-width: 0; }
 .editor input, .editor textarea { width: 100%; padding: .65rem; border: 1px solid var(--c-primary); border-radius: 12px; background: var(--c-bg); color: var(--c-text); font: inherit; }
+.word-goal-field { max-width: 24rem; margin-top: 1rem; }
+.word-goal-hint { margin: .4rem 0 0; color: var(--c-muted); font-size: .9rem; }
+.markdown-editor { display: grid; gap: .4rem; min-width: 0; }
 .editor textarea { resize: vertical; font-family: monospace; font-weight: 400; }
+.word-count { color: var(--c-muted); font-size: .9rem; font-weight: 600; }
 .editor-panels { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; margin: 1rem 0; }
 .editor-panels h2 { font-size: 1rem; margin-bottom: .5rem; }
+.preview-word-status { display: grid; gap: .6rem; margin-bottom: .75rem; color: var(--c-muted); font-size: .9rem; }
+.word-progress { display: grid; gap: .35rem; }
+.word-progress-label { display: flex; justify-content: space-between; gap: .75rem; }
+.word-progress-track { height: .55rem; overflow: hidden; border-radius: 999px; background: var(--c-bg-soft); }
+.word-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); transition: width .2s ease; }
 .markdown-body { background: var(--c-bg-soft); border-radius: 12px; padding: 1rem; min-height: 8rem; }
 .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .version-comparison { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--c-line); }

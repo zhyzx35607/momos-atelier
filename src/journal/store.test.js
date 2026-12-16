@@ -1,8 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { diffVersions, entries, journalPost, readEntries, saveEntry, storageKey } from './store.js'
+import { countWords, diffVersions, entries, journalPost, readEntries, saveEntry, storageKey } from './store.js'
 
 describe('local journal storage', () => {
   beforeEach(() => { localStorage.clear(); entries.splice(0, entries.length) })
+  it('counts visible Han characters and Latin or numeric runs, excluding Markdown syntax', () => {
+    expect(countWords('## 今天的 Journal 2026!\n- 买了 2 apples\n- **开心** with [猫咪](https://example.com) and `code`')).toBe(16)
+  })
+  it.each([
+    ['', 0],
+    [' \n\t# > --- * & < > " \' ,。！？', 0],
+    ['hello世界', 3],
+    ['中文English2026写作', 5],
+    ['&lt; &amp;', 2],
+    ['<b>猫</b>', 3],
+    ['# Heading\n\nfirst&second\n\n1. third\n2. fourth\n\n> fifth', 6],
+    ['```javascript\nconst value = 42\n```', 3],
+  ])('counts visible word boundaries in %j', (markdown, expected) => {
+    expect(countWords(markdown)).toBe(expected)
+  })
   it('creates a browser-local entry with a safe route id', () => {
     const entry = saveEntry({ title: 'A day', markdown: '# Hello' })
     expect(entry.id).toMatch(/^local-[a-z0-9-]+$/)
@@ -38,9 +53,47 @@ describe('local journal storage', () => {
       { id: 'local-legacy', title: '旧标题', markdown: '旧正文', date: '2026-01-01' },
     ]))
 
+    expect(readEntries(localStorage)[0].wordGoal).toBeNull()
     expect(readEntries(localStorage)[0].versions).toEqual([
       { id: '1', number: 1, title: '旧标题', markdown: '旧正文', date: '2026-01-01' },
     ])
+  })
+  it('persists and restores an entry word goal', () => {
+    const entry = saveEntry({ title: 'A day', markdown: 'Hello', wordGoal: 500 })
+
+    expect(entry.wordGoal).toBe(500)
+    expect(readEntries(localStorage)[0].wordGoal).toBe(500)
+  })
+  it('updates a word goal without adding a content version', () => {
+    const first = saveEntry({ title: 'A day', markdown: 'First draft', wordGoal: 300 })
+    const updated = saveEntry({ id: first.id, title: 'A day', markdown: 'First draft', wordGoal: 500 })
+
+    expect(updated.wordGoal).toBe(500)
+    expect(updated.versions).toEqual(first.versions)
+    expect(readEntries(localStorage)[0].wordGoal).toBe(500)
+  })
+  it('preserves an omitted word goal and persists an explicit clear', () => {
+    const first = saveEntry({ title: 'A day', markdown: 'First draft', wordGoal: 300 })
+    const updated = saveEntry({ id: first.id, title: 'A day', markdown: 'Updated draft' })
+
+    expect(updated.wordGoal).toBe(300)
+    expect(readEntries(localStorage)[0].wordGoal).toBe(300)
+
+    const cleared = saveEntry({ id: first.id, title: 'A day', markdown: 'Updated draft', wordGoal: null })
+    expect(cleared.wordGoal).toBeNull()
+    expect(readEntries(localStorage)[0].wordGoal).toBeNull()
+    expect(cleared.versions).toEqual(updated.versions)
+  })
+  it.each([null, 0, -100, 1.5, '500', Number.MAX_SAFE_INTEGER + 1])('normalizes an invalid stored word goal %j without discarding the entry', wordGoal => {
+    localStorage.setItem(storageKey, JSON.stringify([{
+      id: 'local-invalid-goal',
+      title: 'Draft',
+      markdown: 'Text',
+      date: '2026-01-01',
+      wordGoal,
+    }]))
+
+    expect(readEntries(localStorage)[0].wordGoal).toBeNull()
   })
   it('only adds a version when saved content changes and preserves prior snapshots', () => {
     const first = saveEntry({ title: 'A day', markdown: 'First draft' })

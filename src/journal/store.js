@@ -1,6 +1,21 @@
 import { reactive } from 'vue'
+import { renderMarkdown } from './markdown.js'
 
 export const storageKey = 'momo-journal-v2'
+
+function normalizeWordGoal(value) {
+  return Number.isSafeInteger(value) && value > 0 ? value : null
+}
+
+export function countWords(markdown) {
+  const visibleText = renderMarkdown(markdown)
+    .replace(/<\/?(?:h[1-6]|p|ul|ol|li|blockquote|pre)\b[^>]*>/g, ' ')
+    .replace(/<br\s*\/?>/g, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:amp|lt|gt|quot|#39);/g, entity => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[entity])
+    .replace(/\p{Script=Han}/gu, ' $& ')
+  return visibleText.match(/[\p{L}\p{N}]+/gu)?.length ?? 0
+}
 
 function createVersion({ title, markdown, date }, number) {
   return { id: String(number), number, title, markdown, date }
@@ -15,7 +30,7 @@ function normalizeEntry(entry) {
   if (!entry || typeof entry.id !== 'string' || !/^local-[a-z0-9-]+$/.test(entry.id) || !['title', 'markdown', 'date'].every(key => typeof entry[key] === 'string')) return null
   const versions = Array.isArray(entry.versions) ? entry.versions.filter(isVersion).map((version, index) => createVersion(version, index + 1)) : []
   if (!versions.length) versions.push(createVersion(entry, 1))
-  return { ...entry, versions }
+  return { ...entry, wordGoal: normalizeWordGoal(entry.wordGoal), versions }
 }
 
 export function readEntries(storage) {
@@ -29,10 +44,11 @@ export function readEntries(storage) {
 let initial = []
 try { initial = readEntries(localStorage) } catch { /* storage unavailable */ }
 export const entries = reactive(initial)
-export function saveEntry({ id, title, markdown }) {
+export function saveEntry({ id, title, markdown, wordGoal }) {
   const existing = entries.findIndex(e => e.id === id)
   const existingEntry = existing < 0 ? null : entries[existing]
   const savedTitle = title.trim()
+  const savedWordGoal = wordGoal === undefined ? (existingEntry?.wordGoal ?? null) : normalizeWordGoal(wordGoal)
   const date = new Date().toISOString().slice(0, 10)
   const versions = existingEntry ? [...(existingEntry.versions ?? [])] : []
   const contentChanged = !existingEntry || existingEntry.title !== savedTitle || existingEntry.markdown !== markdown
@@ -42,6 +58,7 @@ export function saveEntry({ id, title, markdown }) {
     id: existingEntry?.id ?? 'local-' + (crypto.randomUUID?.() ?? Date.now().toString(36)),
     title: savedTitle,
     markdown,
+    wordGoal: savedWordGoal,
     date,
     versions,
   }
