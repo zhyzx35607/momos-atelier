@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { chromium } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -18,13 +20,23 @@ function suppliedAppUrl() {
   return process.env.ARTWORK_PALETTES_BASE_URL || (argumentIndex >= 0 ? process.argv[argumentIndex + 1] : '')
 }
 
-function appUrl(supplied = '') {
-  const port = process.env.ARTWORK_PALETTES_SMOKE_PORT || '4173'
+function appUrl(supplied, port) {
   const url = new URL(supplied || `http://127.0.0.1:${port}/momos-atelier/`)
   const path = url.pathname.replace(/\/+$/, '')
   if (!path.endsWith('/momos-atelier')) url.pathname = `${path}/momos-atelier/`.replace(/^\/+/, '/')
   else url.pathname = `${path}/`
   return url.toString()
+}
+
+async function unusedPort() {
+  const probe = createServer()
+  await new Promise((resolve, reject) => {
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = probe.address()
+  await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()))
+  return port
 }
 
 function rgbFromHex(hex) {
@@ -225,39 +237,52 @@ async function runProfile(browser, profile) {
 }
 
 const suppliedBase = suppliedAppUrl()
-const appBaseUrl = appUrl(suppliedBase)
+const appPort = suppliedBase ? null : process.env.ARTWORK_PALETTES_SMOKE_PORT || await unusedPort()
+const appBaseUrl = appUrl(suppliedBase, appPort)
 const server = suppliedBase ? null : spawn(process.execPath, [
   'node_modules/vite/bin/vite.js',
   '--host', '127.0.0.1',
-  '--port', process.env.ARTWORK_PALETTES_SMOKE_PORT || '4173',
+  '--port', String(appPort),
   '--strictPort',
   '--bypass-lock',
 ], {
   cwd: root,
-  stdio: 'inherit',
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
+let startupOutput = ''
+let startupError
+server?.once('error', error => { startupError = error })
+server?.stdout.on('data', chunk => {
+  process.stdout.write(chunk)
+  startupOutput += stripVTControlCharacters(chunk.toString())
 })
 let browser
 
 try {
+  const deadline = Date.now() + 30_000
+  let ready = false
+  while (Date.now() < deadline) {
+    if (startupError) throw startupError
+    if (server && (server.exitCode !== null || server.signalCode !== null)) {
+      throw new Error(`Vite exited with code ${server.exitCode ?? server.signalCode}`)
+    }
+    if (!server || startupOutput.includes(appBaseUrl)) {
+      try {
+        const response = await fetch(appBaseUrl, { signal: AbortSignal.timeout(1000) })
+        if (response.ok) {
+          ready = true
+          break
+        }
+      } catch {}
+    }
+    await delay(100)
+  }
+  assert.equal(ready, true, `The booted app is reachable at ${appBaseUrl}`)
   browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--no-sandbox'],
   })
-  const deadline = Date.now() + 30_000
-  let ready = false
-  while (Date.now() < deadline) {
-    if (server && server.exitCode !== null) throw new Error(`Vite exited with code ${server.exitCode}`)
-    try {
-      const response = await fetch(appBaseUrl)
-      if (response.ok) {
-        ready = true
-        break
-      }
-    } catch { /* Vite is still starting. */ }
-    await new Promise((resolve) => setTimeout(resolve, 250))
-  }
-  assert.equal(ready, true, `The booted app is reachable at ${appBaseUrl}`)
   await runProfile(browser, 'desktop')
   await runProfile(browser, 'mobile')
   process.stdout.write(`Palette smoke passed. The uploaded sample is ${sampleBytes.length} bytes and licensed under CC0 1.0.\n`)

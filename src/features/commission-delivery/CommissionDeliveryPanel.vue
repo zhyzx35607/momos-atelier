@@ -98,8 +98,9 @@ const customerPage = computed(() => ({
 .delivery-panel-link.is-complete-action { background: color-mix(in srgb, var(--c-mint, #c8eed8) 48%, var(--c-card)); }
 .delivery-panel-link:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 @media (max-width: 600px) {
-  .commission-delivery-panel { align-items: stretch; flex-direction: column; }
-  .delivery-panel-actions { align-items: stretch; flex-direction: column; }
+  .commission-delivery-panel { align-items: stretch; flex-direction: column; flex-wrap: nowrap; }
+  .delivery-panel-summary { flex: initial; }
+  .delivery-panel-actions { align-items: stretch; flex-direction: column; flex-wrap: nowrap; }
   .delivery-panel-link { width: 100%; }
 }
 </style>
