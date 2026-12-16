@@ -16,6 +16,10 @@ describe('routes and navigation safety', () => {
     expect(guardRoute({ name: 'journal-editor', params: { id: 'remote' } })).toEqual({ name: 'journal-editor', replace: true })
   })
   it('does not scroll to top when query selects another work', () => expect(scrollBehavior({ path: '/works', name: 'works' }, { path: '/works', name: 'works' })).toBe(false))
+  it('lets gallery views scroll to hash targets after rendering', () => {
+    expect(scrollBehavior({ name: 'client-proof-gallery', hash: '#proof-artwork-123' }, {})).toBe(false)
+    expect(scrollBehavior({ name: 'delivery-gallery', hash: '#delivery-artwork-123' }, {})).toBe(false)
+  })
   it('restores browser scroll position', () => {
     const saved = { left: 0, top: 240 }
     expect(scrollBehavior({}, {}, saved)).toBe(saved)

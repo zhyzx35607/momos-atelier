@@ -25,10 +25,10 @@
 需要 Node.js 22 和 npm。在仓库根目录运行下面这一条命令即可安装依赖并启动开发服务器，这是在当前浏览器本机体验完整界面的最短路径：
 
 ```bash
-npm ci && npm run dev
+npm ci && npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-打开终端显示的本地地址即可使用。本地默认存储的数据和客户链接仅在创建它们的浏览器中可用；要跨设备分享校稿或交付等客户页面，请另外启动共享 API 并配置可从双方设备访问的地址，具体见对应功能说明。常用检查命令如下：
+打开 `http://127.0.0.1:5173/momos-atelier/` 即可使用；按 `Ctrl+C` 停止。本地默认存储的数据和客户链接仅在创建它们的浏览器中可用；要跨设备分享校稿或交付等客户页面，请另外启动共享 API 并配置可从双方设备访问的地址，具体见对应功能说明。常用检查命令如下：
 
 ```bash
 npm run lint       # ESLint
@@ -40,9 +40,11 @@ npm run build      # 生产构建
 需要单独重建干净的依赖安装时，可在仓库根目录运行 `npm ci`。运行浏览器端到端检查前，先安装 Playwright 使用的 Chromium：
 
 ```bash
-npx playwright install chromium
+npx playwright install --with-deps chromium
 npm run test:e2e
 ```
+
+Linux 浏览器依赖安装可能需要 `sudo` 权限。端口占用、数据保护、Pages 红灯排查，以及从真实委托详情进入校稿画廊的脱敏截图与复制即跑验证，见[持续集成诊断与校稿恢复手册](docs/ci-proof-gallery-recovery.md)。
 
 ## 制作并打印委托报价
 
