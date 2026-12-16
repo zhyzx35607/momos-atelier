@@ -30,7 +30,8 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status')).toContainText('已保存')
 
-  await page.goto('./#/commission-inbox', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('link', { name: /画室工作台/ }).click()
+  await expect(page).toHaveURL(/#\/commission-inbox$/, { timeout: 30_000 })
   const projectCard = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   const editorLink = projectCard.locator('[data-testid^="delivery-editor-"]')
   await editorLink.click()
@@ -73,11 +74,26 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   const secondText = '第二版背景的云朵请改成暖色。'
   const firstItem = await addFeedback(firstText, artworkIds[0])
   const secondItem = await addFeedback(secondText, artworkIds[1])
+  await expect(firstItem.getByTestId(/client-feedback-status-/)).toHaveValue('pending')
+  await expect(secondItem.getByTestId(/client-feedback-status-/)).toHaveValue('pending')
+  await expect(firstItem.getByTestId(/client-feedback-open-artwork-/)).toContainText('校稿第一版.svg')
+  await expect(secondItem.getByTestId(/client-feedback-open-artwork-/)).toContainText('校稿第二版.svg')
   await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 2 条')
+  await expect(projectCard.getByTestId(`client-feedback-card-count-${projectId}`)).toHaveText('未完成修改 2 条')
 
   await firstItem.getByTestId(/client-feedback-status-/).selectOption('in-progress')
+  await expect(firstItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
+  await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toHaveText('未完成 2 条')
+  for (const [status, openCount] of [['completed', 1], ['pending', 2], ['in-progress', 2]]) {
+    await firstItem.getByTestId(/client-feedback-status-/).selectOption(status)
+    await expect(firstItem.getByTestId(/client-feedback-status-/)).toHaveValue(status)
+    await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toHaveText(`未完成 ${openCount} 条`)
+    await expect(projectCard.getByTestId(`client-feedback-card-count-${projectId}`)).toHaveText(`未完成修改 ${openCount} 条`)
+  }
   await secondItem.getByTestId(/client-feedback-status-/).selectOption('completed')
+  await expect(secondItem.getByTestId(/client-feedback-status-/)).toHaveValue('completed')
   await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
+  await expect(projectCard.getByTestId(`client-feedback-card-count-${projectId}`)).toHaveText('未完成修改 1 条')
   await page.reload()
 
   const persistedPanel = page.getByTestId(`client-feedback-${projectId}`)
@@ -86,6 +102,7 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await expect(persistedFirstItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
   await expect(persistedSecondItem.getByTestId(/client-feedback-status-/)).toHaveValue('completed')
   await expect(persistedPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
+  await expect(projectCard.getByTestId(`client-feedback-card-count-${projectId}`)).toHaveText('未完成修改 1 条')
 
   await persistedFirstItem.getByTestId(/client-feedback-open-artwork-/).click()
   await expect(page.locator(`#proof-artwork-${artworkIds[0]}`)).toBeVisible()
@@ -101,9 +118,8 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   const finalPanel = page.getByTestId(`client-feedback-${projectId}`)
   const retainedItem = finalPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: firstText })
   await expect(retainedItem.getByTestId(/client-feedback-text-/)).toHaveText(firstText)
-  const removedArtwork = retainedItem.getByTestId(/client-feedback-removed-artwork-/)
-  await expect(removedArtwork).toContainText('校稿第一版.svg')
-  await expect(removedArtwork).toContainText('已移除')
+  await expect(retainedItem.getByTestId(/client-feedback-removed-artwork-/)).toContainText('已移除')
+  await expect(retainedItem.getByTestId(/client-feedback-removed-artwork-/)).toContainText('校稿第一版.svg')
   await expect(retainedItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
   await expect(finalPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
 
