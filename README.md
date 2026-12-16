@@ -178,9 +178,11 @@ npx playwright test e2e/artwork-version-compare.spec.js
 
 ## 在委托中跟进客户修改意见
 
-在“委托工作台”打开目标委托详情，找到“客户修改意见”区域，逐条填写客户提出的调整内容；需要定位到某张草稿或校稿时，可将意见关联到项目已有的校稿作品。每条意见可独立更新为“待处理”“处理中”或“已完成”，项目详情会汇总显示未完成数量。点击意见中的关联作品即可打开对应校稿内容，继续核对修改位置。
+真实入口是 `/momos-atelier/#/commission-inbox`（“委托”页顶部的“画室工作台 · 委托收件箱”链接），每张委托卡片直接展示项目详情，并没有单独的委托详情路由。在目标卡片的“客户修改意见”区域逐条填写客户提出的调整内容；需要定位到某张草稿或校稿时，可将意见关联到项目已有的校稿作品。每条意见可独立更新为“待处理”“处理中”或“已完成”，卡片顶部和意见区域会同步显示未完成数量。点击意见中的关联作品即可打开对应校稿内容，继续核对修改位置。
 
 删除关联的校稿作品不会删除或清空意见正文，项目详情中仍可查看并继续更新该意见。可运行 `npm run smoke:client-feedback`，在真实浏览器中检查新增意见、作品关联、状态更新及刷新后的保留情况。
+
+该功能已经实现在 `src/features/client-feedback/ClientFeedbackPanel.vue` 和 `src/features/client-feedback/store.js`，由 `src/features/commission-builder/CommissionInbox.vue` 挂载，本轮无需重复开发业务功能。人工整理的修改意见以 `momo-client-feedback-v1` 为键保存在当前浏览器的 localStorage 中，不会因配置共享校稿 API 而自动跨设备同步。`e2e/client-feedback.spec.js` 不拦截请求、不注入业务数据：通过真实表单创建委托、上传作品并生成校稿画廊，再录入两条意见，检查默认待处理、三种状态切换及重新打开、两处未完成数量、打开关联校稿、刷新保留，以及移除校稿后正文和状态仍保留。
 
 ## 跨设备分享交付画廊
 
@@ -221,6 +223,7 @@ npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托
 npm run smoke:commission-deliverables # 发布最终作品交付页、客户下载和项目状态
 npm run smoke:delivery-gallery # 只读交付画廊、大图预览、独立客户下载与刷新保留
 npm run smoke:client-proof-gallery # 创建校稿画廊、客户选稿及委托反馈汇总
+npm run smoke:client-feedback # 修改意见新增、作品关联、处理状态与刷新保留
 npm run smoke:commission-milestones # 共享持久化及独立客户会话中的阶段进度
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
 npm run smoke:commission-invoices # 收款单数据带入、备注编辑、再次打开与打印预览
@@ -273,6 +276,7 @@ npm run lint
 npm run typecheck
 npm test
 npx playwright install --with-deps chromium
+npm run smoke:commission-milestones
 sudo apt-get update && sudo apt-get install -y poppler-utils
 node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
@@ -281,6 +285,7 @@ node scripts/smoke-artwork-palettes.mjs
 npm run smoke:image-feedback
 npm run smoke:delivery-gallery
 npm run smoke:client-proof-gallery
+npm run smoke:client-feedback
 npm run smoke:commission-intake
 npm run smoke:commission-invoices
 npm run test:e2e
