@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url'
 test('委托修改意见关联校稿、更新状态并在移除作品后保留正文', async ({ page }) => {
   test.setTimeout(90_000)
   const consoleErrors = []
+  const routerWarnings = []
   const pageErrors = []
   const http5xx = []
   page.on('console', message => {
     if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'warning' && /Couldn't find element using selector/.test(message.text())) routerWarnings.push(message.text())
   })
   page.on('pageerror', error => pageErrors.push(error.message))
   page.on('response', response => {
@@ -105,7 +107,10 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await expect(projectCard.getByTestId(`client-feedback-card-count-${projectId}`)).toHaveText('未完成修改 1 条')
 
   await persistedFirstItem.getByTestId(/client-feedback-open-artwork-/).click()
-  await expect(page.locator(`#proof-artwork-${artworkIds[0]}`)).toBeVisible()
+  const linkedArtwork = page.locator(`#proof-artwork-${artworkIds[0]}`)
+  await expect(linkedArtwork).toBeVisible()
+  await expect.poll(() => linkedArtwork.evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThan(-32)
+  await expect.poll(() => linkedArtwork.evaluate(element => element.getBoundingClientRect().top)).toBeLessThan(60)
 
   // 从已发布校稿画廊中移除第一版，确保意见正文不依赖作品文件存在。
   await page.goto(`./#/proof-gallery-editor/${projectId}`, { waitUntil: 'domcontentloaded' })
@@ -131,6 +136,7 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await expect(refreshedItem.getByTestId(/client-feedback-status-/)).toHaveValue('in-progress')
   await expect(refreshedPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
   expect(consoleErrors).toEqual([])
+  expect(routerWarnings).toEqual([])
   expect(pageErrors).toEqual([])
   expect(http5xx).toEqual([])
 })
