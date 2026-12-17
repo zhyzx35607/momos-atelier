@@ -6,8 +6,14 @@ import { works, localizedWork } from '../data/works.js'
 import { tr, locale as activeLocale } from '../i18n.js'
 import { clampComparison, clampPan, extractPalette, relatedWorks } from '../lib/gallery.js'
 
-const props = defineProps({ work: { type: Object, required: true } })
-const emit = defineEmits(['close', 'select'])
+const props = defineProps({
+  work: { type: Object, required: true },
+  position: { type: Number, required: true },
+  total: { type: Number, required: true },
+  canPrevious: { type: Boolean, default: false },
+  canNext: { type: Boolean, default: false },
+})
+const emit = defineEmits(['close', 'select', 'previous', 'next'])
 const dialog = ref(null)
 const art = ref(null)
 const viewport = ref(null)
@@ -91,12 +97,23 @@ function movePan(event) {
 function endPan(event) {
   if (event.pointerId === gesture?.id) gesture = undefined
 }
-const keys = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }
+const keys = { ArrowUp: [0, 20], ArrowDown: [0, -20] }
 function keyboardPan(event) {
   const delta = keys[event.key]
   if (!delta || zoom.value <= 1) return
   event.preventDefault()
   pan(x.value + delta[0], y.value + delta[1])
+}
+function keyboardBrowse(event) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]')) return
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    if (props.canPrevious) emit('previous')
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault()
+    if (props.canNext) emit('next')
+  }
 }
 async function copy(hex) {
   try {
@@ -109,20 +126,25 @@ async function copy(hex) {
 </script>
 
 <template>
-  <dialog ref="dialog" class="lightbox" aria-labelledby="lightbox-title" data-testid="work-lightbox" @cancel.prevent="emit('close')" @click.self="emit('close')">
+  <dialog ref="dialog" class="lightbox" aria-labelledby="lightbox-title" data-testid="work-lightbox" @cancel.prevent="emit('close')" @click.self="emit('close')" @keydown="keyboardBrowse">
     <div class="lightbox-body">
       <header class="lightbox-header">
         <div>
           <p class="lightbox-kicker">{{ tr('作品档案', 'From the archive', '作品アーカイブ') }} · {{ work.date }}</p>
           <h2 id="lightbox-title">{{ workText.title }}</h2>
         </div>
-        <button class="close-button" :aria-label="tr('关闭详情', 'Close work details', '作品の詳細を閉じる')" autofocus @click="emit('close')">×</button>
+        <div class="lightbox-actions" :aria-label="tr('作品浏览操作', 'Artwork browsing controls', '作品の閲覧操作')">
+          <button class="browse-button" type="button" data-testid="work-previous" :disabled="!canPrevious" :aria-label="tr('上一张作品', 'Previous artwork', '前の作品')" @click="emit('previous')">←</button>
+          <span class="work-position" data-testid="work-position" aria-live="polite">{{ position }} / {{ total }} · {{ tr('← / → 切换', '← / → to browse', '← / → で移動') }}</span>
+          <button class="browse-button" type="button" data-testid="work-next" :disabled="!canNext" :aria-label="tr('下一张作品', 'Next artwork', '次の作品')" @click="emit('next')">→</button>
+          <button class="close-button" type="button" :aria-label="tr('关闭作品详情并返回作品画廊', 'Close work details and return to gallery', '作品の詳細を閉じてギャラリーに戻る')" autofocus data-testid="work-close" @click="emit('close')">×</button>
+        </div>
       </header>
 
       <div class="lightbox-grid">
         <div class="art-column">
           <div ref="viewport" class="preview" :class="{ 'can-pan': zoom > 1 }" tabindex="0"
-               role="group" :aria-label="tr('插画预览，放大后可拖动或用方向键移动', 'Artwork preview. Zoom in to pan with the arrow keys or drag.', '作品プレビュー。拡大後はドラッグまたは矢印キーで移動できます。')"
+               role="group" :aria-label="tr('插画预览，左右方向键切换作品；放大后可拖动或用上下方向键移动', 'Artwork preview. Use left and right arrow keys to browse; zoom in to pan with the up and down keys or drag.', '作品プレビュー。左右キーで作品を切り替え、拡大後は上下キーまたはドラッグで移動できます。')"
                @pointerdown="startPan" @pointermove="movePan" @pointerup="endPan" @pointercancel="endPan" @lostpointercapture="endPan" @keydown="keyboardPan"
           >
             <div class="preview-layer" :style="{ transform }">
@@ -189,21 +211,29 @@ async function copy(hex) {
 
 <style scoped>
 .lightbox {
-  margin: auto;
-  max-height: min(92dvh, 950px);
-  width: min(calc(100% - 24px), 1040px);
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   padding: 0;
+  overflow-y: auto;
   color: var(--c-text);
   background: var(--c-card);
-  box-shadow: var(--shadow-clay-hover);
 }
 .lightbox::backdrop { background: #2b2440bc; backdrop-filter: blur(5px); }
-.lightbox-body { padding: clamp(14px, 3vw, 34px); }
-.lightbox-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.lightbox-body { width: min(100%, 1500px); min-height: 100%; margin: 0 auto; padding: clamp(14px, 3vw, 34px); }
+.lightbox-header { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 14px; }
 .lightbox-kicker { color: var(--c-muted); font-size: .82rem; }
 .close-button { border-radius: 50%; background: var(--c-bg-soft); width: 44px; height: 44px; font-size: 1.6rem; flex: none; }
+.lightbox-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.browse-button { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--c-bg-soft); color: var(--c-text); font-size: 1.25rem; }
+.browse-button:disabled { opacity: .4; cursor: not-allowed; }
+.work-position { min-width: 142px; color: var(--c-muted); font-size: .78rem; text-align: center; }
 .lightbox-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
 .preview { position: relative; aspect-ratio: 5 / 4; border-radius: 14px; overflow: hidden; background: var(--c-bg-soft); }
 .preview.can-pan { cursor: grab; touch-action: none; }
@@ -228,6 +258,9 @@ async function copy(hex) {
 .related-art { display: block; overflow: hidden; aspect-ratio: 5 / 4; max-height: 100px; margin-bottom: 4px; border-radius: 10px; }
 .related-art :deep(svg) { width: 100%; height: 100%; }
 @media (max-width: 690px) {
+  .lightbox-header { align-items: flex-start; flex-direction: column; }
+  .lightbox-actions { width: 100%; justify-content: flex-end; }
+  .work-position { flex: 1; text-align: end; }
   .lightbox-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 </style>
