@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PolaroidCard from '../components/PolaroidCard.vue'
 import WorkLightbox from '../components/WorkLightbox.vue'
 import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
+import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfolioHtml.js'
 import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
 import { works, workCategories, localizedWork } from '../data/works.js'
 import { filterWorks } from '../lib/gallery.js'
@@ -17,8 +18,8 @@ const selectedId = ref(null)
 const contactSheetIds = ref([])
 const previewSelection = ref([])
 const selectedOriginalArtworks = ref([])
-const originalZipFeedback = ref('')
-const originalZipError = ref('')
+const selectedArtworkFeedback = ref('')
+const selectedArtworkError = ref('')
 const previewDialogOpen = ref(false)
 const locale = computed(() => activeLocale.value)
 const filtered = computed(() => filterWorks(works, active.value))
@@ -72,8 +73,8 @@ function togglePreviewWork(work, event) {
   ]
 }
 function toggleOriginalArtwork(work, event) {
-  originalZipFeedback.value = ''
-  originalZipError.value = ''
+  selectedArtworkFeedback.value = ''
+  selectedArtworkError.value = ''
   if (!event.target.checked) {
     selectedOriginalArtworks.value = selectedOriginalArtworks.value.filter((item) => item.id !== work.id)
     return
@@ -82,7 +83,7 @@ function toggleOriginalArtwork(work, event) {
   const svg = event.currentTarget.closest('.wall-item')?.querySelector('svg.work-art')
   if (!svg) {
     event.target.checked = false
-    originalZipError.value = `无法读取“${localizedWork(work, locale.value).title}”的原始 SVG，请重新尝试。`
+    selectedArtworkError.value = `无法读取“${localizedWork(work, locale.value).title}”的原始 SVG，请重新尝试。`
     return
   }
 
@@ -95,22 +96,22 @@ function toggleOriginalArtwork(work, event) {
     ]
   } catch {
     event.target.checked = false
-    originalZipError.value = `无法读取“${localizedWork(work, locale.value).title}”的原始 SVG，请重新尝试。`
+    selectedArtworkError.value = `无法读取“${localizedWork(work, locale.value).title}”的原始 SVG，请重新尝试。`
   }
 }
 function clearOriginalArtworkSelection() {
   selectedOriginalArtworks.value = []
-  originalZipFeedback.value = ''
-  originalZipError.value = ''
+  selectedArtworkFeedback.value = ''
+  selectedArtworkError.value = ''
 }
 async function downloadSelectedOriginalArtworks() {
-  originalZipError.value = ''
+  selectedArtworkError.value = ''
   if (!selectedOriginalArtworks.value.length) {
-    originalZipFeedback.value = '请先勾选至少一幅作品，再下载原图 ZIP。'
+    selectedArtworkFeedback.value = '请先勾选至少一幅作品，再下载原图 ZIP。'
     return
   }
 
-  originalZipFeedback.value = '正在准备所选作品的原始 SVG ZIP…'
+  selectedArtworkFeedback.value = '正在准备所选作品的原始 SVG ZIP…'
   try {
     const { blob, files } = await createSelectedArtworkZip(selectedOriginalArtworks.value)
     const downloadUrl = URL.createObjectURL(blob)
@@ -124,10 +125,46 @@ async function downloadSelectedOriginalArtworks() {
       link.remove()
       window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
     }
-    originalZipFeedback.value = `已开始下载 ${files.length} 个 SVG 原图。`
+    selectedArtworkFeedback.value = `已开始下载 ${files.length} 个 SVG 原图。`
   } catch (error) {
-    originalZipFeedback.value = ''
-    originalZipError.value = error instanceof Error ? error.message : '所选文件不可读或无法打包，请重新勾选作品后重试。'
+    selectedArtworkFeedback.value = ''
+    selectedArtworkError.value = error instanceof Error ? error.message : '所选文件不可读或无法打包，请重新勾选作品后重试。'
+  }
+}
+function downloadSelectedArtworkPortfolio() {
+  selectedArtworkError.value = ''
+  if (!selectedOriginalArtworks.value.length) {
+    selectedArtworkFeedback.value = '请先勾选至少一幅作品，再导出作品集网页。'
+    return
+  }
+
+  selectedArtworkFeedback.value = '正在准备所选作品集网页…'
+  try {
+    const items = selectedOriginalArtworks.value.map((item) => {
+      const work = works.find((candidate) => candidate.id === item.id)
+      if (!work) throw new Error('所选作品已无法找到，请重新勾选后重试。')
+      const localized = localizedWork(work, locale.value)
+      return { title: localized.title, description: localized.desc, svg: item.svg }
+    })
+    const html = createArtworkPortfolioHtml(items, '选中作品集')
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = '选中作品集.html'
+    try {
+      document.body.appendChild(link)
+      link.click()
+    } finally {
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
+    }
+    selectedArtworkFeedback.value = `已开始下载所选作品集网页（${items.length} 幅作品）。`
+  } catch (error) {
+    selectedArtworkFeedback.value = ''
+    selectedArtworkError.value = error instanceof Error && error.message
+      ? error.message
+      : '无法生成作品集网页，请重新勾选作品后重试。'
   }
 }
 
@@ -162,14 +199,17 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
         <button class="preview-export-button" type="button" data-testid="selected-artworks-zip-download" aria-label="下载所选作品的原始 SVG ZIP" @click="downloadSelectedOriginalArtworks">
           下载所选原图 ZIP
         </button>
+        <button class="preview-export-button" type="button" data-testid="portfolio-export" aria-label="下载所选作品集网页" @click="downloadSelectedArtworkPortfolio">
+          导出作品集网页
+        </button>
         <button v-if="selectedOriginalArtworks.length" class="clear-selection" type="button" aria-label="清除原图选择" @click="clearOriginalArtworkSelection">
           清除选择
         </button>
       </div>
       <p class="original-artwork-feedback" role="status" aria-live="polite">
-        {{ originalZipFeedback || (selectedOriginalArtworks.length ? `已选择 ${selectedOriginalArtworks.length} 幅作品原图。` : '尚未选择作品，请勾选卡片上的“原图”选项。') }}
+        {{ selectedArtworkFeedback || (selectedOriginalArtworks.length ? `已选择 ${selectedOriginalArtworks.length} 幅作品，可下载原始 SVG ZIP 或导出作品集网页。` : '尚未选择作品，请勾选卡片上的“原图”选项。') }}
       </p>
-      <p v-if="originalZipError" class="original-artwork-error" role="alert">{{ originalZipError }}</p>
+      <p v-if="selectedArtworkError" class="original-artwork-error" role="alert">{{ selectedArtworkError }}</p>
     </div>
 
     <section class="contact-sheet-entry" aria-label="选图册">
@@ -198,7 +238,7 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
           <span>预览</span>
         </label>
         <label class="original-work-select" :class="{ selected: selectedOriginalArtworks.some(item => item.id === work.id) }">
-          <input data-testid="original-work-select" type="checkbox" :checked="selectedOriginalArtworks.some(item => item.id === work.id)" :aria-label="`勾选${localizedWork(work, locale).title}下载原始 SVG`" @change="toggleOriginalArtwork(work, $event)" />
+          <input data-testid="original-work-select" type="checkbox" :checked="selectedOriginalArtworks.some(item => item.id === work.id)" :aria-label="`勾选${localizedWork(work, locale).title}下载原始 SVG 或导出作品集网页`" @change="toggleOriginalArtwork(work, $event)" />
           <span>原图</span>
         </label>
         <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
