@@ -5,6 +5,7 @@ import { tr } from '../i18n.js'
 export const routes = [
   { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { labels: ['首页', 'Home', 'ホーム'] } },
   { path: '/works', name: 'works', component: () => import('../views/WorksView.vue'), meta: { labels: ['作品集', 'Works', '作品集'] } },
+  { path: '/favorites', name: 'favorites', component: () => import('../views/FavoritesView.vue'), meta: { labels: ['收藏夹', 'Favorites', 'お気に入り'] } },
   { path: '/artwork-palettes', name: 'artwork-palettes', component: () => import('../features/artwork-palettes/ArtworkPalettesView.vue'), meta: { labels: ['作品调色盘', 'Artwork palettes', '作品パレット'] } },
   { path: '/blog', name: 'blog', component: () => import('../views/BlogView.vue'), meta: { labels: ['手帐', 'Journal', '日記'] } },
   { path: '/blog/:id', name: 'blog-detail', component: () => import('../views/BlogDetailView.vue'), meta: { labels: ['手帐文章', 'Journal entry', '日記の記事'] } },

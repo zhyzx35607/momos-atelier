@@ -12,6 +12,7 @@ const menuOpen = ref(false)
 const LINKS = [
   { to: '/', label: ['首页', 'Home', 'ホーム'] },
   { to: '/works', label: ['作品集', 'Works', '作品集'] },
+  { to: '/favorites', label: ['收藏夹', 'Favorites', 'お気に入り'] },
   { to: '/artwork-palettes', label: ['调色盘', 'Palettes', 'パレット'] },
   { to: '/blog', label: ['手帐', 'Journal', '日記'] },
   { to: '/commission', label: ['委托', 'Commission', '依頼'] },

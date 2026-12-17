@@ -32,6 +32,7 @@
     "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",
     "smoke:gallery-keyboard-browse": "node scripts/smoke_gallery_keyboard_browse.mjs",
     "smoke:gallery-orientation-filter": "node scripts/smoke_gallery_orientation_filter.mjs",
+    "smoke:gallery-favorites": "node scripts/smoke_gallery_favorites.mjs",
     "smoke:revision-pins": "npm run smoke:positioned-feedback"
   },
   "dependencies": {
