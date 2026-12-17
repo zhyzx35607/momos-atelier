@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PolaroidCard from '../components/PolaroidCard.vue'
+import WorkComparison from '../components/WorkComparison.vue'
 import WorkLightbox from '../components/WorkLightbox.vue'
 import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
 import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfolioHtml.js'
@@ -23,6 +24,9 @@ const localUploadBusy = ref(false)
 const localUploadFeedback = ref('')
 const localUploadError = ref('')
 const selectedId = ref(null)
+const comparisonIds = ref([])
+const comparisonOpen = ref(false)
+const comparisonTrigger = ref(null)
 const contactSheetIds = ref([])
 const previewSelection = ref([])
 const selectedOriginalArtworks = ref([])
@@ -33,6 +37,9 @@ const locale = computed(() => activeLocale.value)
 const allWorks = computed(() => [...works, ...localWorks.value])
 const filtered = computed(() => filterWorks(allWorks.value, active.value, orientation.value))
 const selected = computed(() => allWorks.value.find((work) => work.id === selectedId.value) ?? null)
+const comparisonWorks = computed(() => comparisonIds.value
+  .map((id) => allWorks.value.find((work) => work.id === id))
+  .filter(Boolean))
 const navigationWorks = computed(() => filtered.value.some((work) => work.id === selectedId.value) ? filtered.value : allWorks.value)
 const selectedIndex = computed(() => navigationWorks.value.findIndex((work) => work.id === selectedId.value))
 const TAPES = ['#ffd1dc', '#c8b6e2', '#b8e6c8', '#a8d8ea', '#fdbcb4']
@@ -86,6 +93,23 @@ function browseWork(direction) {
   const nextIndex = selectedIndex.value + direction
   if (nextIndex < 0 || nextIndex >= navigationWorks.value.length) return
   selectRelated(navigationWorks.value[nextIndex].id)
+}
+function toggleComparisonWork(id) {
+  if (comparisonIds.value.includes(id)) {
+    comparisonIds.value = comparisonIds.value.filter((selectedWorkId) => selectedWorkId !== id)
+    return
+  }
+  if (comparisonIds.value.length < 2) comparisonIds.value = [...comparisonIds.value, id]
+}
+function openComparison() {
+  if (comparisonWorks.value.length !== 2) return
+  comparisonTrigger.value?.focus({ preventScroll: true })
+  comparisonOpen.value = true
+}
+async function openComparisonWork(id) {
+  comparisonOpen.value = false
+  await nextTick()
+  if (!disposed) openWork(id)
 }
 function toggleContactSheetWork(id) {
   contactSheetIds.value = contactSheetIds.value.includes(id)
@@ -299,6 +323,33 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <section class="comparison-entry" data-testid="gallery-compare-controls" aria-labelledby="gallery-compare-heading">
+      <div>
+        <h3 id="gallery-compare-heading">{{ tr('并排比较作品', 'Compare artworks side by side', '作品を並べて比較') }}</h3>
+        <p id="gallery-compare-hint" data-testid="gallery-compare-count" aria-live="polite">
+          {{ tr(`已选 ${comparisonIds.length} / 2 幅作品。在卡片下方勾选，最多两幅；切换筛选不会清除选择。`, `${comparisonIds.length} / 2 artworks selected. Choose up to two below the cards; selections stay when filters change.`, `${comparisonIds.length} / 2 作品を選択中。カード下で2作品まで選べます。絞り込みを変えても選択は保持されます。`) }}
+        </p>
+        <ul v-if="comparisonWorks.length" class="comparison-selection" :aria-label="tr('已选比较作品', 'Artworks selected for comparison', '比較に選択した作品')">
+          <li v-for="work in comparisonWorks" :key="work.id">
+            <button type="button" :data-testid="`gallery-compare-remove-${work.id}`"
+                    :aria-label="tr(`取消比较${localizedWork(work, locale).title}`, `Remove ${localizedWork(work, locale).title} from comparison`, `「${localizedWork(work, locale).title}」の比較選択を解除`)"
+                    @click="toggleComparisonWork(work.id)"
+            >
+              {{ localizedWork(work, locale).title }} <span aria-hidden="true">×</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div class="comparison-actions">
+        <button ref="comparisonTrigger" class="btn-pill" type="button" data-testid="gallery-compare-open" :disabled="comparisonWorks.length !== 2" @click="openComparison">
+          {{ tr('比较所选作品', 'Compare selected', '選択した作品を比較') }}
+        </button>
+        <button v-if="comparisonIds.length" class="clear-selection" type="button" data-testid="gallery-compare-clear" @click="comparisonIds = []">
+          {{ tr('清空比较选择', 'Clear comparison', '比較の選択をクリア') }}
+        </button>
+      </div>
+    </section>
+
     <div v-if="!filtered.length" class="empty-state" data-testid="gallery-empty-state" role="status">
       <p>{{ tr('没有符合当前分类和方向的作品，请调整筛选条件。', 'No artwork matches this category and orientation. Try changing the filters.', 'このカテゴリーと向きに一致する作品はありません。条件を変更してください。') }}</p>
       <button type="button" class="filter-chip" @click="resetFilters">{{ tr('重置筛选', 'Reset filters', '条件をリセット') }}</button>
@@ -332,10 +383,19 @@ onBeforeUnmount(() => {
         <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
                       :tape-color="TAPES[index % TAPES.length]" @select="openWork"
         />
+        <label class="comparison-select" :class="{ selected: comparisonIds.includes(work.id), unavailable: comparisonIds.length === 2 && !comparisonIds.includes(work.id) }">
+          <input type="checkbox" :data-testid="`gallery-compare-select-${work.id}`" :checked="comparisonIds.includes(work.id)"
+                 :disabled="comparisonIds.length === 2 && !comparisonIds.includes(work.id)" aria-describedby="gallery-compare-hint"
+                 :aria-label="tr(`选择${localizedWork(work, locale).title}进行比较`, `Select ${localizedWork(work, locale).title} for comparison`, `「${localizedWork(work, locale).title}」を比較に選択`)"
+                 @change="toggleComparisonWork(work.id)"
+          />
+          <span>{{ comparisonIds.includes(work.id) ? tr('已选比较', 'Selected for comparison', '比較に選択中') : tr('加入比较', 'Add to comparison', '比較に追加') }}</span>
+        </label>
       </div>
     </TransitionGroup>
 
     <p class="tip" v-reveal>{{ tr('点开一幅画，看看它的颜色和小小的创作秘密。', 'Open a piece to explore its palette and little making secrets.', '作品を開いて、色と小さな制作の秘密をのぞいてみてください。') }}</p>
+    <WorkComparison v-if="comparisonOpen" :works="comparisonWorks" @close="comparisonOpen = false" @select="openComparisonWork" />
     <WorkLightbox
       v-if="selected"
       :key="selected.id"
@@ -393,6 +453,18 @@ onBeforeUnmount(() => {
 .contact-sheet-actions { display: flex; align-items: center; gap: 12px; }
 .contact-sheet-actions button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
 .clear-selection { color: var(--c-muted); font-size: .88rem; text-decoration: underline; cursor: pointer; }
+.comparison-entry { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin: 0 auto 32px; padding: 18px 20px; border: 1px solid var(--c-line); border-radius: 18px; background: var(--c-card); box-shadow: var(--shadow-flat); }
+.comparison-entry h3 { margin: 0; font-size: 1rem; }
+.comparison-entry p { margin: 6px 0 0; color: var(--c-muted); font-size: .86rem; }
+.comparison-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex: none; }
+.comparison-actions .btn-pill:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+.comparison-selection { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.comparison-selection button { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-bg-soft); color: var(--c-primary-deep); font: inherit; font-size: .82rem; cursor: pointer; }
+.comparison-select { position: relative; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; min-height: 40px; margin: 24px auto 0; padding: 8px 14px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-muted); box-shadow: var(--shadow-flat); font-size: .84rem; font-weight: 700; cursor: pointer; }
+.comparison-select.selected { background: var(--c-bg-soft); color: var(--c-primary-deep); border-color: var(--c-primary); }
+.comparison-select.unavailable { opacity: .55; cursor: not-allowed; }
+.comparison-select input { width: 18px; height: 18px; margin: 0; accent-color: var(--c-primary-deep); cursor: inherit; }
+.comparison-select:focus-within, .comparison-selection button:focus-visible, .comparison-actions button:focus-visible { outline: 3px solid var(--c-primary-deep); outline-offset: 4px; }
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 40px 32px; padding-top: 12px; }
 .wall-item { position: relative; }
 .work-select { position: absolute; z-index: 4; top: 22px; left: 22px; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); box-shadow: 0 2px 8px #44303b55; font-size: .76rem; font-weight: 800; cursor: pointer; }
@@ -406,6 +478,7 @@ onBeforeUnmount(() => {
 .wall-leave-to { opacity: 0; transform: scale(.9); }
 .wall-move { transition: transform .45s var(--spring); }
 @media (max-width: 640px) {
+  .comparison-entry { align-items: flex-start; flex-direction: column; padding: 14px 16px; }
   .contact-sheet-entry { align-items: flex-start; flex-direction: column; margin: -22px auto 24px; padding: 14px 16px; }
   .contact-sheet-actions { flex-wrap: wrap; }
   .work-select { top: 20px; left: 20px; }

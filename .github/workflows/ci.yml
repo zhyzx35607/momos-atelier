@@ -37,6 +37,7 @@ jobs:
       - run: npm run smoke:gallery-keyboard-browse
       - run: npm run smoke:gallery-orientation-filter
       - run: npm run smoke:gallery-favorites
+      - run: node scripts/smoke_gallery_compare.mjs
       - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
       - run: node scripts/smoke_gallery_portfolio_export.mjs
       - run: npm run smoke:client-feedback
