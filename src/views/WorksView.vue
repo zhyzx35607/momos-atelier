@@ -8,6 +8,7 @@ import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfo
 import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
 import { works, workCategories, localizedWork } from '../data/works.js'
 import { filterWorks, workOrientations } from '../lib/gallery.js'
+import { isFavorite, toggleFavorite } from '../lib/favorites.js'
 import { readLocalArtwork } from '../lib/localArtwork.js'
 import { tr, locale as activeLocale } from '../i18n.js'
 
@@ -317,6 +318,17 @@ onBeforeUnmount(() => {
           <input data-testid="original-work-select" type="checkbox" :checked="selectedOriginalArtworks.some(item => item.id === work.id)" :aria-label="`勾选${localizedWork(work, locale).title}下载原始 SVG 或导出作品集网页`" @change="toggleOriginalArtwork(work, $event)" />
           <span>原图</span>
         </label>
+        <button
+          v-if="!work.imageUrl"
+          class="favorite-toggle"
+          type="button"
+          data-testid="favorite-toggle"
+          :aria-pressed="isFavorite(work.id)"
+          :aria-label="isFavorite(work.id) ? tr(`取消收藏${localizedWork(work, locale).title}`, `Remove ${localizedWork(work, locale).title} from favorites`, `「${localizedWork(work, locale).title}」のお気に入りを解除`) : tr(`收藏${localizedWork(work, locale).title}`, `Add ${localizedWork(work, locale).title} to favorites`, `「${localizedWork(work, locale).title}」をお気に入りに追加`)"
+          @click="toggleFavorite(work.id)"
+        >
+          {{ isFavorite(work.id) ? tr('♥ 已收藏', '♥ Saved', '♥ お気に入り') : tr('♡ 收藏', '♡ Save', '♡ お気に入り') }}
+        </button>
         <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
                       :tape-color="TAPES[index % TAPES.length]" @select="openWork"
         />
@@ -369,6 +381,8 @@ onBeforeUnmount(() => {
 .original-work-select { position: absolute; z-index: 4; top: 56px; right: 10px; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); box-shadow: var(--shadow-flat); font-size: .76rem; font-weight: 800; cursor: pointer; }
 .original-work-select.selected { background: var(--c-primary); color: #fff; }
 .original-work-select input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-primary-deep); }
+.favorite-toggle { position: absolute; z-index: 4; top: 64px; left: 22px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-primary-deep); box-shadow: 0 2px 8px #44303b55; font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
+.favorite-toggle[aria-pressed="true"] { background: var(--c-primary); color: #fff; }
 .preview-select input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-primary-deep); }
 .filter-chip { padding: 8px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; background: var(--c-card); color: var(--c-muted); box-shadow: var(--shadow-flat); cursor: pointer; transition: all .25s var(--spring); }
 .filter-chip:hover { transform: translateY(-2px); color: var(--c-primary-deep); }
@@ -395,6 +409,7 @@ onBeforeUnmount(() => {
   .contact-sheet-entry { align-items: flex-start; flex-direction: column; margin: -22px auto 24px; padding: 14px 16px; }
   .contact-sheet-actions { flex-wrap: wrap; }
   .work-select { top: 20px; left: 20px; }
+  .favorite-toggle { left: 20px; }
   .original-work-select { top: 56px; right: 8px; }
   .wall-item:nth-child(even) { transform: none; }
   .wall { gap: 30px 20px; }

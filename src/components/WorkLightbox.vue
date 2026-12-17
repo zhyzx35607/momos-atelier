@@ -6,6 +6,7 @@ import { disposeArtworkImage, loadArtworkImage } from '../features/artwork-expor
 import { works, localizedWork } from '../data/works.js'
 import { tr, locale as activeLocale } from '../i18n.js'
 import { clampComparison, clampPan, extractPalette, relatedWorks } from '../lib/gallery.js'
+import { isFavorite, toggleFavorite } from '../lib/favorites.js'
 
 const props = defineProps({
   work: { type: Object, required: true },
@@ -30,6 +31,7 @@ const locale = computed(() => activeLocale.value)
 const workText = computed(() => localizedWork(props.work, locale.value))
 const related = computed(() => relatedWorks(props.collection, props.work).map((work) => localizedWork(work, locale.value)))
 const palette = computed(() => [...new Set([...extracted.value, ...props.work.palette])].slice(0, 5))
+const workIsFavorite = computed(() => isFavorite(props.work.id))
 const transform = computed(() => `translate(${x.value}px, ${y.value}px) scale(${zoom.value})`)
 let gesture
 let extraction = 0
@@ -135,6 +137,17 @@ async function copy(hex) {
           <h2 id="lightbox-title">{{ workText.title }}</h2>
         </div>
         <div class="lightbox-actions" :aria-label="tr('作品浏览操作', 'Artwork browsing controls', '作品の閲覧操作')">
+          <button
+            v-if="!work.imageUrl"
+            class="favorite-button"
+            type="button"
+            data-testid="favorite-toggle"
+            :aria-pressed="workIsFavorite"
+            :aria-label="workIsFavorite ? tr(`取消收藏${workText.title}`, `Remove ${workText.title} from favorites`, `「${workText.title}」のお気に入りを解除`) : tr(`收藏${workText.title}`, `Add ${workText.title} to favorites`, `「${workText.title}」をお気に入りに追加`)"
+            @click="toggleFavorite(work.id)"
+          >
+            {{ workIsFavorite ? tr('♥ 已收藏', '♥ Saved', '♥ お気に入り') : tr('♡ 收藏', '♡ Save', '♡ お気に入り') }}
+          </button>
           <button class="browse-button" type="button" data-testid="work-previous" :disabled="!canPrevious" :aria-label="tr('上一张作品', 'Previous artwork', '前の作品')" @click="emit('previous')">←</button>
           <span class="work-position" data-testid="work-position" aria-live="polite">{{ position }} / {{ total }} · {{ tr('← / → 切换', '← / → to browse', '← / → で移動') }}</span>
           <button class="browse-button" type="button" data-testid="work-next" :disabled="!canNext" :aria-label="tr('下一张作品', 'Next artwork', '次の作品')" @click="emit('next')">→</button>
@@ -240,6 +253,8 @@ async function copy(hex) {
 .lightbox-kicker { color: var(--c-muted); font-size: .82rem; }
 .close-button { border-radius: 50%; background: var(--c-bg-soft); width: 44px; height: 44px; font-size: 1.6rem; flex: none; }
 .lightbox-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.favorite-button { min-height: 40px; padding: 7px 12px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-bg-soft); color: var(--c-primary-deep); font: inherit; font-weight: 800; cursor: pointer; }
+.favorite-button[aria-pressed="true"] { background: var(--c-primary); color: #fff; }
 .browse-button { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--c-bg-soft); color: var(--c-text); font-size: 1.25rem; }
 .browse-button:disabled { opacity: .4; cursor: not-allowed; }
 .work-position { min-width: 142px; color: var(--c-muted); font-size: .78rem; text-align: center; }
@@ -270,7 +285,7 @@ async function copy(hex) {
 .related-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 690px) {
   .lightbox-header { align-items: flex-start; flex-direction: column; }
-  .lightbox-actions { width: 100%; justify-content: flex-end; }
+  .lightbox-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
   .work-position { flex: 1; text-align: end; }
   .lightbox-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }

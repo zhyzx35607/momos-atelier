@@ -93,7 +93,7 @@ try {
   await expect(page.getByRole('heading', { name: '作品集' })).toBeVisible()
   await expect(page.locator('.wall-item')).toHaveCount(16)
 
-  await page.locator('.wall-item').first().getByRole('button').click()
+  await page.locator('.wall-item').first().getByRole('button', { name: /打开作品详情/ }).click()
   const lightbox = page.getByTestId('work-lightbox')
   const title = lightbox.locator('#lightbox-title')
   await expect(lightbox).toBeVisible()
