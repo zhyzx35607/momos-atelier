@@ -19,7 +19,7 @@ export default defineConfig({
     { name: 'mobile-chromium', use: { ...devices['iPhone 13'], browserName: 'chromium', launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] } } },
   ],
   webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${testPort} --strictPort --bypass-lock`,
+    command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${testPort} --strictPort`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 60_000,

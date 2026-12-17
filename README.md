@@ -9,7 +9,7 @@
 - **作品并排比较**：从作品集中选择两幅作品，在同一视图中核对画面、标题与原图尺寸；横竖图保持各自比例，返回作品集后保留当前分类、方向筛选与收藏状态。
 - **作品收藏**：在作品卡片或全屏作品详情中收藏、取消收藏；打开“收藏夹”集中浏览已收藏的作品，可逐件移除，也可清空全部收藏。收藏记录保存在当前浏览器中，刷新页面后仍会保留。
 - **离线 HTML 作品集**：从作品集中选择作品并导出独立 HTML 文件。作品图片会直接嵌入文件，同时保留标题和已有说明；下载后可离线打开或直接分享，无需启动画室或安装额外软件。
-- **作品集原图批量下载**：在作品集勾选多张作品的“原图”复选框，即可下载包含原始 SVG 的 ZIP；压缩包中的文件名保留作品辨识信息。未选作品或原图不可读取时，页面会反馈相应原因。
+- **作品集原图批量下载**：在“作品集”勾选多张作品卡片上的“原图”，点击“下载所选原图 ZIP”即可下载原始 SVG；切换分类会保留选择，也可清除全部选择。未选择时会提示先勾选，页面还会显示打包进度、下载结果或无法读取原图等错误。
 - **可打印选图册**：从作品列表或委托项目挑选多张作品，拖动调整次序，为每张作品填写标题与备注。可选每页四张或九张、完整显示或裁切铺满；项目名和可选署名会一起打印。预览后可用浏览器打印或另存为 PDF，原作品文件保持不变。
 - **委托与需求收集**：按委托类型配置客户问题，为具体委托生成可分享的填写页面；客户提交后，回答会显示在项目详情中，创作者还可保存仅供内部查看的备注。工作台也可查看客户资料和项目进度。
 - **分项报价单**：从委托详情打开报价编辑器，为基础费用和附加项目分别填写名称、数量与单价，设置折扣、定金和备注，并即时查看小计、总额与尾款。草稿保存在本机；生成的报价版本可预览、打印或另存为 PDF。客户通过方案确认页面确认后，委托卡片会持续显示已确认金额；后续修改并生成新版本不会覆盖原报价。
@@ -108,12 +108,12 @@ node scripts/smoke_gallery_compare.mjs
 
 ## 批量下载作品集原图
 
-在“作品集”页面勾选多张作品的“原图”复选框，点击“下载所选原图 ZIP”。切换分类会保留已选作品；点击“清除选择”可取消全部选择。压缩包包含所选作品的原始 SVG，不加水印、不缩放，文件名保留可辨识的作品信息，方便区分。若未选作品或原图文件不可读取，页面会反馈相应原因。
+在“作品集”页面勾选多张作品卡片上的“原图”，再点击“下载所选原图 ZIP”。所选作品会跨分类保留；点击“清除选择”可取消全部选择。压缩包包含所选作品未经缩放或加水印的原始 SVG，文件名保留可辨识的作品信息。未选作品时，页面会提示先勾选；打包时会显示进度，成功后提示已开始下载的原图数量，原图不可读取或打包失败时会说明原因。
 
-运行以下命令，在真实 Chromium 中勾选多幅作品并下载 ZIP，核对压缩包内的文件与原始 SVG 一致，同时检查空选下载时的反馈：
+运行以下命令，在真实 Chromium 中通过作品集页面勾选多幅作品并下载 ZIP，核对压缩包内容与原始 SVG 一致，同时检查空选择反馈：
 
 ```bash
-node scripts/smoke_gallery_selected_artworks_zip.mjs
+npm run smoke:gallery-download
 ```
 
 ## 保存手帐版本并比较文字差异
@@ -358,7 +358,7 @@ CHROMIUM_PATH=/path/to/chromium node scripts/smoke_gallery_ci_recovery.mjs
 node scripts/smoke_gallery_ci_recovery.mjs --output-dir .tmp/gallery-ci-recovery
 ```
 
-GitHub Actions 在 Node.js 22 上按以下顺序执行检查；`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
+GitHub Actions 在 Node.js 22 上执行以下检查；`npm run test:e2e` 会先构建并启动生产预览，再在 Chromium 中验证报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额等真实浏览器流程，避免开发服务器首次编译干扰测试。需求收集冒烟流程也会启动临时 API 和生产预览，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
 
 ```bash
 npm ci
@@ -381,7 +381,7 @@ npm run smoke:gallery-keyboard-browse
 npm run smoke:gallery-orientation-filter
 npm run smoke:gallery-favorites
 node scripts/smoke_gallery_compare.mjs
-node scripts/smoke_gallery_selected_artworks_zip.mjs
+npm run smoke:gallery-download
 node scripts/smoke_gallery_portfolio_export.mjs
 npm run smoke:client-feedback
 npm run smoke:commission-intake

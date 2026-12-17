@@ -17,7 +17,7 @@ const samples = [
 ]
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.log('用法：node scripts/smoke_gallery_selected_artworks_zip.mjs\n启动本地 Vite 和 Chromium，验证空选择提示、跨分类保留选择、清除选择、原图不可读反馈，以及真实 ZIP 下载中的原始 SVG。')
+  console.log('用法：npm run smoke:gallery-download\n启动本地 Vite 和 Chromium，验证空选择提示、跨分类保留选择、清除选择、原图不可读反馈，以及真实 ZIP 下载中的原始 SVG。')
   process.exit(0)
 }
 

@@ -93,7 +93,7 @@ jobs:
       - run: npm run smoke:gallery-orientation-filter
       - run: npm run smoke:gallery-favorites
       - run: node scripts/smoke_gallery_compare.mjs
-      - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
+      - run: npm run smoke:gallery-download
       - run: node scripts/smoke_gallery_portfolio_export.mjs
 
   delivery-smokes:
