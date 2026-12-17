@@ -19,6 +19,8 @@ const previewDialogOpen = ref(false)
 const locale = computed(() => activeLocale.value)
 const filtered = computed(() => filterWorks(works, active.value))
 const selected = computed(() => works.find((work) => work.id === selectedId.value) ?? null)
+const navigationWorks = computed(() => filtered.value.some((work) => work.id === selectedId.value) ? filtered.value : works)
+const selectedIndex = computed(() => navigationWorks.value.findIndex((work) => work.id === selectedId.value))
 const TAPES = ['#ffd1dc', '#c8b6e2', '#b8e6c8', '#a8d8ea', '#fdbcb4']
 const rotation = (i) => [-3, 2.5, -1.5, 3.5, -2.5, 2][i % 6]
 
@@ -37,6 +39,11 @@ function closeWork() {
 function selectRelated(id) {
   selectedId.value = id
   router.replace({ query: { ...route.query, work: id } })
+}
+function browseWork(direction) {
+  const nextIndex = selectedIndex.value + direction
+  if (nextIndex < 0 || nextIndex >= navigationWorks.value.length) return
+  selectRelated(navigationWorks.value[nextIndex].id)
 }
 function toggleContactSheetWork(id) {
   contactSheetIds.value = contactSheetIds.value.includes(id)
@@ -121,7 +128,19 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
     </TransitionGroup>
 
     <p class="tip" v-reveal>{{ tr('点开一幅画，看看它的颜色和小小的创作秘密。', 'Open a piece to explore its palette and little making secrets.', '作品を開いて、色と小さな制作の秘密をのぞいてみてください。') }}</p>
-    <WorkLightbox v-if="selected" :key="selected.id" :work="selected" @close="closeWork" @select="selectRelated" />
+    <WorkLightbox
+      v-if="selected"
+      :key="selected.id"
+      :work="selected"
+      :position="selectedIndex + 1"
+      :total="navigationWorks.length"
+      :can-previous="selectedIndex > 0"
+      :can-next="selectedIndex < navigationWorks.length - 1"
+      @close="closeWork"
+      @select="selectRelated"
+      @previous="browseWork(-1)"
+      @next="browseWork(1)"
+    />
     <WatermarkedPreviewDialog v-if="previewDialogOpen" :items="previewSelection" @close="previewDialogOpen = false" />
   </div>
 </template>
