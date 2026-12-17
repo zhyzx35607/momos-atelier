@@ -47,7 +47,8 @@ function reset() { tiltX.value = tiltY.value = 0 }
   >
     <span class="tape" aria-hidden="true"></span>
     <span class="photo">
-      <WorkArt :work-id="work.id" :palette="work.palette" :seed="work.id.length * 7 + rotate" />
+      <img v-if="work.imageUrl" :src="work.imageUrl" :alt="text.title" :width="work.width" :height="work.height" />
+      <WorkArt v-else :work-id="work.id" :palette="work.palette" :seed="work.id.length * 7 + rotate" />
     </span>
     <span class="caption">
       <span class="caption-row">
@@ -55,6 +56,7 @@ function reset() { tiltX.value = tiltY.value = 0 }
         <time>{{ work.date }}</time>
       </span>
       <span class="jp">{{ work.jp }}</span>
+      <span class="work-dimensions" :data-testid="`work-dimensions-${work.id}`">{{ tr('原图尺寸', 'Original size', '元のサイズ') }}：{{ work.width }} × {{ work.height }} px</span>
       <span class="desc">{{ text.desc }}</span>
       <span class="tags">
         <span v-for="tag in text.tags" :key="tag" class="chip">{{ tag }}</span>
@@ -89,11 +91,13 @@ function reset() { tiltX.value = tiltY.value = 0 }
 }
 .tape::after { content: ''; position: absolute; inset: 0; background-image: repeating-linear-gradient(45deg, #ffffff59 0 6px, transparent 6px 12px); }
 .photo { display: block; border-radius: 8px; overflow: hidden; aspect-ratio: 5 / 4; background: var(--c-bg-soft); }
+.photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .caption { display: block; padding: 14px 6px 0; }
 .caption-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .title { font-family: var(--font-heading-cn); font-size: 1.25rem; font-weight: 700; }
 .caption-row time { font-size: .75rem; color: var(--c-muted); white-space: nowrap; }
 .jp { display: block; font-size: .7rem; letter-spacing: .25em; color: var(--c-primary); margin: 2px 0 8px; }
+.work-dimensions { display: block; margin-bottom: 8px; font-size: .78rem; color: var(--c-muted); }
 .desc { display: block; min-height: 2.7em; font-size: .88rem; color: var(--c-muted); line-height: 1.6; margin-bottom: 10px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 </style>

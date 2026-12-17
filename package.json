@@ -31,6 +31,7 @@
     "smoke:watermarked-previews": "node scripts/smoke-watermarked-previews.mjs",
     "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",
     "smoke:gallery-keyboard-browse": "node scripts/smoke_gallery_keyboard_browse.mjs",
+    "smoke:gallery-orientation-filter": "node scripts/smoke_gallery_orientation_filter.mjs",
     "smoke:revision-pins": "npm run smoke:positioned-feedback"
   },
   "dependencies": {

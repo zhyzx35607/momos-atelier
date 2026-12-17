@@ -15,6 +15,7 @@ if (process.argv.some((argument) => argument === '--help' || argument === '-h'))
 }
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const viteCli = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url))
 const port = Number(process.env.IMAGE_FEEDBACK_PORT || 4191)
 const origin = `http://127.0.0.1:${port}`
 const appUrl = `${origin}/momos-atelier/`
@@ -28,20 +29,23 @@ const secondArtwork = await readFile(fileURLToPath(new URL('../public/artwork-po
 
 function startApp() {
   const server = spawn(process.execPath, [
-    'node_modules/vite/bin/vite.js',
+    viteCli,
     '--host', '127.0.0.1',
     '--port', String(port),
     '--strictPort',
   ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
+  let startupError
+  server.once('error', (error) => { startupError = error })
   server.stdout.setEncoding('utf8').on('data', (chunk) => { output += chunk })
   server.stderr.setEncoding('utf8').on('data', (chunk) => { output += chunk })
-  return { server, getOutput: () => output }
+  return { server, getOutput: () => output, getStartupError: () => startupError }
 }
 
-async function waitForApp(server, getOutput) {
+async function waitForApp(server, getOutput, getStartupError) {
   const deadline = Date.now() + 240_000
   while (Date.now() < deadline) {
+    if (getStartupError()) throw new Error(`Unable to start Vite from ${viteCli}: ${getStartupError().message}`)
     if (server.exitCode !== null) throw new Error(`Vite stopped before starting.\n${getOutput()}`)
     try {
       const response = await fetch(appUrl)
@@ -113,7 +117,7 @@ let serverProcess
 try {
   const app = startApp()
   serverProcess = app.server
-  await waitForApp(app.server, app.getOutput)
+  await waitForApp(app.server, app.getOutput, app.getStartupError)
 
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -236,7 +240,7 @@ try {
   await stopApp(serverProcess)
   const restartedApp = startApp()
   serverProcess = restartedApp.server
-  await waitForApp(restartedApp.server, restartedApp.getOutput)
+  await waitForApp(restartedApp.server, restartedApp.getOutput, restartedApp.getStartupError)
   await clientPage.goto(projectShareLink)
   await selectEnglish(clientPage)
   await expect(secondClientThread).toBeVisible()

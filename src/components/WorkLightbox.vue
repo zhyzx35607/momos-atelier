@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import WorkArt from './WorkArt.vue'
 import ArtworkPaletteEditor from '../features/artwork-palettes/ArtworkPaletteEditor.vue'
+import { disposeArtworkImage, loadArtworkImage } from '../features/artwork-export/image.js'
 import { works, localizedWork } from '../data/works.js'
 import { tr, locale as activeLocale } from '../i18n.js'
 import { clampComparison, clampPan, extractPalette, relatedWorks } from '../lib/gallery.js'
@@ -12,6 +13,7 @@ const props = defineProps({
   total: { type: Number, required: true },
   canPrevious: { type: Boolean, default: false },
   canNext: { type: Boolean, default: false },
+  collection: { type: Array, default: () => works },
 })
 const emit = defineEmits(['close', 'select', 'previous', 'next'])
 const dialog = ref(null)
@@ -26,7 +28,7 @@ const copyStatus = ref('')
 const paletteOpen = ref(false)
 const locale = computed(() => activeLocale.value)
 const workText = computed(() => localizedWork(props.work, locale.value))
-const related = computed(() => relatedWorks(works, props.work).map((work) => localizedWork(work, locale.value)))
+const related = computed(() => relatedWorks(props.collection, props.work).map((work) => localizedWork(work, locale.value)))
 const palette = computed(() => [...new Set([...extracted.value, ...props.work.palette])].slice(0, 5))
 const transform = computed(() => `translate(${x.value}px, ${y.value}px) scale(${zoom.value})`)
 let gesture
@@ -53,28 +55,27 @@ watch(() => props.work.id, async () => {
   extracted.value = []
   await nextTick()
   const svg = art.value?.querySelector('svg')
-  if (!svg) return
-  const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const image = new Image()
-  image.onload = () => {
-    try {
-      if (job !== extraction) return
-      const canvas = document.createElement('canvas')
-      canvas.width = 120
-      canvas.height = 96
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })
-      if (!ctx) return
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-      extracted.value = extractPalette(ctx.getImageData(0, 0, canvas.width, canvas.height).data)
-    } catch {
-      // The SVG source palette remains available when raster sampling is unsupported.
-    } finally {
-      URL.revokeObjectURL(url)
-    }
+  const imageUrl = props.work.imageUrl
+  if (!imageUrl && !svg) return
+  const url = imageUrl || URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' }))
+  let image
+  try {
+    image = await loadArtworkImage(url)
+    if (job !== extraction) return
+    const canvas = document.createElement('canvas')
+    const scale = 120 / Math.max(image.naturalWidth, image.naturalHeight)
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+    extracted.value = extractPalette(ctx.getImageData(0, 0, canvas.width, canvas.height).data)
+  } catch {
+    // The SVG source palette remains available when raster sampling is unsupported.
+  } finally {
+    disposeArtworkImage(image)
+    if (!imageUrl) URL.revokeObjectURL(url)
   }
-  image.onerror = () => URL.revokeObjectURL(url)
-  image.src = url
 }, { immediate: true })
 
 function pan(nextX, nextY) {
@@ -148,12 +149,15 @@ async function copy(hex) {
                @pointerdown="startPan" @pointermove="movePan" @pointerup="endPan" @pointercancel="endPan" @lostpointercapture="endPan" @keydown="keyboardPan"
           >
             <div class="preview-layer" :style="{ transform }">
-              <div ref="art" class="art"><WorkArt :work-id="work.id" :palette="work.palette" /></div>
-              <div class="art" :style="{ clipPath: `inset(0 ${100 - comparison}% 0 0)` }"><WorkArt :work-id="work.id" :palette="work.palette" sketch /></div>
+              <div ref="art" class="art">
+                <img v-if="work.imageUrl" :src="work.imageUrl" :alt="workText.title" :width="work.width" :height="work.height" />
+                <WorkArt v-else :work-id="work.id" :palette="work.palette" />
+              </div>
+              <div v-if="!work.imageUrl" class="art" :style="{ clipPath: `inset(0 ${100 - comparison}% 0 0)` }"><WorkArt :work-id="work.id" :palette="work.palette" sketch /></div>
             </div>
-            <span class="divider" :style="{ left: `${comparison}%` }" aria-hidden="true"><span>↔</span></span>
+            <span v-if="!work.imageUrl" class="divider" :style="{ left: `${comparison}%` }" aria-hidden="true"><span>↔</span></span>
           </div>
-          <div class="control compare-control">
+          <div v-if="!work.imageUrl" class="control compare-control">
             <label for="compare-art">{{ tr('线稿', 'Sketch', '線画') }}</label>
             <input id="compare-art" type="range" min="0" max="100" :value="comparison" data-testid="compare-slider"
                    :aria-label="tr('线稿与成稿对比', 'Compare sketch and finished art', '線画と完成画を比較')" @input="comparison = clampComparison($event.target.value)"
@@ -172,6 +176,8 @@ async function copy(hex) {
           <dl>
             <dt>{{ tr('创作工具', 'Tools', '制作ツール') }}</dt>
             <dd>{{ workText.tools }}</dd>
+            <dt>{{ tr('原图尺寸', 'Original dimensions', '元画像のサイズ') }}</dt>
+            <dd data-testid="work-detail-dimensions">{{ work.width }} × {{ work.height }} px</dd>
           </dl>
           <h3>{{ tr('作品调色盘', 'Artwork palette', '作品のパレット') }}</h3>
           <div class="swatches">
@@ -182,14 +188,14 @@ async function copy(hex) {
             </button>
           </div>
           <p class="copy-status" role="status">{{ copyStatus }}</p>
-          <button class="btn-pill palette-action" type="button" data-testid="open-artwork-colors" @click="paletteOpen = true">
+          <button v-if="!work.imageUrl" class="btn-pill palette-action" type="button" data-testid="open-artwork-colors" @click="paletteOpen = true">
             {{ tr('颜色', 'Colors', 'カラー') }}
           </button>
         </div>
       </div>
 
       <ArtworkPaletteEditor
-        v-if="paletteOpen"
+        v-if="paletteOpen && !work.imageUrl"
         :project-id="work.id"
         :project-name="workText.title"
         :source-element="art"
@@ -200,7 +206,10 @@ async function copy(hex) {
         <h3>{{ tr('还可以看看', 'You might also like', 'こちらもおすすめ') }}</h3>
         <div class="related-grid">
           <button v-for="item in related" :key="item.id" type="button" @click="emit('select', item.id)">
-            <span class="related-art"><WorkArt :work-id="item.id" :palette="item.palette" /></span>
+            <span class="related-art">
+              <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.title" :width="item.width" :height="item.height" />
+              <WorkArt v-else :work-id="item.id" :palette="item.palette" />
+            </span>
             {{ item.title }}
           </button>
         </div>
@@ -239,6 +248,7 @@ async function copy(hex) {
 .preview.can-pan { cursor: grab; touch-action: none; }
 .preview.can-pan:active { cursor: grabbing; }
 .preview-layer, .art { position: absolute; inset: 0; pointer-events: none; }
+.art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .divider { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 3px #4a4458; pointer-events: none; }
 .divider span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff; color: #4a4458; border-radius: 50%; box-shadow: 0 2px 12px #4a445850; padding: 2px 7px; }
 .control { display: flex; gap: 9px; align-items: center; min-height: 40px; font-size: .85rem; }
@@ -257,6 +267,7 @@ async function copy(hex) {
 .related-grid button { border-radius: 14px; background: var(--c-bg-soft); padding: 5px 5px 8px; font-size: .85rem; overflow-wrap: anywhere; }
 .related-art { display: block; overflow: hidden; aspect-ratio: 5 / 4; max-height: 100px; margin-bottom: 4px; border-radius: 10px; }
 .related-art :deep(svg) { width: 100%; height: 100%; }
+.related-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 690px) {
   .lightbox-header { align-items: flex-start; flex-direction: column; }
   .lightbox-actions { width: 100%; justify-content: flex-end; }
