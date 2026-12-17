@@ -226,7 +226,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 
 ## 制作可打印选图册
 
-在导航栏的“作品集”页面勾选要给客户挑选的作品，点击“制作选图册”；也可以在“委托工作台”的项目卡片点击“制作选图册”，自动带入项目名称。进入后可在“选择作品”中勾选画室作品或《月下游园》原创示例，也可通过“添加本地图片”补充作品。示例插画可在[月下游园（SVG）](public/contact-sheet-example.svg)查看。拖动预览卡片或使用标题旁的上下箭头调整顺序，编辑选图册标题、作品标题与备注，并填写可选的创作者署名。可选择每页四张或九张，以及“完整显示”或“裁切铺满”。预览中的编号会按排序连续排列，并跨页延续。确认后点击“打印 / 另存为 PDF”，在浏览器对话框中选择打印机或“另存为 PDF”。选图册只读取原图，不会修改或覆盖作品文件。
+在导航栏的“作品集”页面勾选要给客户挑选的作品，点击“制作选图册”；也可以在“委托工作台”的项目卡片点击“制作选图册”，自动带入项目名称。首次从项目进入时，项目初稿和已标记为交付的素材会自动选中；其他项目素材及作品集作品可在“选择作品”中继续勾选。进入后也可勾选《月下游园》原创示例，或通过“添加本地图片”补充作品。示例插画可在[月下游园（SVG）](public/contact-sheet-example.svg)查看。拖动预览卡片或使用标题旁的上下箭头调整顺序，编辑选图册标题、作品标题与备注，并填写可选的创作者署名。可选择每页四张或九张，以及“完整显示”或“裁切铺满”。预览中的编号会按排序连续排列，并跨页延续。确认后点击“打印 / 另存为 PDF”，在浏览器对话框中选择打印机或“另存为 PDF”。选图册只读取原图，不会修改或覆盖作品文件。
 
 更多操作说明见[选图册使用帮助](docs/contact-sheets.md)。
 
@@ -298,6 +298,7 @@ node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
 npm run smoke:contact-sheets
 node scripts/smoke-artwork-palettes.mjs
+node scripts/smoke_draft_word_goal.mjs
 npm run smoke:image-feedback
 npm run smoke:delivery-gallery
 npm run smoke:client-proof-gallery
