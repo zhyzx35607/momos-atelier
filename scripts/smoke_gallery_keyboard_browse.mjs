@@ -75,6 +75,8 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   const page = await context.newPage()
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({ status: 200, body: '' }))
   const runtimeErrors = []
   const serverErrors = []
   page.on('pageerror', error => runtimeErrors.push(error.message))
@@ -84,7 +86,7 @@ try {
   page.on('response', response => {
     if (response.status() >= 500) serverErrors.push(`${response.status()} ${response.url()}`)
   })
-  await page.goto(appUrl)
+  await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
 
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '作品集', exact: true }).click()
   await page.waitForURL(/#\/works(?:\?|$)/)
@@ -95,6 +97,12 @@ try {
   const lightbox = page.getByTestId('work-lightbox')
   const title = lightbox.locator('#lightbox-title')
   await expect(lightbox).toBeVisible()
+  const bounds = await lightbox.boundingBox()
+  assert.deepEqual(
+    { x: bounds.x, y: bounds.y, width: Math.round(bounds.width), height: Math.round(bounds.height) },
+    { x: 0, y: 0, ...page.viewportSize() },
+    'The artwork preview should fill the browser viewport',
+  )
   await expect(title).toHaveText('樱花梦境')
   const position = lightbox.getByTestId('work-position')
   const previous = lightbox.getByTestId('work-previous')
