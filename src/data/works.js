@@ -37,6 +37,8 @@ export const workCategories = {
 
 export const works = source.map(([id, title, en, jp, date, category, palette, desc, enDesc, jpDesc]) => ({
   id, title, en, jp, date, category, palette, desc, enDesc, jpDesc, tools: tools[category],
+  width: 300,
+  height: 240,
   tags: ['原创', workCategories[category][0]],
 }))
 
@@ -47,6 +49,6 @@ export function localizedWork(work, locale = 'zh-CN') {
     title: [work.title, work.en, work.jp][index],
     desc: [work.desc, work.enDesc, work.jpDesc][index],
     tools: work.tools[index],
-    tags: [['原创', 'Original', 'オリジナル'][index], workCategories[work.category][index]],
+    tags: [(work.imageUrl ? ['本地图片', 'Local image', 'ローカル画像'] : ['原创', 'Original', 'オリジナル'])[index], workCategories[work.category][index]],
   }
 }

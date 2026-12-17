@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PolaroidCard from '../components/PolaroidCard.vue'
 import WorkLightbox from '../components/WorkLightbox.vue'
@@ -7,13 +7,20 @@ import WatermarkedPreviewDialog from '../features/watermarked-previews/Watermark
 import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfolioHtml.js'
 import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
 import { works, workCategories, localizedWork } from '../data/works.js'
-import { filterWorks } from '../lib/gallery.js'
+import { filterWorks, workOrientations } from '../lib/gallery.js'
+import { readLocalArtwork } from '../lib/localArtwork.js'
 import { tr, locale as activeLocale } from '../i18n.js'
 
 const route = useRoute()
 const router = useRouter()
 const filters = Object.keys(workCategories)
 const active = ref('all')
+const orientation = ref('all')
+const localWorks = ref([])
+const localUploadCategory = ref('daily')
+const localUploadBusy = ref(false)
+const localUploadFeedback = ref('')
+const localUploadError = ref('')
 const selectedId = ref(null)
 const contactSheetIds = ref([])
 const previewSelection = ref([])
@@ -22,16 +29,45 @@ const selectedArtworkFeedback = ref('')
 const selectedArtworkError = ref('')
 const previewDialogOpen = ref(false)
 const locale = computed(() => activeLocale.value)
-const filtered = computed(() => filterWorks(works, active.value))
-const selected = computed(() => works.find((work) => work.id === selectedId.value) ?? null)
-const navigationWorks = computed(() => filtered.value.some((work) => work.id === selectedId.value) ? filtered.value : works)
+const allWorks = computed(() => [...works, ...localWorks.value])
+const filtered = computed(() => filterWorks(allWorks.value, active.value, orientation.value))
+const selected = computed(() => allWorks.value.find((work) => work.id === selectedId.value) ?? null)
+const navigationWorks = computed(() => filtered.value.some((work) => work.id === selectedId.value) ? filtered.value : allWorks.value)
 const selectedIndex = computed(() => navigationWorks.value.findIndex((work) => work.id === selectedId.value))
 const TAPES = ['#ffd1dc', '#c8b6e2', '#b8e6c8', '#a8d8ea', '#fdbcb4']
 const rotation = (i) => [-3, 2.5, -1.5, 3.5, -2.5, 2][i % 6]
+let localWorkSequence = 0
+let disposed = false
+
+async function importLocalArtworks(event) {
+  const files = Array.from(event.target.files ?? [])
+  event.target.value = ''
+  if (!files.length) return
+  localUploadBusy.value = true
+  localUploadError.value = ''
+  localUploadFeedback.value = '正在读取图片真实尺寸…'
+  const category = localUploadCategory.value
+  const results = await Promise.allSettled(files.map((file) =>
+    readLocalArtwork(file, category, `local-artwork-${++localWorkSequence}`)))
+  const imported = results.filter((result) => result.status === 'fulfilled').map((result) => result.value)
+  if (disposed) {
+    imported.forEach((work) => URL.revokeObjectURL(work.imageUrl))
+    return
+  }
+  localWorks.value = [...localWorks.value, ...imported]
+  localUploadBusy.value = false
+  localUploadFeedback.value = imported.length ? `已添加 ${imported.length} 幅本地图片，尺寸来自图片的实际宽高。` : ''
+  localUploadError.value = results.filter((result) => result.status === 'rejected').map((result) => result.reason.message).join(' ')
+}
+
+function resetFilters() {
+  active.value = 'all'
+  orientation.value = 'all'
+}
 
 function syncFromRoute() {
   const id = typeof route.query.work === 'string' ? route.query.work : null
-  selectedId.value = works.some((work) => work.id === id) ? id : null
+  selectedId.value = allWorks.value.some((work) => work.id === id) ? id : null
 }
 function openWork(id) {
   router.replace({ query: { ...route.query, work: id } })
@@ -62,6 +98,12 @@ function openContactSheet() {
 function togglePreviewWork(work, event) {
   if (!event.target.checked) {
     previewSelection.value = previewSelection.value.filter((item) => item.id !== work.id)
+    return
+  }
+  if (work.imageUrl) {
+    previewSelection.value = [...previewSelection.value.filter((item) => item.id !== work.id), {
+      id: work.id, name: work.fileName, dataUrl: work.imageUrl,
+    }]
     return
   }
   const svg = document.querySelector(`[data-testid="work-card-${work.id}"] svg`)
@@ -169,6 +211,10 @@ function downloadSelectedArtworkPortfolio() {
 }
 
 watch(() => route.query.work, syncFromRoute, { immediate: true })
+onBeforeUnmount(() => {
+  disposed = true
+  localWorks.value.forEach((work) => URL.revokeObjectURL(work.imageUrl))
+})
 </script>
 
 <template>
@@ -188,6 +234,31 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
         >
           {{ workCategories[filter][({ 'en-US': 1, 'ja-JP': 2 }[locale] ?? 0)] }}
         </button>
+      </div>
+      <div class="filter-bar orientation-filters" :aria-label="tr('作品方向', 'Artwork orientation', '作品の向き')" role="group">
+        <button v-for="(labels, key) in workOrientations" :key="key" type="button" class="filter-chip"
+                :class="{ active: orientation === key }" :aria-pressed="orientation === key"
+                :data-testid="`orientation-${key}`" @click="orientation = key"
+        >
+          {{ labels[({ 'en-US': 1, 'ja-JP': 2 }[locale] ?? 0)] }}
+        </button>
+      </div>
+      <div class="local-artwork-import">
+        <label>
+          <span>{{ tr('本地图片分类', 'Local image category', 'ローカル画像のカテゴリー') }}</span>
+          <select v-model="localUploadCategory" data-testid="gallery-local-category" :disabled="localUploadBusy">
+            <option v-for="category in filters.filter((filter) => filter !== 'all')" :key="category" :value="category">
+              {{ workCategories[category][({ 'en-US': 1, 'ja-JP': 2 }[locale] ?? 0)] }}
+            </option>
+          </select>
+        </label>
+        <label class="local-file-label">
+          <span>{{ tr('添加本地图片', 'Add local images', 'ローカル画像を追加') }}</span>
+          <input type="file" accept="image/*" multiple data-testid="gallery-local-files" :disabled="localUploadBusy" @change="importLocalArtworks" />
+        </label>
+        <p>{{ tr('读取图片真实尺寸，仅在当前页面本地预览；不会上传或修改原图，离开页面后清除。', 'Reads actual image dimensions for this page only. Nothing is uploaded or changed; previews are cleared when you leave.', '画像の実寸を読み取り、このページだけで表示します。送信・元画像の変更はせず、ページを離れると消去されます。') }}</p>
+        <p v-if="localUploadFeedback" role="status">{{ localUploadFeedback }}</p>
+        <p v-if="localUploadError" class="local-artwork-error" role="alert">{{ localUploadError }}</p>
       </div>
       <div class="preview-actions">
         <span>{{ previewSelection.length ? `已勾选 ${previewSelection.length} 幅作品` : '在作品卡片勾选要分享的预览图' }}</span>
@@ -227,9 +298,14 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
       </div>
     </section>
 
+    <div v-if="!filtered.length" class="empty-state" data-testid="gallery-empty-state" role="status">
+      <p>{{ tr('没有符合当前分类和方向的作品，请调整筛选条件。', 'No artwork matches this category and orientation. Try changing the filters.', 'このカテゴリーと向きに一致する作品はありません。条件を変更してください。') }}</p>
+      <button type="button" class="filter-chip" @click="resetFilters">{{ tr('重置筛选', 'Reset filters', '条件をリセット') }}</button>
+    </div>
+
     <TransitionGroup name="wall" tag="div" class="wall">
       <div v-for="(work, index) in filtered" :key="work.id" :data-testid="'work-card-' + work.id" class="wall-item" v-reveal="(index % 3) * 100">
-        <label class="work-select" :class="{ selected: contactSheetIds.includes(work.id) }">
+        <label v-if="!work.imageUrl" class="work-select" :class="{ selected: contactSheetIds.includes(work.id) }">
           <input type="checkbox" :checked="contactSheetIds.includes(work.id)" :aria-label="`将 ${localizedWork(work, locale).title} 加入选图册`" @change="toggleContactSheetWork(work.id)" />
           <span>选图</span>
         </label>
@@ -237,7 +313,7 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
           <input data-testid="preview-work-select" type="checkbox" :checked="previewSelection.some(item => item.id === work.id)" :aria-label="`勾选${work.title}导出预览图`" @change="togglePreviewWork(work, $event)" />
           <span>预览</span>
         </label>
-        <label class="original-work-select" :class="{ selected: selectedOriginalArtworks.some(item => item.id === work.id) }">
+        <label v-if="!work.imageUrl" class="original-work-select" :class="{ selected: selectedOriginalArtworks.some(item => item.id === work.id) }">
           <input data-testid="original-work-select" type="checkbox" :checked="selectedOriginalArtworks.some(item => item.id === work.id)" :aria-label="`勾选${localizedWork(work, locale).title}下载原始 SVG 或导出作品集网页`" @change="toggleOriginalArtwork(work, $event)" />
           <span>原图</span>
         </label>
@@ -252,6 +328,7 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
       v-if="selected"
       :key="selected.id"
       :work="selected"
+      :collection="allWorks"
       :position="selectedIndex + 1"
       :total="navigationWorks.length"
       :can-previous="selectedIndex > 0"
@@ -271,6 +348,14 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
 .works-actions { display: grid; gap: 12px; margin-bottom: 24px; }
 .filter-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 44px; }
 .works-actions .filter-bar { margin-bottom: 0; }
+.orientation-filters { padding-top: 6px; }
+.local-artwork-import { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin: 8px 0; padding: 14px; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-card); color: var(--c-muted); font-size: .84rem; }
+.local-artwork-import label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.local-artwork-import select, .local-artwork-import input { max-width: 100%; font: inherit; color: var(--c-text); }
+.local-artwork-import p { flex-basis: 100%; margin: 0; text-align: center; }
+.local-artwork-error { color: var(--c-primary-deep); }
+.empty-state { padding: 40px 20px; text-align: center; color: var(--c-muted); border: 1px dashed var(--c-line); border-radius: 18px; }
+.empty-state p { margin: 0 0 20px; }
 .preview-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; color: var(--c-muted); font-size: .84rem; }
 .original-artwork-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; color: var(--c-muted); font-size: .84rem; }
 .original-artwork-feedback, .original-artwork-error { margin: 0; text-align: center; font-size: .84rem; }

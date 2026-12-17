@@ -1,5 +1,25 @@
-export function filterWorks(works, category) {
-  return category === 'all' ? works : works.filter((work) => work.category === category)
+export const workOrientations = {
+  all: ['全部方向', 'All orientations', 'すべての向き'],
+  landscape: ['横向', 'Landscape', '横向き'],
+  portrait: ['纵向', 'Portrait', '縦向き'],
+  square: ['方形', 'Square', '正方形'],
+}
+
+export function getOrientation(width, height) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null
+  if (width === height) return 'square'
+  return width > height ? 'landscape' : 'portrait'
+}
+
+export function getWorkOrientation(work) {
+  return getOrientation(work?.width, work?.height)
+}
+
+export function filterWorks(works, category = 'all', orientation = 'all') {
+  if (category === 'all' && orientation === 'all') return works
+  return works.filter((work) =>
+    (category === 'all' || work.category === category)
+    && (orientation === 'all' || getWorkOrientation(work) === orientation))
 }
 
 export function relatedWorks(works, current, limit = 3) {
