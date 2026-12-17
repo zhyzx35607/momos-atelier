@@ -30,6 +30,7 @@ jobs:
       - run: npm run smoke:contact-sheets
       - run: node scripts/smoke-artwork-palettes.mjs
       - run: node scripts/smoke_draft_word_goal.mjs
+      - run: node scripts/smoke_draft_version_compare.mjs
       - run: npm run smoke:image-feedback
       - run: npm run smoke:delivery-gallery
       - run: npm run smoke:client-proof-gallery

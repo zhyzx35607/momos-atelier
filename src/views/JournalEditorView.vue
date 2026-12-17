@@ -9,6 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const title = ref('')
 const markdown = ref('')
+const markdownEditor = ref(null)
 const wordGoalInput = ref('')
 const status = ref('')
 const versionAId = ref('')
@@ -30,6 +31,23 @@ const savedVersions = computed(() => currentEntry.value?.versions ?? [])
 const versionA = computed(() => savedVersions.value.find(version => version.id === versionAId.value))
 const versionB = computed(() => savedVersions.value.find(version => version.id === versionBId.value))
 const versionDiff = computed(() => diffVersions(versionA.value, versionB.value))
+const versionDiffGroups = computed(() => [
+  {
+    type: 'rewritten',
+    label: tr('改写内容', 'Rewritten text', '書き換え'),
+    items: versionDiff.value.rewritten.map(item => ({ field: item.field, before: item.from, after: item.to })),
+  },
+  {
+    type: 'added',
+    label: tr('新增内容', 'Added text', '追加された内容'),
+    items: versionDiff.value.added.map(item => ({ field: item.field, before: null, after: item.text })),
+  },
+  {
+    type: 'deleted',
+    label: tr('删除内容', 'Deleted text', '削除された内容'),
+    items: versionDiff.value.deleted.map(item => ({ field: item.field, before: item.text, after: null })),
+  },
+].filter(group => group.items.length))
 const versionDiffMessage = computed(() => {
   if (savedVersions.value.length < 2) return tr('至少保存两个版本后，才能查看文字差异。', 'Save at least two versions to compare their text.', 'テキストを比較するには、2つ以上のバージョンを保存してください。')
   if (!versionA.value || !versionB.value) return tr('请选择两个已保存版本进行比较。', 'Select two saved versions to compare.', '比較する保存済みバージョンを2つ選んでください。')
@@ -42,6 +60,11 @@ function selectDefaultVersions(entry) {
   const versions = entry?.versions ?? []
   versionAId.value = versions[0]?.id ?? ''
   versionBId.value = versions[versions.length - 1]?.id ?? ''
+}
+
+function returnToEditor() {
+  markdownEditor.value?.focus()
+  markdownEditor.value?.scrollIntoView({ block: 'center' })
 }
 
 watch(() => route.params.id, id => {
@@ -89,7 +112,7 @@ const messages = computed(() => ({
       <div class="editor-panels">
         <div class="markdown-editor">
           <label for="journal-markdown">Markdown</label>
-          <textarea id="journal-markdown" v-model="markdown" data-testid="journal-markdown" required maxlength="100000" rows="16" placeholder="## ✦" aria-describedby="journal-word-count"></textarea>
+          <textarea id="journal-markdown" ref="markdownEditor" v-model="markdown" data-testid="journal-markdown" required maxlength="100000" rows="16" placeholder="## ✦" aria-describedby="journal-word-count"></textarea>
           <span id="journal-word-count" class="word-count" data-testid="journal-word-count" aria-live="polite" aria-atomic="true">{{ tr('当前字数', 'Current word count', '現在の文字数') }}：{{ currentWordCount }}</span>
         </div>
         <section>
@@ -120,16 +143,17 @@ const messages = computed(() => ({
         <div class="version-heading">
           <div>
             <h2 id="version-comparison-title">{{ tr('版本对比', 'Version comparison', 'バージョン比較') }}</h2>
-            <p>{{ tr('仅比较已保存版本；当前未保存的编辑不会纳入对比。', 'Only saved versions are compared; unsaved edits are not included.', '保存済みのバージョンのみ比較します。未保存の編集は含まれません。') }}</p>
+            <p>{{ tr('并排查看 B 相对 A 的文字差异片段；当前未保存的编辑不会纳入对比。', 'View changed text side by side, from A to B; unsaved edits are not included.', 'A から B へのテキストの変更箇所を並べて表示します。未保存の編集は含まれません。') }}</p>
           </div>
+          <button class="btn-pill ghost" type="button" data-testid="journal-return-editor" @click="returnToEditor">{{ tr('返回编辑器继续修改 ↑', 'Return to editing ↑', '編集に戻る ↑') }}</button>
         </div>
         <div class="version-selectors">
-          <label>{{ tr('版本 A', 'Version A', 'バージョン A') }}
+          <label>{{ tr('基准版本（A）', 'Base version (A)', '基準バージョン（A）') }}
             <select v-model="versionAId" data-testid="journal-version-a" :disabled="savedVersions.length < 2">
               <option v-for="version in savedVersions" :key="version.id" :value="version.id">{{ tr('第', 'Version ', '第') }}{{ version.number }}{{ tr('版 · ', ' · ', '版 · ') }}{{ version.date }}</option>
             </select>
           </label>
-          <label>{{ tr('版本 B', 'Version B', 'バージョン B') }}
+          <label>{{ tr('对比版本（B）', 'Compared version (B)', '比較バージョン（B）') }}
             <select v-model="versionBId" data-testid="journal-version-b" :disabled="savedVersions.length < 2">
               <option v-for="version in savedVersions" :key="version.id" :value="version.id">{{ tr('第', 'Version ', '第') }}{{ version.number }}{{ tr('版 · ', ' · ', '版 · ') }}{{ version.date }}</option>
             </select>
@@ -137,26 +161,22 @@ const messages = computed(() => ({
         </div>
         <p v-if="versionDiffMessage" class="version-diff-message" role="status" data-testid="journal-version-diff-message">{{ versionDiffMessage }}</p>
         <div v-else class="version-diff" data-testid="journal-version-diff">
-          <section v-if="versionDiff.rewritten.length" class="diff-group diff-rewritten">
-            <h3>{{ tr('改写内容', 'Rewritten text', '書き換え') }}</h3>
-            <article v-for="(item, index) in versionDiff.rewritten" :key="`rewrite-${index}`" class="diff-item">
+          <section v-for="group in versionDiffGroups" :key="group.type" class="diff-group" :class="`diff-${group.type}`">
+            <h3>{{ group.label }}</h3>
+            <article v-for="(item, index) in group.items" :key="index" class="diff-item">
               <strong>{{ item.field === 'title' ? tr('标题', 'Title', 'タイトル') : tr('正文', 'Body', '本文') }}</strong>
-              <div><span>{{ tr('A 版本', 'Version A', 'バージョン A') }}：</span><pre>{{ item.from || '（空行）' }}</pre></div>
-              <div><span>{{ tr('B 版本', 'Version B', 'バージョン B') }}：</span><pre>{{ item.to || '（空行）' }}</pre></div>
-            </article>
-          </section>
-          <section v-if="versionDiff.added.length" class="diff-group diff-added">
-            <h3>{{ tr('新增内容', 'Added text', '追加された内容') }}</h3>
-            <article v-for="(item, index) in versionDiff.added" :key="`added-${index}`" class="diff-item">
-              <strong>{{ item.field === 'title' ? tr('标题', 'Title', 'タイトル') : tr('正文', 'Body', '本文') }}</strong>
-              <pre>{{ item.text || '（空行）' }}</pre>
-            </article>
-          </section>
-          <section v-if="versionDiff.deleted.length" class="diff-group diff-deleted">
-            <h3>{{ tr('删除内容', 'Deleted text', '削除された内容') }}</h3>
-            <article v-for="(item, index) in versionDiff.deleted" :key="`deleted-${index}`" class="diff-item">
-              <strong>{{ item.field === 'title' ? tr('标题', 'Title', 'タイトル') : tr('正文', 'Body', '本文') }}</strong>
-              <pre>{{ item.text || '（空行）' }}</pre>
+              <div class="diff-columns">
+                <div class="diff-pane" :class="item.before === null ? 'diff-empty' : 'diff-before'" data-testid="journal-diff-before">
+                  <span>{{ tr('A · 第', 'A · Version ', 'A · 第') }}{{ versionA.number }}{{ tr('版', '', '版') }}{{ item.before === null ? '' : tr(' · − 原文', ' · − Before', ' · − 変更前') }}</span>
+                  <p v-if="item.before === null">{{ tr('无对应内容', 'No corresponding text', '対応する内容なし') }}</p>
+                  <pre v-else><del>{{ item.before || tr('（空行）', '(Blank line)', '（空行）') }}</del></pre>
+                </div>
+                <div class="diff-pane" :class="item.after === null ? 'diff-empty' : 'diff-after'" data-testid="journal-diff-after">
+                  <span>{{ tr('B · 第', 'B · Version ', 'B · 第') }}{{ versionB.number }}{{ tr('版', '', '版') }}{{ item.after === null ? '' : tr(' · + 新文', ' · + After', ' · + 変更後') }}</span>
+                  <p v-if="item.after === null">{{ tr('无对应内容', 'No corresponding text', '対応する内容なし') }}</p>
+                  <pre v-else><ins>{{ item.after || tr('（空行）', '(Blank line)', '（空行）') }}</ins></pre>
+                </div>
+              </div>
             </article>
           </section>
         </div>
@@ -185,6 +205,8 @@ const messages = computed(() => ({
 .markdown-body { background: var(--c-bg-soft); border-radius: 12px; padding: 1rem; min-height: 8rem; }
 .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .version-comparison { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--c-line); }
+.version-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .75rem; }
+.version-heading > div { flex: 1 1 20rem; }
 .version-heading h2 { margin: 0; font-size: 1.2rem; }
 .version-heading p, .version-diff-message { margin: .35rem 0 0; color: var(--c-muted); }
 .version-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
@@ -194,13 +216,20 @@ const messages = computed(() => ({
 .diff-group { display: grid; gap: .55rem; }
 .diff-group h3 { margin: 0; font-size: 1rem; }
 .diff-item { display: grid; gap: .45rem; padding: .8rem; border-radius: 12px; background: var(--c-bg-soft); }
-.diff-item > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; align-items: start; }
+.diff-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.diff-pane { min-width: 0; padding: .75rem; border-radius: 8px; border: 1px solid var(--c-line); }
+.diff-before { background: color-mix(in srgb, #a84141 12%, var(--c-bg)); border-color: #a84141; }
+.diff-after { background: color-mix(in srgb, #26784d 12%, var(--c-bg)); border-color: #26784d; }
+.diff-pane > span { display: block; margin-bottom: .5rem; font-weight: 800; }
+.diff-pane p { margin: 0; }
+.diff-empty { color: var(--c-muted); }
 .diff-item span, .diff-item strong { font-size: .82rem; }
 .diff-item pre { min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.diff-item del, .diff-item ins { text-decoration: none; }
 .diff-rewritten { --diff-color: #a67d17; }
 .diff-added { --diff-color: #26784d; }
 .diff-deleted { --diff-color: #a84141; }
 .diff-item { border-left: 4px solid var(--diff-color, var(--c-line)); }
-@media (max-width: 680px) { .editor-panels { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 680px) { .editor-panels, .diff-columns { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 520px) { .version-selectors { grid-template-columns: minmax(0,1fr); } }
 </style>
