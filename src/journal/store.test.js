@@ -123,6 +123,40 @@ describe('local journal storage', () => {
       { title: '手帐', markdown: '保留\n结束' },
     ).deleted).toEqual([{ field: 'body', text: '删除行' }])
   })
+  it('compares reloaded saved versions in either direction without changing history', () => {
+    const first = saveEntry({ title: 'First title', markdown: 'Anchor one\nRemoved line\nAnchor two\nOld text\nAnchor three' })
+    saveEntry({ id: first.id, title: 'Middle title', markdown: 'Intermediate text' })
+    saveEntry({ id: first.id, title: 'Latest title', markdown: 'Anchor one\nAnchor two\nNew text\nAnchor three\nAdded line' })
+    const storedBeforeComparison = localStorage.getItem(storageKey)
+    const restored = readEntries(localStorage)
+    const originalVersion = restored[0].versions[0]
+    const latestVersion = restored[0].versions[2]
+
+    expect(restored[0].versions.map(version => version.number)).toEqual([1, 2, 3])
+    expect(diffVersions(originalVersion, latestVersion)).toEqual({
+      rewritten: [
+        { field: 'title', from: 'First title', to: 'Latest title' },
+        { field: 'body', from: 'Old text', to: 'New text' },
+      ],
+      added: [{ field: 'body', text: 'Added line' }],
+      deleted: [{ field: 'body', text: 'Removed line' }],
+    })
+    expect(diffVersions(latestVersion, originalVersion)).toEqual({
+      rewritten: [
+        { field: 'title', from: 'Latest title', to: 'First title' },
+        { field: 'body', from: 'New text', to: 'Old text' },
+      ],
+      added: [{ field: 'body', text: 'Removed line' }],
+      deleted: [{ field: 'body', text: 'Added line' }],
+    })
+    expect(localStorage.getItem(storageKey)).toBe(storedBeforeComparison)
+    expect(readEntries(localStorage)).toEqual(restored)
+  })
+  it('returns no differences for the same saved version', () => {
+    const entry = saveEntry({ title: 'A day', markdown: 'Same text\n\nAnother paragraph' })
+
+    expect(diffVersions(entry.versions[0], entry.versions[0])).toEqual({ rewritten: [], added: [], deleted: [] })
+  })
   it.each(['not json', '{"bad":true}', '[{"id":"bad","title":"x"}]', '[null]'])('safely ignores malformed stored data', value => {
     localStorage.setItem(storageKey, value)
     expect(readEntries(localStorage)).toEqual([])
