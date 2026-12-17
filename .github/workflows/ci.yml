@@ -5,12 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  test-and-build:
+  quality:
+    timeout-minutes: 6
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,8 +24,52 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+
+  end-to-end:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --workers=1
+
+  commission-smokes:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke:commission-milestones
+      - run: npm run smoke:client-feedback
+      - run: npm run smoke:commission-intake
+      - run: npm run smoke:commission-invoices
+
+  artwork-smokes:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: node scripts/smoke-artwork-export.mjs
       - run: node scripts/smoke-watermarked-previews.mjs
@@ -31,24 +77,63 @@ jobs:
       - run: node scripts/smoke-artwork-palettes.mjs
       - run: node scripts/smoke_draft_word_goal.mjs
       - run: node scripts/smoke_draft_version_compare.mjs
-      - run: npm run smoke:image-feedback
-      - run: npm run smoke:delivery-gallery
-      - run: npm run smoke:client-proof-gallery
+
+  gallery-smokes:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: npm run smoke:gallery-keyboard-browse
       - run: npm run smoke:gallery-orientation-filter
       - run: npm run smoke:gallery-favorites
       - run: node scripts/smoke_gallery_compare.mjs
       - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
       - run: node scripts/smoke_gallery_portfolio_export.mjs
-      - run: npm run smoke:client-feedback
-      - run: npm run smoke:commission-intake
-      - run: npm run smoke:commission-invoices
-      - run: npm run test:e2e
-      - run: npm run build
+
+  delivery-smokes:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run smoke:image-feedback
+      - run: npm run smoke:delivery-gallery
+      - run: npm run smoke:client-proof-gallery
+
+  test-and-build:
+    if: always()
+    needs: [quality, end-to-end, commission-smokes, artwork-smokes, gallery-smokes, delivery-smokes]
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all CI jobs succeeded
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          END_TO_END_RESULT: ${{ needs.end-to-end.result }}
+          COMMISSION_SMOKES_RESULT: ${{ needs.commission-smokes.result }}
+          ARTWORK_SMOKES_RESULT: ${{ needs.artwork-smokes.result }}
+          GALLERY_SMOKES_RESULT: ${{ needs.gallery-smokes.result }}
+          DELIVERY_SMOKES_RESULT: ${{ needs.delivery-smokes.result }}
+        run: |
+          for result in "$QUALITY_RESULT" "$END_TO_END_RESULT" "$COMMISSION_SMOKES_RESULT" "$ARTWORK_SMOKES_RESULT" "$GALLERY_SMOKES_RESULT" "$DELIVERY_SMOKES_RESULT"; do
+            test "$result" = success
+          done
 
   deploy-pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test-and-build
+    timeout-minutes: 6
     runs-on: ubuntu-latest
     permissions:
       contents: read
