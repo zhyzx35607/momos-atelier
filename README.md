@@ -6,6 +6,7 @@
 
 - **作品集与手帐**：浏览插画作品和分类，点击作品可打开全屏预览，通过左右方向键或预览顶部的前后按钮切换作品，并比较线稿与成稿、缩放和平移画面；也可阅读画室文章，在手帐创作室设置正文目标字数、查看实时进度、保存文章版本并比较标题和正文的文字差异。支持白昼与梦境夜主题，并尊重系统的减少动态效果设置。
 - **作品方向与尺寸**：在作品集中按横向、纵向或方形筛选作品，可与作品分类组合使用；支持读取本地图片的真实尺寸，作品卡片和全屏预览显示原始宽高，便于选择适合版式的作品。
+- **作品并排比较**：从作品集中选择两幅作品，在同一视图中核对画面、标题与原图尺寸；横竖图保持各自比例，返回作品集后保留当前分类、方向筛选与收藏状态。
 - **作品收藏**：在作品卡片或全屏作品详情中收藏、取消收藏；打开“收藏夹”集中浏览已收藏的作品，可逐件移除，也可清空全部收藏。收藏记录保存在当前浏览器中，刷新页面后仍会保留。
 - **离线 HTML 作品集**：从作品集中选择作品并导出独立 HTML 文件。作品图片会直接嵌入文件，同时保留标题和已有说明；下载后可离线打开或直接分享，无需启动画室或安装额外软件。
 - **作品集原图批量下载**：在作品集勾选多张作品的“原图”复选框，即可下载包含原始 SVG 的 ZIP；压缩包中的文件名保留作品辨识信息。未选作品或原图不可读取时，页面会反馈相应原因。
@@ -70,6 +71,21 @@ node scripts/smoke_gallery_orientation_filter.mjs
 启动应用后进入“作品集”，点击任意作品卡片即可打开覆盖整个窗口的作品预览。预览顶部显示当前作品序号；使用左右方向键或前后按钮切换作品，列表到达开头或结尾时不会循环。拖动“线稿—成稿”滑块对比画面，使用缩放滑块将作品放大至 400%；放大后先点击预览画面使其获得焦点，再拖动画面或按上下方向键平移。预览下方的“还可以看看”也可切换到相关作品。点击右上角关闭按钮、按 `Esc`，或点击预览遮罩即可关闭并返回作品集。
 
 可运行 `npm run smoke:gallery-keyboard-browse`，启动本地应用并通过 Chromium 验证全屏预览、方向键切换、首尾边界和返回画廊流程。
+
+## 在作品集中并排比较两幅作品
+
+1. 进入“作品集”，使用作品卡片上的比较选项依次选中两幅不同作品。比较选择独立于“选图”“预览”和“原图”，不会改变选图册或导出内容。
+2. 每次最多比较两幅作品；选满两幅后，点击“比较所选作品”打开比较视图。若要更换其中一幅，先取消该作品的比较选择，再选择另一幅。切换作品分类或方向筛选时，已选作品仍会保留，可跨筛选结果选取比较对象。
+3. 在比较视图中查看两幅作品的画面、标题与原图尺寸。尺寸按“宽 × 高”显示，例如 `300 × 240 px`；不同尺寸和方向的图片各自保持原始比例，不会为了对齐而拉伸或裁切。
+4. 点击“退出比较”或按 `Escape` 回到作品集，当前分类、方向筛选与收藏状态保持不变。也可点击任一作品下方的“查看作品详情”，打开原有的全屏预览，继续查看单幅作品。
+
+比较只改变浏览方式，不会修改原作品或收藏记录。临时添加的本地图片也可参与比较，但仍只在当前页面有效，刷新或离开页面后会清除。此功能用于比较两幅独立作品；同一委托中修改前后版本的滑动对比和批注，请参阅“对比作品修改前后的版本”。
+
+运行以下命令，启动真实本地网页并通过 Chromium 检查两幅作品的选择、并排展示、原始尺寸及返回后的状态保留；也可使用 `npm run smoke:gallery-compare`：
+
+```bash
+node scripts/smoke_gallery_compare.mjs
+```
 
 ## 收藏与管理作品
 
@@ -289,6 +305,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 
 ```bash
 node scripts/smoke_gallery_orientation_filter.mjs # 作品方向筛选与原始尺寸信息
+node scripts/smoke_gallery_compare.mjs # 两幅作品并排比较、真实尺寸与返回后的状态保留
 node scripts/smoke_draft_version_compare.mjs # 手帐已保存版本对比、返回编辑与未保存内容保留
 npm run smoke:commission-builder  # 委托需求提交与工作台流程
 npm run smoke:commission-quotes   # 从委托需求编辑报价、预览、客户确认并刷新核对金额
@@ -362,6 +379,8 @@ npm run smoke:delivery-gallery
 npm run smoke:client-proof-gallery
 npm run smoke:gallery-keyboard-browse
 npm run smoke:gallery-orientation-filter
+npm run smoke:gallery-favorites
+node scripts/smoke_gallery_compare.mjs
 node scripts/smoke_gallery_selected_artworks_zip.mjs
 node scripts/smoke_gallery_portfolio_export.mjs
 npm run smoke:client-feedback
