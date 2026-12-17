@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PolaroidCard from '../components/PolaroidCard.vue'
 import WorkLightbox from '../components/WorkLightbox.vue'
 import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
+import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
 import { works, workCategories, localizedWork } from '../data/works.js'
 import { filterWorks } from '../lib/gallery.js'
 import { tr, locale as activeLocale } from '../i18n.js'
@@ -15,6 +16,9 @@ const active = ref('all')
 const selectedId = ref(null)
 const contactSheetIds = ref([])
 const previewSelection = ref([])
+const selectedOriginalArtworks = ref([])
+const originalZipFeedback = ref('')
+const originalZipError = ref('')
 const previewDialogOpen = ref(false)
 const locale = computed(() => activeLocale.value)
 const filtered = computed(() => filterWorks(works, active.value))
@@ -67,6 +71,65 @@ function togglePreviewWork(work, event) {
     { id: work.id, name: `${work.title}.svg`, dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(original)}` },
   ]
 }
+function toggleOriginalArtwork(work, event) {
+  originalZipFeedback.value = ''
+  originalZipError.value = ''
+  if (!event.target.checked) {
+    selectedOriginalArtworks.value = selectedOriginalArtworks.value.filter((item) => item.id !== work.id)
+    return
+  }
+
+  const svg = event.currentTarget.closest('.wall-item')?.querySelector('svg.work-art')
+  if (!svg) {
+    event.target.checked = false
+    originalZipError.value = `无法读取“${localizedWork(work, locale.value).title}”的原始 SVG，请重新尝试。`
+    return
+  }
+
+  try {
+    const serializedSvg = new XMLSerializer().serializeToString(svg)
+    if (!serializedSvg.trim()) throw new Error('Empty SVG')
+    selectedOriginalArtworks.value = [
+      ...selectedOriginalArtworks.value.filter((item) => item.id !== work.id),
+      { id: work.id, name: `${localizedWork(work, locale.value).title}.svg`, svg: serializedSvg },
+    ]
+  } catch {
+    event.target.checked = false
+    originalZipError.value = `无法读取“${localizedWork(work, locale.value).title}”的原始 SVG，请重新尝试。`
+  }
+}
+function clearOriginalArtworkSelection() {
+  selectedOriginalArtworks.value = []
+  originalZipFeedback.value = ''
+  originalZipError.value = ''
+}
+async function downloadSelectedOriginalArtworks() {
+  originalZipError.value = ''
+  if (!selectedOriginalArtworks.value.length) {
+    originalZipFeedback.value = '请先勾选至少一幅作品，再下载原图 ZIP。'
+    return
+  }
+
+  originalZipFeedback.value = '正在准备所选作品的原始 SVG ZIP…'
+  try {
+    const { blob, files } = await createSelectedArtworkZip(selectedOriginalArtworks.value)
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = '选中作品原图.zip'
+    try {
+      document.body.appendChild(link)
+      link.click()
+    } finally {
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
+    }
+    originalZipFeedback.value = `已开始下载 ${files.length} 个 SVG 原图。`
+  } catch (error) {
+    originalZipFeedback.value = ''
+    originalZipError.value = error instanceof Error ? error.message : '所选文件不可读或无法打包，请重新勾选作品后重试。'
+  }
+}
 
 watch(() => route.query.work, syncFromRoute, { immediate: true })
 </script>
@@ -94,6 +157,19 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
         <button class="preview-export-button" type="button" data-testid="works-preview-export" :disabled="!previewSelection.length" @click="previewDialogOpen = true">导出预览图 ZIP</button>
         <RouterLink class="project-files-link" data-testid="works-project-files" to="/commission-inbox">从现有项目选择作品 →</RouterLink>
       </div>
+      <div class="original-artwork-actions" role="group" aria-label="下载作品原图">
+        <span>已选 {{ selectedOriginalArtworks.length }} 幅原图</span>
+        <button class="preview-export-button" type="button" data-testid="selected-artworks-zip-download" aria-label="下载所选作品的原始 SVG ZIP" @click="downloadSelectedOriginalArtworks">
+          下载所选原图 ZIP
+        </button>
+        <button v-if="selectedOriginalArtworks.length" class="clear-selection" type="button" aria-label="清除原图选择" @click="clearOriginalArtworkSelection">
+          清除选择
+        </button>
+      </div>
+      <p class="original-artwork-feedback" role="status" aria-live="polite">
+        {{ originalZipFeedback || (selectedOriginalArtworks.length ? `已选择 ${selectedOriginalArtworks.length} 幅作品原图。` : '尚未选择作品，请勾选卡片上的“原图”选项。') }}
+      </p>
+      <p v-if="originalZipError" class="original-artwork-error" role="alert">{{ originalZipError }}</p>
     </div>
 
     <section class="contact-sheet-entry" aria-label="选图册">
@@ -120,6 +196,10 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
         <label class="preview-select">
           <input data-testid="preview-work-select" type="checkbox" :checked="previewSelection.some(item => item.id === work.id)" :aria-label="`勾选${work.title}导出预览图`" @change="togglePreviewWork(work, $event)" />
           <span>预览</span>
+        </label>
+        <label class="original-work-select" :class="{ selected: selectedOriginalArtworks.some(item => item.id === work.id) }">
+          <input data-testid="original-work-select" type="checkbox" :checked="selectedOriginalArtworks.some(item => item.id === work.id)" :aria-label="`勾选${localizedWork(work, locale).title}下载原始 SVG`" @change="toggleOriginalArtwork(work, $event)" />
+          <span>原图</span>
         </label>
         <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
                       :tape-color="TAPES[index % TAPES.length]" @select="openWork"
@@ -152,11 +232,18 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
 .filter-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 44px; }
 .works-actions .filter-bar { margin-bottom: 0; }
 .preview-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; color: var(--c-muted); font-size: .84rem; }
+.original-artwork-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; color: var(--c-muted); font-size: .84rem; }
+.original-artwork-feedback, .original-artwork-error { margin: 0; text-align: center; font-size: .84rem; }
+.original-artwork-feedback { color: var(--c-muted); }
+.original-artwork-error { color: var(--c-primary-deep); }
 .preview-export-button, .project-files-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; background: var(--c-primary); color: #fff; font: inherit; font-weight: 800; text-decoration: none; }
 .preview-export-button { cursor: pointer; }
 .preview-export-button:disabled { cursor: not-allowed; opacity: .52; }
 .project-files-link { background: var(--c-bg-soft); color: var(--c-primary-deep); }
 .preview-select { position: absolute; z-index: 4; top: 12px; right: 10px; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); box-shadow: var(--shadow-flat); font-size: .76rem; font-weight: 800; cursor: pointer; }
+.original-work-select { position: absolute; z-index: 4; top: 56px; right: 10px; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-text); box-shadow: var(--shadow-flat); font-size: .76rem; font-weight: 800; cursor: pointer; }
+.original-work-select.selected { background: var(--c-primary); color: #fff; }
+.original-work-select input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-primary-deep); }
 .preview-select input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-primary-deep); }
 .filter-chip { padding: 8px 20px; border-radius: 999px; font-weight: 700; font-size: .9rem; background: var(--c-card); color: var(--c-muted); box-shadow: var(--shadow-flat); cursor: pointer; transition: all .25s var(--spring); }
 .filter-chip:hover { transform: translateY(-2px); color: var(--c-primary-deep); }
@@ -183,6 +270,7 @@ watch(() => route.query.work, syncFromRoute, { immediate: true })
   .contact-sheet-entry { align-items: flex-start; flex-direction: column; margin: -22px auto 24px; padding: 14px 16px; }
   .contact-sheet-actions { flex-wrap: wrap; }
   .work-select { top: 20px; left: 20px; }
+  .original-work-select { top: 56px; right: 8px; }
   .wall-item:nth-child(even) { transform: none; }
   .wall { gap: 30px 20px; }
 }
