@@ -35,6 +35,7 @@ jobs:
       - run: npm run smoke:delivery-gallery
       - run: npm run smoke:client-proof-gallery
       - run: npm run smoke:gallery-keyboard-browse
+      - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
       - run: npm run smoke:client-feedback
       - run: npm run smoke:commission-intake
       - run: npm run smoke:commission-invoices
