@@ -5,6 +5,7 @@
 ## 功能亮点
 
 - **作品集与手帐**：浏览插画作品和分类，点击作品可打开全屏预览，通过左右方向键或预览顶部的前后按钮切换作品，并比较线稿与成稿、缩放和平移画面；也可阅读画室文章，在手帐创作室设置正文目标字数、查看实时进度、保存文章版本并比较标题和正文的文字差异。支持白昼与梦境夜主题，并尊重系统的减少动态效果设置。
+- **离线 HTML 作品集**：从作品集中选择作品并导出独立 HTML 文件。作品图片会直接嵌入文件，同时保留标题和已有说明；下载后可离线打开或直接分享，无需启动画室或安装额外软件。
 - **作品集原图批量下载**：在作品集勾选多张作品的“原图”复选框，即可下载包含原始 SVG 的 ZIP；压缩包中的文件名保留作品辨识信息。未选作品或原图不可读取时，页面会反馈相应原因。
 - **可打印选图册**：从作品列表或委托项目挑选多张作品，拖动调整次序，为每张作品填写标题与备注。可选每页四张或九张、完整显示或裁切铺满；项目名和可选署名会一起打印。预览后可用浏览器打印或另存为 PDF，原作品文件保持不变。
 - **委托与需求收集**：按委托类型配置客户问题，为具体委托生成可分享的填写页面；客户提交后，回答会显示在项目详情中，创作者还可保存仅供内部查看的备注。工作台也可查看客户资料和项目进度。
@@ -52,6 +53,14 @@ Linux 浏览器依赖安装可能需要 `sudo` 权限。端口占用、数据保
 启动应用后进入“作品集”，点击任意作品卡片即可打开覆盖整个窗口的作品预览。预览顶部显示当前作品序号；使用左右方向键或前后按钮切换作品，列表到达开头或结尾时不会循环。拖动“线稿—成稿”滑块对比画面，使用缩放滑块将作品放大至 400%；放大后先点击预览画面使其获得焦点，再拖动画面或按上下方向键平移。预览下方的“还可以看看”也可切换到相关作品。点击右上角关闭按钮、按 `Esc`，或点击预览遮罩即可关闭并返回作品集。
 
 可运行 `npm run smoke:gallery-keyboard-browse`，启动本地应用并通过 Chromium 验证全屏预览、方向键切换、首尾边界和返回画廊流程。
+
+## 导出离线 HTML 作品集
+
+在“作品集”页面勾选要分享作品的“原图”复选框，再点击“导出作品集网页”。这与原图 ZIP 共用同一组选中作品，切换分类也会保留选择。下载的文件名为 `选中作品集.html`；文件内包含所选作品的图片、标题和已有说明，图片素材直接嵌入 HTML，因此不需要同时发送图片文件。将该 HTML 文件保存到电脑后，可直接用浏览器打开；即使没有网络、没有启动画室，也无需安装画室或其他图库软件。分享时直接发送这个 HTML 文件即可，接收者用浏览器打开便能查看。导出不会更改现有作品文件。
+
+若没有勾选作品，页面会提示先选择要导出的作品；若某幅作品缺少可用图片，页面会提示对应作品无法导出。请检查选择后再试，必要时取消有问题的作品并重新导出。
+
+可运行 `node scripts/smoke_gallery_portfolio_export.mjs`，通过真实 Chromium 验证作品选择、网页下载及生成文件的离线图片、标题和说明。
 
 ## 批量下载作品集原图
 
@@ -317,9 +326,14 @@ node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
 npm run smoke:contact-sheets
 node scripts/smoke-artwork-palettes.mjs
+node scripts/smoke_draft_word_goal.mjs
+node scripts/smoke_draft_version_compare.mjs
 npm run smoke:image-feedback
 npm run smoke:delivery-gallery
 npm run smoke:client-proof-gallery
+npm run smoke:gallery-keyboard-browse
+node scripts/smoke_gallery_selected_artworks_zip.mjs
+node scripts/smoke_gallery_portfolio_export.mjs
 npm run smoke:client-feedback
 npm run smoke:commission-intake
 npm run smoke:commission-invoices
