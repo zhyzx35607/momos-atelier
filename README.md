@@ -314,17 +314,19 @@ sudo apt-get update && sudo apt-get install -y poppler-utils
 npm run smoke:contact-sheets
 ```
 
-脚本默认在系统临时目录下创建 `contact-sheet-smoke-*`，保存 Chromium 配置、临时文件和 PDF，并在结束时清理。也可设置 `TMPDIR` 指向已有的可写目录，用下面的命令直接运行。已有完整 Chromium 时，可通过 `CHROMIUM_PATH` 指定其可执行文件。
+脚本在系统临时目录中保存并清理 Chromium 配置和中间文件；五份 PDF、三张截图及 `results.json` 默认保留在 `.tmp/contact-sheet-smoke/`，可用 `CONTACT_SHEET_OUTPUT_DIR` 修改。也可设置 `TMPDIR` 指向已有的可写目录。已有完整 Chromium 时，可通过 `CHROMIUM_PATH` 指定其可执行文件。
 
 ```bash
 TMPDIR=/tmp node scripts/smoke_contact_sheets.mjs
 ```
 
-- 在 Chromium 中从作品集勾选两幅作品进入选图册，核对作品 SVG 预览，并添加和移除原创示例图及本地 SVG。
+- 在 Chromium 中从作品集勾选两幅作品进入选图册，编辑标题备注后返回画廊重新进入，核对同一草稿与两幅 SVG 预览被回读，并生成 PDF；不是把 PDF 反向导入画廊。另验证添加和移除原创示例图及本地 SVG。
 - 上传损坏的本地 PNG，检查提示一张图片无法读取，并确认已选作品仍可打印。
 - 从委托工作台打开选图册，检查草稿恢复时跳过缺失的初稿，并保留草稿中仍可用的项目图片。
-- 用十一张项目 PNG 核对排序、标题和备注。每页四张时应分成三页（4、4、3 张），每页九张时应分成两页（9、2 张）。重新打开 A4 PDF 核对分页、文字、编号和图片，并比较打印前后的项目记录和原图 SHA-256。
+- 实际读取仓库中十一份 SVG 作品/示例文件并在浏览器光栅化为项目 PNG，核对排序、标题和备注。每页四张时应分成三页（4、4、3 张），每页九张时应分成两页（9、2 张）。重新打开 A4 PDF 核对分页、文字、编号和图片，并比较打印前后的项目记录和原图 SHA-256。
 - 让一张项目图片返回 HTTP 404，检查选中它时显示加载失败且打印按钮禁用。移除该图片后，确认其他作品保留且打印恢复可用。
+
+原始官方失败、本轮实跑日志、源文件清单与 PDF/截图见[2026-12-18 核验记录](docs/verification/contact-sheets-2026-12-18/README.md)。官方主 CI 上传的产物名为 `contact-sheet-browser-evidence`；日志诊断工作流不代替主 CI。
 
 ## 针对性检查
 

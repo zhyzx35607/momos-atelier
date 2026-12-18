@@ -23,6 +23,18 @@
 
 安装项目依赖并准备 Chromium 后，可运行 `npm run smoke:contact-sheets`。如果 Chromium 不在 Playwright 默认位置，可通过 `CHROMIUM_PATH` 指定其可执行文件。
 
-烟测会在真实 Chromium 浏览器中从作品列表和委托项目分别进入选图册并勾选作品，验证上下箭头和拖放排序、四张与九张布局的分页及连续编号。它会保存两份 A4 PDF，在 Chromium 中重新打开，并核对页数、标题、备注、署名、编号和 PDF 内的作品图像数量；打印按钮也会触发浏览器打印事件。操作前后会逐张比较十一幅 PNG 原图的 SHA-256，并检查原始项目记录完全相同。
+烟测在真实 Chromium 中从作品列表和委托项目分别进入选图册。作品列表勾选两幅作品后，编辑标题和备注，再返回画廊重新选择并进入，断言同一选图册草稿、两幅 SVG 预览和编辑内容均被回读，随后生成 PDF。这里验证的是画廊入口读取选图册草稿，并非把 PDF 反向导入画廊。
 
-2026 年 12 月 8 日使用 Chromium 159.0.8154.6 完成核验。作品列表勾选的两幅作品成功进入选图册，委托项目勾选的十一幅原图可排序并生成 PDF；每页四张时为三页，每页九张时为两页，两份 PDF 均在 Chromium 中重新打开并通过内容检查。打印前后的委托原始记录 SHA-256 均为 `df0bcdf06e94f2964200642266bc67a7f33e668eb03b7e25a9b3174e87802447`，十一张 PNG 原图的逐张 SHA-256 也全部一致。
+多图场景实际读取仓库内十一份 SVG 作品/示例文件（清单及源文件 SHA-256 记录在 `results.json`），在浏览器中光栅化为横、竖、方形 PNG，作为本地项目图片。脚本不再临时拼接几何占位图，验证上下箭头和拖放排序、标题备注、四张与九张布局的分页及跨页连续编号。还覆盖本地 SVG 上传、损坏 PNG 拒绝、缺失草稿条目过滤，以及选中 HTTP 404 图片时禁用打印、移除后保留十一幅有效作品并恢复打印。
+
+默认持久化输出目录为 `.tmp/contact-sheet-smoke/`，可通过 `CONTACT_SHEET_OUTPUT_DIR` 修改。临时 Chromium 配置与中间文件仍会清理；下列核验产物不会清理：
+
+- `gallery-entry.pdf`：从画廊重新进入后生成的一页 A4 PDF。
+- `four-up.pdf`、`nine-up.pdf`：十一幅作品的三页/两页 A4 PDF。
+- `four-up-long-text.pdf`、`nine-up-long-text.pdf`：八十字连续拉丁标题的三页/两页 PDF。
+- `gallery-entry.png`、`multi-artwork.png`、`missing-resource.png`：三个关键场景截图。
+- `results.json`：浏览器版本、时间、源文件与逐张 PNG 哈希、PDF 字节数/哈希/页数/重开结论、缺失资源和草稿回读结果。
+
+五份 PDF 均在 Chromium 中重新打开；多图 PDF 还经 Poppler 核对分页、文字边界、编号和图像数量。打印按钮实际触发浏览器打印事件。所有检查与清理、浏览器错误检查完成后才将 `success` 写为 `true`；操作前后十一幅 PNG、磁盘 SVG 源文件和原始项目记录必须完全相同。
+
+2026 年 12 月 18 日的原始官方失败日志、本地逐命令回放及生成产物见[本轮核验记录](verification/contact-sheets-2026-12-18/README.md)。主 CI 的 `artwork-smokes` 还会以 `contact-sheet-browser-evidence` 上传产物，不能用独立日志诊断工作流的成功替代主 CI 检查。

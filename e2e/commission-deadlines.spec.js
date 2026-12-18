@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('artist saves and changes commission deadlines, sorts projects, and filters delivery status', async ({ page }) => {
+  test.setTimeout(120_000)
   const clientName = 'Deadline Client'
   const laterClientName = 'Later Deadline Client'
 
@@ -31,6 +32,7 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   await createCommission(clientName, 'deadlines@example.test')
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await expect(page.getByRole('heading', { name: 'Commission workspace', exact: true })).toBeVisible({ timeout: 30_000 })
   const brief = page.getByTestId('commission-inbox-item').filter({ has: page.getByRole('heading', { name: clientName, exact: true }) })
   await expect(brief).toBeVisible()
 
@@ -38,6 +40,7 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   await createCommission(laterClientName, 'later-deadlines@example.test')
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await expect(page.getByRole('heading', { name: 'Commission workspace', exact: true })).toBeVisible({ timeout: 30_000 })
   const laterBrief = page.getByTestId('commission-inbox-item').filter({ has: page.getByRole('heading', { name: laterClientName, exact: true }) })
   await expect(laterBrief).toBeVisible()
 

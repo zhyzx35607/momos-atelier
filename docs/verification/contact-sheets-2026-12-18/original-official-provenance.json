@@ -1,0 +1,12 @@
+{
+  "sourceRun": 50294432470,
+  "sourceJob": 155132441196,
+  "sha256": "3a5fdbf8cb96e7499768328b3b9f9eddd75497f9c607e2daf9a5ae0dd93fb12e",
+  "bytes": 16664,
+  "encoding": "gzip-base64",
+  "chunks": 3,
+  "diagnosticRun": 50306061719,
+  "diagnosticJob": 155172000905,
+  "source": "GitHub Actions downloadJobLogsForWorkflowRun; gzip-base64 notice chunks 1/3–3/3",
+  "verifiedBytesAndSha256": true
+}

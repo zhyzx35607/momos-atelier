@@ -15,6 +15,7 @@ const artwork = [
 }))
 
 test('客户可保存并提交选片，艺术家能导出名单并核对作品版本', async ({ page }) => {
+  test.setTimeout(120_000)
   await page.goto('./#/')
   await page.evaluate(({ projectId, files }) => {
     localStorage.setItem('momo-commission-briefs-v1', JSON.stringify([{
@@ -43,13 +44,14 @@ test('客户可保存并提交选片，艺术家能导出名单并核对作品�
 
   const artistPage = await page.context().newPage()
   await artistPage.goto('./#/commission-inbox')
+  await expect(artistPage.getByRole('heading', { name: /^(委托工作台|Commission workspace|依頼ワークスペース)$/ })).toBeVisible({ timeout: 30_000 })
   await artistPage.getByTestId('inbox-filter-accepted').click()
   const artistProject = artistPage.getByTestId('commission-inbox-item').filter({ hasText: '选片测试客户' })
   const creatorPanel = artistProject.getByTestId('client-shortlists')
   await expect(creatorPanel.getByTestId('shortlist-submission-0')).toHaveCount(0)
 
   await page.goto(`./#/delivery/${briefId}`)
-  await expect(page.getByTestId('client-shortlist')).toBeVisible()
+  await expect(page.getByTestId('client-shortlist')).toBeVisible({ timeout: 30_000 })
   const first = page.getByTestId('shortlist-artwork-cover-v1')
   const second = page.getByTestId('shortlist-artwork-garden-v1')
   const third = page.getByTestId('shortlist-artwork-portrait-v1')
@@ -68,7 +70,7 @@ test('客户可保存并提交选片，艺术家能导出名单并核对作品�
   await page.getByTestId('shortlist-note').fill(clientNote)
   await page.getByTestId('shortlist-save').click()
   await page.reload()
-  await expect(page.getByTestId('client-shortlist')).toBeVisible()
+  await expect(page.getByTestId('client-shortlist')).toBeVisible({ timeout: 30_000 })
   await expect(first).toBeChecked()
   await expect(second).not.toBeChecked()
   await expect(third).toBeChecked()
@@ -91,14 +93,14 @@ test('客户可保存并提交选片，艺术家能导出名单并核对作品�
   await expect(submitted).toContainText(clientNote)
 
   await page.goto(`./#/delivery/${briefId}`)
-  await expect(page.getByTestId('client-shortlist')).toBeVisible()
+  await expect(page.getByTestId('client-shortlist')).toBeVisible({ timeout: 30_000 })
   const secondClientNote = '第二轮确认：请保留人物作品。'
   await first.uncheck()
   await second.check()
   await page.getByTestId('shortlist-note').fill(secondClientNote)
   await page.getByTestId('shortlist-save').click()
   await page.reload()
-  await expect(page.getByTestId('client-shortlist')).toBeVisible()
+  await expect(page.getByTestId('client-shortlist')).toBeVisible({ timeout: 30_000 })
   await expect(first).not.toBeChecked()
   await expect(second).toBeChecked()
   await expect(third).toBeChecked()

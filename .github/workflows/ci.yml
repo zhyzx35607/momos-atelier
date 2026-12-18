@@ -13,7 +13,7 @@ permissions:
 jobs:
   quality:
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +28,7 @@ jobs:
 
   end-to-end:
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +45,7 @@ jobs:
 
   commission-smokes:
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +61,7 @@ jobs:
 
   artwork-smokes:
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,10 +77,17 @@ jobs:
       - run: node scripts/smoke-artwork-palettes.mjs
       - run: node scripts/smoke_draft_word_goal.mjs
       - run: node scripts/smoke_draft_version_compare.mjs
+      - name: Preserve contact-sheet browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contact-sheet-browser-evidence
+          path: .tmp/contact-sheet-smoke/
+          if-no-files-found: error
 
   gallery-smokes:
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,7 +105,7 @@ jobs:
 
   delivery-smokes:
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -115,7 +122,7 @@ jobs:
     if: always()
     needs: [quality, end-to-end, commission-smokes, artwork-smokes, gallery-smokes, delivery-smokes]
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Verify all CI jobs succeeded
         env:
@@ -134,7 +141,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test-and-build
     timeout-minutes: 6
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read

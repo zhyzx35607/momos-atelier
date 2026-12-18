@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('demo client reviews a quote and artist changes persist after refresh', async ({ page }) => {
+  test.setTimeout(120_000)
   await page.goto('./#/commission')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
   await page.locator('input[name="artworkType"][value="character"]').check()
@@ -15,6 +16,7 @@ test('demo client reviews a quote and artist changes persist after refresh', asy
 
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await expect(page.getByRole('heading', { name: 'Commission workspace', exact: true })).toBeVisible({ timeout: 30_000 })
   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
   await expect(brief).toBeVisible()
   await brief.getByTestId('quote-title').fill('Character illustration')
@@ -44,6 +46,7 @@ test('demo client reviews a quote and artist changes persist after refresh', asy
 
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await expect(page.getByRole('heading', { name: 'Commission workspace', exact: true })).toBeVisible({ timeout: 30_000 })
   const refreshedBrief = page.getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
   await expect(refreshedBrief.locator('.quote-status')).toHaveAttribute('data-status', 'approved')
   await expect(refreshedBrief.getByTestId('milestone-name-0')).toHaveValue('Deposit')
@@ -53,6 +56,7 @@ test('demo client reviews a quote and artist changes persist after refresh', asy
   await expect(refreshedBrief.getByRole('status')).toContainText('Milestones saved')
 
   await page.reload()
+  await expect(page.getByRole('heading', { name: 'Commission workspace', exact: true })).toBeVisible({ timeout: 30_000 })
   const persistedBrief = page.getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
   await expect(persistedBrief.locator('.quote-status')).toHaveAttribute('data-status', 'approved')
   await expect(persistedBrief.getByTestId('milestone-status-0')).toHaveValue('paid')

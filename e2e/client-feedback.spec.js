@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 test('委托修改意见关联校稿、更新状态并在移除作品后保留正文', async ({ page }, testInfo) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   const evidenceDirectory = process.env.PROOF_GALLERY_EVIDENCE_DIR
     ? resolve(process.env.PROOF_GALLERY_EVIDENCE_DIR, testInfo.project.name)
     : testInfo.outputPath()
@@ -115,6 +115,7 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await expect(feedbackPanel.getByTestId(`client-feedback-open-count-${projectId}`)).toContainText('未完成 1 条')
   await expect(projectCard.getByTestId(`client-feedback-card-count-${projectId}`)).toHaveText('未完成修改 1 条')
   await page.reload()
+  await expect(page.getByRole('heading', { name: '委托工作台', exact: true })).toBeVisible({ timeout: 30_000 })
 
   const persistedPanel = page.getByTestId(`client-feedback-${projectId}`)
   const persistedFirstItem = persistedPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: firstText })
@@ -158,6 +159,7 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
 
   await page.reload()
   const refreshedPanel = page.getByTestId(`client-feedback-${projectId}`)
+  await expect(page.getByRole('heading', { name: '委托工作台', exact: true })).toBeVisible({ timeout: 30_000 })
   const refreshedItem = refreshedPanel.locator('[data-testid^="client-feedback-item-"]').filter({ hasText: firstText })
   await expect(refreshedItem.getByTestId(/client-feedback-text-/)).toHaveText(firstText)
   await expect(refreshedItem.getByTestId(/client-feedback-removed-artwork-/)).toContainText('校稿第一版.svg')

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
-import { join, resolve } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 
@@ -21,6 +21,7 @@ const projectTitle = '十一幅作品选图册'
 const creatorCredit = '桃子画室'
 const sampleImagePath = join(root, 'public/contact-sheet-example.svg')
 const originalSampleImageHash = createHash('sha256').update(await readFile(sampleImagePath)).digest('hex')
+const evidenceDirectory = resolve(root, process.env.CONTACT_SHEET_OUTPUT_DIR || '.tmp/contact-sheet-smoke')
 const editedTitle = '月光下的小花'
 const editedNote = '请保留这处柔和的月色。'
 const longAsciiTitle = `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.repeat(2)}ABCDEFGH`
@@ -29,22 +30,34 @@ const dimensions = [
   [720, 480], [480, 720], [900, 300], [300, 900], [640, 512], [512, 640],
 ]
 
-function projectImage(index, width, height) {
-  const hue = (index * 37 + 8) % 360
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="hsl(${hue} 52% 82%)"/><circle cx="${Math.round(width * .32)}" cy="${Math.round(height * .43)}" r="${Math.round(Math.min(width, height) * .2)}" fill="hsl(${(hue + 82) % 360} 55% 56%)"/><path d="M0 ${Math.round(height * .79)} Q${Math.round(width * .5)} ${Math.round(height * .48)} ${width} ${Math.round(height * .8)} V${height} H0Z" fill="hsl(${(hue + 160) % 360} 42% 44%)"/></svg>`
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
-
-const assets = dimensions.map(([width, height], index) => ({
+const artworkPaths = [
+  'public/contact-sheet-example.svg',
+  'public/artwork-review-example.svg',
+  'public/artwork-delivery-example.svg',
+  'public/artwork-positioned-feedback-v1.svg',
+  'public/artwork-positioned-feedback-v2.svg',
+  'public/watermarked-preview-landscape.svg',
+  'public/watermarked-preview-portrait.svg',
+  'public/watermarked-preview-transparent.svg',
+  'e2e/fixtures/revision-compare-before.svg',
+  'e2e/fixtures/revision-compare-after.svg',
+  'public/artwork-palette-smoke.svg',
+]
+const artworkSources = await Promise.all(artworkPaths.map(async (path) => {
+  const bytes = await readFile(join(root, path))
+  return { path, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length }
+}))
+const assets = await Promise.all(dimensions.map(async ([width, height], index) => ({
   id: `contact-smoke-${index + 1}`,
   name: `烟测作品${String(index + 1).padStart(2, '0')}.png`,
   type: 'image/png',
-  dataUrl: projectImage(index, width, height),
+  dataUrl: `data:image/svg+xml;base64,${(await readFile(join(root, artworkPaths[index]))).toString('base64')}`,
   width,
   height,
   sizeBytes: 0,
   selectedForDelivery: false,
-}))
+})))
+const evidence = { startedAt: new Date().toISOString(), artworkSources, pdfs: [], success: false }
 const brief = {
   id: projectId,
   clientName: projectName,
@@ -208,6 +221,8 @@ const failures = []
 const recordFailure = (error) => { failures.push(error) }
 
 try {
+  await mkdir(evidenceDirectory, { recursive: true })
+  await writeFile(join(evidenceDirectory, 'results.json'), `${JSON.stringify(evidence, null, 2)}\n`)
   const app = startApp()
   serverProcess = app.server
   await waitForApp(app.server, app.getOutput)
@@ -222,6 +237,7 @@ try {
     args: ['--no-sandbox', '--allow-file-access-from-files'],
   })
   console.log(`实际浏览器版本：Chromium ${browser.version()}。`)
+  evidence.browser = browser.version()
   context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   context.on('console', (message) => {
     if (message.type() !== 'error') return
@@ -244,11 +260,13 @@ try {
     const canvas = document.createElement('canvas')
     canvas.width = asset.width
     canvas.height = asset.height
-    canvas.getContext('2d').drawImage(image, 0, 0)
+    canvas.getContext('2d').drawImage(image, 0, 0, asset.width, asset.height)
     return { ...asset, dataUrl: canvas.toDataURL('image/png') }
   })), assets)
   const originalBoard = JSON.stringify({ briefId: projectId, image: {}, requests: [], assets: pngAssets })
   const originalImageHashes = imageHashes(originalBoard)
+  evidence.projectImageHashes = originalImageHashes
+  console.log(`已读取 ${artworkSources.length} 个仓库本地 SVG 作品文件，按记录尺寸光栅化为 PNG；不使用临时拼接的占位图。`)
   const originalBriefs = JSON.stringify([brief])
   await page.evaluate(({ boardValue, briefValue }) => {
     localStorage.setItem('momo-artwork-review', boardValue)
@@ -297,6 +315,26 @@ try {
       images.map((image) => image.getAttribute('preserveAspectRatio')),
     ), [aspectRatio, aspectRatio], '作品集图片响应完整显示与裁切设置')
   }
+  const galleryTitle = '画廊入口回读验证'
+  await page.getByTestId('contact-sheet-title').fill(galleryTitle)
+  await items.first().getByTestId('sheet-item-note').fill('保留画廊选择与草稿备注')
+  const galleryDraft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('momo-contact-sheet-draft-v1:portfolio')))
+  assert.deepEqual(galleryDraft.items.map(({ id }) => id), ['sakura-dream', 'cloud-tea'], '画廊选择结果写入同一选图册草稿')
+  await page.locator('nav a[href="#/works"]').first().click()
+  await page.getByTestId('work-card-sakura-dream').locator('.work-select input').check()
+  await page.getByTestId('work-card-cloud-tea').locator('.work-select input').check()
+  await page.getByTestId('create-contact-sheet').click()
+  await expect(items).toHaveCount(2)
+  await expect(page.getByTestId('contact-sheet-title')).toHaveValue(galleryTitle)
+  await expect(items.first().getByTestId('sheet-item-note')).toHaveValue('保留画廊选择与草稿备注')
+  await expect(portfolioPreviews).toHaveCount(2)
+  await page.screenshot({ path: join(evidenceDirectory, 'gallery-entry.png'), fullPage: true })
+  const galleryPdf = join(evidenceDirectory, 'gallery-entry.pdf')
+  await page.pdf({ path: galleryPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
+  assert.ok(pdfText(galleryPdf).replace(/\s/gu, '').includes(galleryTitle), '画廊入口回读的预览实际进入 PDF')
+  await openAndCheckPdf(context, galleryPdf, 1)
+  evidence.gallery = { selectedIds: galleryDraft.items.map(({ id }) => id), draftRestored: true, previewCount: 2, pdf: basename(galleryPdf) }
+  console.log('画廊 /works 勾选两幅作品 → 选图册 → 返回画廊重新进入：草稿标题、备注和两幅 SVG 预览回读通过，已保存 PDF 和截图。')
 
   // 从委托工作台项目入口进入，并用真实的项目原图做 11 张打印验证。
   await page.evaluate(({ id, assetId }) => {
@@ -321,6 +359,7 @@ try {
   await expect(items, '恢复草稿时跳过已缺失的初稿').toHaveCount(1)
   await expect(items.getByTestId('sheet-item-title'), '恢复草稿时保留有效的项目作品').toHaveValue('烟测作品01')
   await assertLoadedImages(items.locator('img'), 1, '草稿中保留的项目作品可正常预览')
+  evidence.missingDraft = { missingId: 'project-image', retainedId: `asset:${assets[0].id}`, retainedCount: 1 }
   await page.getByRole('link', { name: '返回委托工作台' }).click()
   await page.waitForURL(/#\/commission-inbox$/)
   await page.getByTestId(`contact-sheet-${projectId}`).click()
@@ -359,10 +398,10 @@ try {
   const reorderedDimensions = [dimensions[1], dimensions[2], dimensions[3], dimensions[0], ...dimensions.slice(4)]
   assert.deepEqual(dimensionsInBrowser, reorderedDimensions, '浏览器按新顺序读取了十一张不同宽高比的原图')
 
-  const fourUpPdf = join(scratch, '四张一页.pdf')
-  const nineUpPdf = join(scratch, '九张一页.pdf')
-  const fourUpLongTextPdf = join(scratch, '四张一页-长文字.pdf')
-  const nineUpLongTextPdf = join(scratch, '九张一页-长文字.pdf')
+  const fourUpPdf = join(evidenceDirectory, 'four-up.pdf')
+  const nineUpPdf = join(evidenceDirectory, 'nine-up.pdf')
+  const fourUpLongTextPdf = join(evidenceDirectory, 'four-up-long-text.pdf')
+  const nineUpLongTextPdf = join(evidenceDirectory, 'nine-up-long-text.pdf')
 
   await setImageFit(page, 'contain')
   await checkLayout(page, 4, [4, 4, 3])
@@ -390,6 +429,11 @@ try {
   await page.pdf({ path: nineUpLongTextPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
   assertPdfText(nineUpLongTextPdf, 2, longAsciiTitle, longAsciiTitle)
   await openAndCheckPdf(context, nineUpLongTextPdf, 2)
+  await page.screenshot({ path: join(evidenceDirectory, 'multi-artwork.png'), fullPage: true })
+  for (const pdfPath of [galleryPdf, fourUpPdf, nineUpPdf, fourUpLongTextPdf, nineUpLongTextPdf]) {
+    const bytes = await readFile(pdfPath)
+    evidence.pdfs.push({ file: basename(pdfPath), pages: pageCount(pdfPath), bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), reopenedInChromium: true })
+  }
 
   await page.evaluate(() => {
     window.contactSheetPrintEvents = 0
@@ -410,6 +454,14 @@ try {
   assert.equal(afterPrintImageHash, originalImageHash, '打印前后的原图记录 SHA-256 相同')
   const afterSampleImageHash = createHash('sha256').update(await readFile(sampleImagePath)).digest('hex')
   assert.equal(afterSampleImageHash, originalSampleImageHash, '生成选图册、排序和打印没有改动磁盘上的原创示例图文件')
+  for (const source of artworkSources) {
+    const afterHash = createHash('sha256').update(await readFile(join(root, source.path))).digest('hex')
+    assert.equal(afterHash, source.sha256, `${source.path} 的磁盘源文件未改变`)
+  }
+  evidence.sourceFilesUnchanged = true
+  evidence.projectImagesUnchanged = true
+  evidence.boardSha256 = originalImageHash
+  evidence.multiArtwork = { count: assets.length, fourUpPages: 3, nineUpPages: 2, orderingAndNotesVerified: true }
 
   const missingImageTitle = '已失效的项目图片'
   await page.route(missingImageUrl, (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' }))
@@ -434,11 +486,14 @@ try {
   await expect(imageError).toContainText('有 1 张图片加载失败')
   await expect(printButton, '选中加载失败的项目图片时禁用打印').toBeDisabled()
   assert.equal(missingImage404Responses, 2, '来源列表和选中预览仅加载两次预期的缺失图片 404')
+  await page.screenshot({ path: join(evidenceDirectory, 'missing-resource.png'), fullPage: true })
   await page.getByRole('button', { name: `移除 ${missingImageTitle}`, exact: true }).click()
   await expect(imageError).toBeHidden()
   await expect(missingSource).not.toBeChecked()
   await assertLoadedImages(projectPreviews, assets.length, '移除加载失败的项目图片时保留十一幅有效作品')
   await expect(printButton, '移除加载失败的图片后恢复打印').toBeEnabled()
+  evidence.missingResource = { expected404Responses: missingImage404Responses, printingBlocked: true, printingRestoredAfterRemoval: true, retainedImages: assets.length }
+  evidence.corruptUpload = { rejected: true, retainedPortfolioItems: 2 }
 
   successLines = [
     '选图册浏览器冒烟通过，已验证两个入口、作品集与本地 SVG、缺失草稿资源、勾选排序、标题备注、项目名称与可选署名、完整显示和裁切、跨页连续编号、浏览器打印入口及 PDF。',
@@ -446,6 +501,7 @@ try {
     '四张布局保存为 3 页 A4 PDF，九张布局保存为 2 页 A4 PDF。短标题与 80 字连续拉丁标题、署名均已重新打开并核验文字边界、分页及十一幅图像。',
     `十一张 PNG 原图逐张 SHA-256 均保持不变，原图记录哈希 ${originalImageHash}（操作前后相同）。`,
     `首张项目原图 SHA-256 ${originalImageHashes[0].sha256}（操作前后相同）；原创示例 SVG 文件 SHA-256 ${originalSampleImageHash}（操作前后相同）。`,
+    `持久化证据：${relative(root, evidenceDirectory)}（画廊 PDF、四份多图 PDF、三张截图及 results.json）。`,
   ]
 } catch (error) {
   recordFailure(error)
@@ -477,6 +533,10 @@ runtimeErrors.push(...consoleErrors.map(({ text, url }) => `console.error: ${tex
 if (runtimeErrors.length) {
   recordFailure(new Error(`浏览器运行错误\n${runtimeErrors.join('\n')}`))
 }
+evidence.finishedAt = new Date().toISOString()
+evidence.success = failures.length === 0
+evidence.errors = failures.map((error) => error.message)
+await writeFile(join(evidenceDirectory, 'results.json'), `${JSON.stringify(evidence, null, 2)}\n`)
 if (failures.length === 1) throw failures[0]
 if (failures.length > 1) throw new AggregateError(failures, '选图册浏览器冒烟失败')
 console.log(successLines.join('\n'))
