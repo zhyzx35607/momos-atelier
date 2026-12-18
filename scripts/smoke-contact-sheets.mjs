@@ -433,6 +433,7 @@ try {
   await expect(imageError).toBeVisible()
   await expect(imageError).toContainText('有 1 张图片加载失败')
   await expect(printButton, '选中加载失败的项目图片时禁用打印').toBeDisabled()
+  assert.equal(missingImage404Responses, 2, '来源列表和选中预览仅加载两次预期的缺失图片 404')
   await page.getByRole('button', { name: `移除 ${missingImageTitle}`, exact: true }).click()
   await expect(imageError).toBeHidden()
   await expect(missingSource).not.toBeChecked()
@@ -464,10 +465,14 @@ try {
   if (scratch) await rm(scratch, { recursive: true, force: true }).catch(recordFailure)
 }
 
-const expected404ConsoleError = consoleErrors.findIndex(({ text }) =>
-  /^Failed to load resource: the server responded with a status of 404\b/u.test(text),
-)
-if (missingImage404Responses === 1 && expected404ConsoleError >= 0) consoleErrors.splice(expected404ConsoleError, 1)
+if (missingImage404Responses === 2) {
+  for (let index = consoleErrors.length - 1; index >= 0; index -= 1) {
+    const { text, url } = consoleErrors[index]
+    if (url === missingImageUrl && /^Failed to load resource: the server responded with a status of 404\b/u.test(text)) {
+      consoleErrors.splice(index, 1)
+    }
+  }
+}
 runtimeErrors.push(...consoleErrors.map(({ text, url }) => `console.error: ${text}${url ? ` (${url})` : ''}`))
 if (runtimeErrors.length) {
   recordFailure(new Error(`浏览器运行错误\n${runtimeErrors.join('\n')}`))
