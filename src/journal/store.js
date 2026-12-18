@@ -2,6 +2,40 @@ import { reactive } from 'vue'
 import { renderMarkdown } from './markdown.js'
 
 export const storageKey = 'momo-journal-v2'
+const localDraftStoragePrefix = 'momo-journal-local-draft-v1:'
+
+function localDraftKey(id) {
+  return `${localDraftStoragePrefix}${id || 'new'}`
+}
+
+export function readDraft(id, storage) {
+  try {
+    const draft = JSON.parse((storage ?? globalThis.localStorage).getItem(localDraftKey(id)))
+    if (!draft || typeof draft.title !== 'string' || typeof draft.markdown !== 'string' || typeof draft.wordGoalInput !== 'string') return null
+    return { title: draft.title, markdown: draft.markdown, wordGoalInput: draft.wordGoalInput }
+  } catch {
+    return null
+  }
+}
+
+export function saveDraft(id, { title, markdown, wordGoalInput }, storage) {
+  const draftStorage = storage ?? globalThis.localStorage
+  draftStorage.setItem(localDraftKey(id), JSON.stringify({
+    title: String(title),
+    markdown: String(markdown),
+    wordGoalInput: String(wordGoalInput),
+  }))
+}
+
+export function clearDraft(id, storage) {
+  try {
+    const draftStorage = storage ?? globalThis.localStorage
+    draftStorage.removeItem(localDraftKey(id))
+    return true
+  } catch {
+    return false
+  }
+}
 
 function normalizeWordGoal(value) {
   return Number.isSafeInteger(value) && value > 0 ? value : null
