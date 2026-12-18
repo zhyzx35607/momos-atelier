@@ -17,6 +17,7 @@ jobs:
         with:
           script: |
             const { createHash } = require('node:crypto')
+            const { gzipSync } = require('node:zlib')
             const response = await github.rest.actions.downloadJobLogsForWorkflowRun({
               ...context.repo,
               job_id: 155132441196,
@@ -30,9 +31,10 @@ jobs:
             const text = original
               .replace(/\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+\b/gu, '[REDACTED]')
               .replace(/(authorization:\s*(?:basic|bearer)\s+)\S+/giu, '$1[REDACTED]')
-            const chunks = text.match(/[\s\S]{1,12000}/gu) || []
+            const compressed = gzipSync(Buffer.from(text)).toString('base64')
+            const chunks = compressed.match(/[\s\S]{1,3000}/gu) || []
             const sha256 = createHash('sha256').update(text).digest('hex')
-            core.notice(JSON.stringify({ sourceRun: 50294432470, sourceJob: 155132441196, sha256, chunks: chunks.length }), { title: 'Original official log provenance' })
+            core.notice(JSON.stringify({ sourceRun: 50294432470, sourceJob: 155132441196, sha256, bytes: Buffer.byteLength(text), encoding: 'gzip-base64', chunks: chunks.length }), { title: 'Original official log provenance' })
             for (const [index, chunk] of chunks.entries()) {
               core.notice(chunk, { title: `Original official log ${index + 1}/${chunks.length}` })
             }
