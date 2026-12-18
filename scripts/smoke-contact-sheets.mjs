@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { once } from 'node:events'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const chromiumPath = process.env.CHROMIUM_PATH ? resolve(process.env.CHROMIUM_PATH) : undefined
 const port = Number(process.env.CONTACT_SHEET_PORT || 4192)
 const origin = `http://127.0.0.1:${port}`
 const appUrl = `${origin}/momos-atelier/`
+const missingImageUrl = `${appUrl}contact-sheet-smoke-missing-image.png`
 const projectId = 'contact-sheet-smoke-project'
 const projectName = '选图册烟测委托'
 const projectTitle = '十一幅作品选图册'
@@ -161,10 +165,21 @@ async function setImageFit(page, fit) {
   assert.deepEqual(imageFits, Array(assets.length).fill(fit), '项目原图使用所选的完整显示或裁切模式')
 }
 
-async function checkLayout(page, size, expectedPages) {
+async function assertLoadedImages(locator, count, message) {
+  await expect.poll(() => locator.evaluateAll((images) => images.map((image) =>
+    image.complete && image.naturalWidth > 0 && image.naturalHeight > 0,
+  )), { message, timeout: 30_000 }).toEqual(Array(count).fill(true))
+}
+
+async function checkLayout(page, size, expectedItemCounts) {
   await setPageSize(page, size)
   const pages = page.locator('.sheet-page')
+  const expectedPages = expectedItemCounts.length
   assert.equal(await pages.count(), expectedPages, `每页 ${size} 张时预览自动分页正确`)
+  const itemsPerPage = await pages.evaluateAll((elements) =>
+    elements.map((element) => element.querySelectorAll('.sheet-item').length),
+  )
+  assert.deepEqual(itemsPerPage, expectedItemCounts, `每页 ${size} 张时每页作品数正确`)
   const displayedNumbers = await page.locator('.item-number').allTextContents()
   assert.deepEqual(
     displayedNumbers.map((value) => Number(value.trim())),
@@ -179,10 +194,18 @@ async function checkLayout(page, size, expectedPages) {
 }
 
 let browser
+let context
 let serverProcess
 let scratch
-let browserTemp
-const originalTmpdir = process.env.TMPDIR
+let successLines
+const originalCwd = process.cwd()
+const tempKey = process.platform === 'win32' ? 'TEMP' : 'TMPDIR'
+const originalTemp = process.env[tempKey]
+const runtimeErrors = []
+const consoleErrors = []
+let missingImage404Responses = 0
+const failures = []
+const recordFailure = (error) => { failures.push(error) }
 
 try {
   const app = startApp()
@@ -190,21 +213,29 @@ try {
   await waitForApp(app.server, app.getOutput)
 
   // 完整 Chromium 带内置 PDF 查看器；默认 headless shell 无法打开 PDF。
-  // Chromium 将配置目录放在 TMPDIR。经 /proc/self/cwd 访问可保持路径短，
-  // 同时让 Chromium 配置与 PDF 留在仓库内，退出时统一清理。
-  process.chdir(root)
-  assert.equal(await realpath('/proc/self/cwd'), await realpath(root), '临时目录的真实位置位于仓库工作区')
-  browserTemp = await mkdtemp('/proc/self/cwd/.contact-sheet-chromium-')
-  process.env.TMPDIR = browserTemp
+  scratch = await mkdtemp(resolve(process.env.TMPDIR || tmpdir(), 'contact-sheet-smoke-'))
+  process.chdir(scratch)
+  process.env[tempKey] = process.platform === 'linux' ? '/proc/self/cwd' : scratch
   browser = await chromium.launch({
     channel: 'chromium',
-    executablePath: process.env.CHROMIUM_PATH || undefined,
+    executablePath: chromiumPath,
     args: ['--no-sandbox', '--allow-file-access-from-files'],
   })
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  console.log(`实际浏览器版本：Chromium ${browser.version()}。`)
+  context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  context.on('console', (message) => {
+    if (message.type() !== 'error') return
+    consoleErrors.push({ text: message.text(), url: message.location().url })
+  })
+  context.on('weberror', (error) => runtimeErrors.push(`pageerror: ${error.error().message}`))
+  context.on('response', (response) => {
+    const status = response.status()
+    const url = response.url()
+    if (url === missingImageUrl && status === 404 && response.request().resourceType() === 'image') {
+      missingImage404Responses += 1
+    } else if (status >= 400 && status < 500 || status >= 500) runtimeErrors.push(`HTTP ${status} ${url}`)
+  })
   const page = await context.newPage()
-  const runtimeErrors = []
-  page.on('pageerror', (error) => runtimeErrors.push(error.message))
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
   const pngAssets = await page.evaluate(async (sourceAssets) => Promise.all(sourceAssets.map(async (asset) => {
     const image = new Image()
@@ -233,38 +264,63 @@ try {
   await page.getByTestId('work-card-cloud-tea').locator('.work-select input').check()
   await page.getByTestId('create-contact-sheet').click()
   await page.waitForURL(/#\/contact-sheet(?:\?.*)?$/)
-  await page.locator('.sheet-item').first().waitFor({ state: 'attached' })
-  assert.equal(await page.locator('.sheet-item').count(), 2, '作品列表选择的两幅作品进入选图册')
+  const items = page.locator('.sheet-item')
+  const printButton = page.getByTestId('print-contact-sheet')
+  await expect(items, '作品列表选择的两幅作品进入选图册').toHaveCount(2)
+  const portfolioPreviews = items.locator('.item-art > svg.work-art')
+  await expect(portfolioPreviews, '选图册使用作品集的 SVG 预览').toHaveCount(2)
+  for (const preview of await portfolioPreviews.all()) await expect(preview).toBeVisible()
   const sampleSource = page.locator('.source-option').filter({ hasText: '月下游园（原创示例）' })
   await sampleSource.getByRole('checkbox').check()
-  const samplePreview = page.locator('.sheet-item img[src$="contact-sheet-example.svg"]')
-  await samplePreview.waitFor({ state: 'attached' })
-  assert.ok(await samplePreview.evaluate((image) => image.complete && image.naturalWidth > 0), '选图册可以读取内置原创示例图')
+  await assertLoadedImages(items.locator('img[src$="contact-sheet-example.svg"]'), 1, '选图册可以读取内置原创示例图')
   await sampleSource.getByRole('checkbox').uncheck()
   assert.equal(await page.locator('.sheet-item').count(), 2, '移除示例后保留作品列表中选择的作品')
-  await page.getByLabel('添加本地图片').setInputFiles(sampleImagePath)
+  const fileInput = page.getByLabel('添加本地图片')
+  await fileInput.setInputFiles(sampleImagePath)
   const uploadedSource = page.locator('.source-option').filter({ hasText: 'contact-sheet-example' })
   await uploadedSource.waitFor({ state: 'visible' })
   assert.equal(await uploadedSource.getByRole('checkbox').isChecked(), true, '本地文件选择后自动加入选图册')
-  const uploadedPreview = page.locator('.sheet-item img[src^="data:image/svg+xml;base64,"]')
-  await uploadedPreview.waitFor({ state: 'attached' })
-  await page.waitForFunction(() => {
-    const image = document.querySelector('.sheet-item img[src^="data:image/svg+xml;base64,"]')
-    return image?.complete && image.naturalWidth > 0
-  })
+  await assertLoadedImages(items.locator('img[src^="data:image/svg+xml;base64,"]'), 1, '选图册可以读取本地上传的 SVG')
   await uploadedSource.getByRole('checkbox').uncheck()
   assert.equal(await page.locator('.sheet-item').count(), 2, '移除上传图片后保留之前选择的作品')
+  await fileInput.setInputFiles({ name: '损坏的本地图片.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]) })
+  const uploadError = page.getByTestId('contact-sheet-upload-error')
+  await expect(uploadError).toBeVisible()
+  await expect(uploadError).toContainText('1 张图片无法读取')
+  await expect(page.getByRole('checkbox', { name: '选择损坏的本地图片', exact: true })).toHaveCount(0)
+  await expect(items, '跳过损坏的上传图片，保留两幅已选作品').toHaveCount(2)
+  await expect(portfolioPreviews).toHaveCount(2)
+  await expect(printButton, '跳过损坏上传后仍能打印已选作品').toBeEnabled()
   for (const [fit, aspectRatio] of [['cover', 'xMidYMid slice'], ['contain', 'xMidYMid meet']]) {
     await page.getByTestId('image-fit').selectOption(fit)
-    assert.deepEqual(await page.locator('.item-art > svg').evaluateAll((images) =>
+    assert.deepEqual(await portfolioPreviews.evaluateAll((images) =>
       images.map((image) => image.getAttribute('preserveAspectRatio')),
     ), [aspectRatio, aspectRatio], '作品集图片响应完整显示与裁切设置')
   }
 
   // 从委托工作台项目入口进入，并用真实的项目原图做 11 张打印验证。
+  await page.evaluate(({ id, assetId }) => {
+    sessionStorage.setItem(`momo-contact-sheet-draft-v1:${id}`, JSON.stringify({ items: [
+      { id: 'project-image', title: '已移除的初稿' },
+      { id: `asset:${assetId}` },
+    ] }))
+  }, { id: projectId, assetId: assets[0].id })
   await page.goto(`${appUrl}#/commission-inbox`, { waitUntil: 'domcontentloaded' })
-  await page.getByTestId(`contact-sheet-${projectId}`).click()
+  try {
+    await page.getByTestId(`contact-sheet-${projectId}`).click()
+  } catch (error) {
+    const inboxState = await page.evaluate(() => ({
+      text: (document.querySelector('.commission-inbox, main') || document.body).innerText.slice(0, 1200),
+      links: [...document.querySelectorAll('[data-testid^="contact-sheet-"]')].map((element) => element.getAttribute('data-testid')),
+      storedBriefs: localStorage.getItem('momo-commission-briefs-v1'),
+      storedBoardLength: localStorage.getItem('momo-artwork-review')?.length,
+    })).catch(() => null)
+    throw new Error(`委托入口检查失败。\n${page.url()}\n${JSON.stringify(inboxState)}\n${app.getOutput()}`, { cause: error })
+  }
   await page.waitForURL(new RegExp(`#\\/contact-sheet\\?.*projectId=${projectId}`))
+  await expect(items, '恢复草稿时跳过已缺失的初稿').toHaveCount(1)
+  await expect(items.getByTestId('sheet-item-title'), '恢复草稿时保留有效的项目作品').toHaveValue('烟测作品01')
+  await assertLoadedImages(items.locator('img'), 1, '草稿中保留的项目作品可正常预览')
   await page.getByRole('link', { name: '返回委托工作台' }).click()
   await page.waitForURL(/#\/commission-inbox$/)
   await page.getByTestId(`contact-sheet-${projectId}`).click()
@@ -275,7 +331,6 @@ try {
   const sourceCheckboxes = projectSources.locator('input[type="checkbox"]')
   for (let index = 0; index < assets.length; index += 1) await sourceCheckboxes.nth(index).check()
 
-  const items = page.locator('.sheet-item')
   assert.equal(await items.count(), assets.length, '选中的十一幅委托作品进入预览')
   assert.equal(await page.locator('.print-project').first().textContent(), projectName, '项目名称带入打印页')
   assert.equal(await page.getByTestId('creator-credit').inputValue(), '', '创作者署名默认留空')
@@ -296,20 +351,21 @@ try {
   assert.equal(await items.nth(3).getByTestId('sheet-item-note').inputValue(), editedNote, '拖放排序后保留该作品备注')
   assert.equal(await items.nth(3).locator('.item-print-title').textContent(), editedTitle, '打印副本同步显示编辑后的作品标题')
   assert.equal(await items.nth(3).locator('.item-print-note').textContent(), editedNote, '打印副本同步显示编辑后的作品备注')
-  const dimensionsInBrowser = await page.locator('.sheet-item img').evaluateAll((images) =>
+  const projectPreviews = items.locator('img')
+  await assertLoadedImages(projectPreviews, assets.length, '十一幅委托作品已加载')
+  const dimensionsInBrowser = await projectPreviews.evaluateAll((images) =>
     images.map((image) => [image.naturalWidth, image.naturalHeight]),
   )
   const reorderedDimensions = [dimensions[1], dimensions[2], dimensions[3], dimensions[0], ...dimensions.slice(4)]
   assert.deepEqual(dimensionsInBrowser, reorderedDimensions, '浏览器按新顺序读取了十一张不同宽高比的原图')
 
-  scratch = await mkdtemp(join(root, '.contact-sheet-smoke-'))
   const fourUpPdf = join(scratch, '四张一页.pdf')
   const nineUpPdf = join(scratch, '九张一页.pdf')
   const fourUpLongTextPdf = join(scratch, '四张一页-长文字.pdf')
   const nineUpLongTextPdf = join(scratch, '九张一页-长文字.pdf')
 
   await setImageFit(page, 'contain')
-  await checkLayout(page, 4, 3)
+  await checkLayout(page, 4, [4, 4, 3])
   await page.getByTestId('sheet-preview').waitFor({ state: 'visible' })
   await page.pdf({ path: fourUpPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
   assertPdfText(fourUpPdf, 3)
@@ -324,7 +380,7 @@ try {
   await page.getByTestId('contact-sheet-title').fill(projectTitle)
   await page.getByTestId('creator-credit').fill(creatorCredit)
   await setImageFit(page, 'cover')
-  await checkLayout(page, 9, 2)
+  await checkLayout(page, 9, [9, 2])
   await page.pdf({ path: nineUpPdf, format: 'A4', printBackground: true, preferCSSPageSize: true })
   assertPdfText(nineUpPdf, 2)
   await openAndCheckPdf(context, nineUpPdf, 2)
@@ -339,7 +395,7 @@ try {
     window.contactSheetPrintEvents = 0
     window.addEventListener('beforeprint', () => { window.contactSheetPrintEvents += 1 })
   })
-  await page.getByTestId('print-contact-sheet').click()
+  await printButton.click()
   assert.equal(await page.evaluate(() => window.contactSheetPrintEvents), 1, '打印按钮实际调用浏览器打印入口')
 
   const boardAfterPrint = await page.evaluate(() => localStorage.getItem('momo-artwork-review'))
@@ -354,26 +410,68 @@ try {
   assert.equal(afterPrintImageHash, originalImageHash, '打印前后的原图记录 SHA-256 相同')
   const afterSampleImageHash = createHash('sha256').update(await readFile(sampleImagePath)).digest('hex')
   assert.equal(afterSampleImageHash, originalSampleImageHash, '生成选图册、排序和打印没有改动磁盘上的原创示例图文件')
-  assert.deepEqual(runtimeErrors, [], '两个入口及打印流程没有浏览器运行错误')
 
-  console.log(`实际浏览器版本：Chromium ${browser.version()}。`)
-  console.log('选图册浏览器冒烟通过，已验证两个入口、勾选排序、标题备注、项目名称与可选署名、完整显示和裁切、跨页连续编号、浏览器打印入口及 PDF。')
-  console.log('四张布局保存为 3 页 A4 PDF，九张布局保存为 2 页 A4 PDF。短标题与 80 字连续拉丁标题、署名均已重新打开并核验文字边界、分页及十一幅图像。')
-  console.log(`十一张 PNG 原图逐张 SHA-256 均保持不变，原图记录哈希 ${originalImageHash}（操作前后相同）。`)
-  console.log(`首张项目原图 SHA-256 ${originalImageHashes[0].sha256}（操作前后相同）；原创示例 SVG 文件 SHA-256 ${originalSampleImageHash}（操作前后相同）。`)
-  await context.close()
+  const missingImageTitle = '已失效的项目图片'
+  await page.route(missingImageUrl, (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' }))
+  await page.evaluate(({ url, title }) => {
+    const board = JSON.parse(localStorage.getItem('momo-artwork-review'))
+    board.assets.push({ id: 'contact-smoke-missing', name: `${title}.png`, type: 'image/png', dataUrl: url })
+    localStorage.setItem('momo-artwork-review', JSON.stringify(board))
+  }, { url: missingImageUrl, title: missingImageTitle })
+  const [missingResponse] = await Promise.all([
+    page.waitForResponse((response) => response.url() === missingImageUrl && response.request().resourceType() === 'image'),
+    page.reload(),
+  ])
+  assert.equal(missingResponse.url(), missingImageUrl, '收到指定项目图片的真实浏览器响应')
+  assert.equal(missingResponse.status(), 404, '项目图片夹具返回 404')
+  assert.equal(missingImage404Responses, 1, '仅有指定的项目图片收到 404 响应')
+  await expect(printButton).toBeEnabled()
+  const missingSource = page.getByRole('checkbox', { name: `选择${missingImageTitle}`, exact: true })
+  await missingSource.check()
+  await expect(items.getByRole('img', { name: missingImageTitle, exact: true })).toHaveAttribute('src', missingImageUrl)
+  const imageError = page.getByTestId('contact-sheet-image-error')
+  await expect(imageError).toBeVisible()
+  await expect(imageError).toContainText('有 1 张图片加载失败')
+  await expect(printButton, '选中加载失败的项目图片时禁用打印').toBeDisabled()
+  await page.getByRole('button', { name: `移除 ${missingImageTitle}`, exact: true }).click()
+  await expect(imageError).toBeHidden()
+  await expect(missingSource).not.toBeChecked()
+  await assertLoadedImages(projectPreviews, assets.length, '移除加载失败的项目图片时保留十一幅有效作品')
+  await expect(printButton, '移除加载失败的图片后恢复打印').toBeEnabled()
+
+  successLines = [
+    '选图册浏览器冒烟通过，已验证两个入口、作品集与本地 SVG、缺失草稿资源、勾选排序、标题备注、项目名称与可选署名、完整显示和裁切、跨页连续编号、浏览器打印入口及 PDF。',
+    '损坏的本地 PNG 已跳过，原有作品仍可打印。项目图片返回 404 时已禁用打印，移除后有效作品保留并恢复打印。',
+    '四张布局保存为 3 页 A4 PDF，九张布局保存为 2 页 A4 PDF。短标题与 80 字连续拉丁标题、署名均已重新打开并核验文字边界、分页及十一幅图像。',
+    `十一张 PNG 原图逐张 SHA-256 均保持不变，原图记录哈希 ${originalImageHash}（操作前后相同）。`,
+    `首张项目原图 SHA-256 ${originalImageHashes[0].sha256}（操作前后相同）；原创示例 SVG 文件 SHA-256 ${originalSampleImageHash}（操作前后相同）。`,
+  ]
+} catch (error) {
+  recordFailure(error)
 } finally {
-  await browser?.close()
-  if (originalTmpdir === undefined) delete process.env.TMPDIR
-  else process.env.TMPDIR = originalTmpdir
-  if (browserTemp) await rm(browserTemp, { recursive: true, force: true })
-  if (serverProcess && serverProcess.exitCode === null) {
+  await context?.close().catch(recordFailure)
+  await browser?.close().catch(recordFailure)
+  process.chdir(originalCwd)
+  if (originalTemp === undefined) delete process.env[tempKey]
+  else process.env[tempKey] = originalTemp
+  if (serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null) {
+    const exited = once(serverProcess, 'exit').catch(recordFailure)
     serverProcess.kill('SIGTERM')
-    await Promise.race([
-      new Promise((resolve) => serverProcess.once('exit', resolve)),
-      delay(5_000),
-    ])
-    if (serverProcess.exitCode === null) serverProcess.kill('SIGKILL')
+    await Promise.race([exited, delay(5_000, undefined, { ref: false })])
+    if (serverProcess.exitCode === null && serverProcess.signalCode === null) serverProcess.kill('SIGKILL')
+    await exited
   }
-  if (scratch) await rm(scratch, { recursive: true, force: true })
+  if (scratch) await rm(scratch, { recursive: true, force: true }).catch(recordFailure)
 }
+
+const expected404ConsoleError = consoleErrors.findIndex(({ text }) =>
+  /^Failed to load resource: the server responded with a status of 404\b/u.test(text),
+)
+if (missingImage404Responses === 1 && expected404ConsoleError >= 0) consoleErrors.splice(expected404ConsoleError, 1)
+runtimeErrors.push(...consoleErrors.map(({ text, url }) => `console.error: ${text}${url ? ` (${url})` : ''}`))
+if (runtimeErrors.length) {
+  recordFailure(new Error(`浏览器运行错误\n${runtimeErrors.join('\n')}`))
+}
+if (failures.length === 1) throw failures[0]
+if (failures.length > 1) throw new AggregateError(failures, '选图册浏览器冒烟失败')
+console.log(successLines.join('\n'))

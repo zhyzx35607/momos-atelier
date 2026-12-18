@@ -297,9 +297,34 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 
 ## 制作可打印选图册
 
-在导航栏的“作品集”页面勾选要给客户挑选的作品，点击“制作选图册”；也可以在“委托工作台”的项目卡片点击“制作选图册”，自动带入项目名称。进入后可在“选择作品”中勾选画室作品或《月下游园》原创示例，也可通过“添加本地图片”补充作品。示例插画可在[月下游园（SVG）](public/contact-sheet-example.svg)查看。拖动预览卡片或使用标题旁的上下箭头调整顺序，编辑选图册标题、作品标题与备注，并填写可选的创作者署名。可选择每页四张或九张，以及“完整显示”或“裁切铺满”。预览中的编号会按排序连续排列，并跨页延续。确认后点击“打印 / 另存为 PDF”，在浏览器对话框中选择打印机或“另存为 PDF”。选图册只读取原图，不会修改或覆盖作品文件。
+从导航进入“作品集”（`/momos-atelier/#/works`），在作品卡片左上角勾选“选图”，再点击“制作选图册”。也可在“委托工作台”（`/momos-atelier/#/commission-inbox`）的项目卡片点击“制作选图册”，自动带入项目名称。
 
-更多操作说明见[选图册使用帮助](docs/contact-sheets.md)。
+进入选图册后，可在“选择作品”中勾选画室作品或《月下游园》原创示例，也可通过“添加本地图片”补充作品。拖动预览卡片或使用标题旁的上下箭头调整顺序，编辑选图册标题、作品标题与备注，并填写可选的创作者署名。可选择每页四张或九张，以及“完整显示”或“裁切铺满”。预览中的编号会按排序连续排列，并跨页延续。确认后点击“打印 / 另存为 PDF”，在浏览器对话框中选择打印机或“另存为 PDF”。选图册以只读方式使用作品原图。
+
+操作说明和示例插画见[选图册使用帮助](docs/contact-sheets.md)和[月下游园（SVG）](public/contact-sheet-example.svg)。
+
+### 验证选图册
+
+浏览器烟测需要 Node.js 22、项目依赖、Playwright Chromium 和 Poppler 的 `pdfinfo`、`pdftotext`、`pdfimages` 命令。可在 Ubuntu 上从仓库根目录运行以下命令。
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+sudo apt-get update && sudo apt-get install -y poppler-utils
+npm run smoke:contact-sheets
+```
+
+脚本默认在系统临时目录下创建 `contact-sheet-smoke-*`，保存 Chromium 配置、临时文件和 PDF，并在结束时清理。也可设置 `TMPDIR` 指向已有的可写目录，用下面的命令直接运行。已有完整 Chromium 时，可通过 `CHROMIUM_PATH` 指定其可执行文件。
+
+```bash
+TMPDIR=/tmp node scripts/smoke_contact_sheets.mjs
+```
+
+- 在 Chromium 中从作品集勾选两幅作品进入选图册，核对作品 SVG 预览，并添加和移除原创示例图及本地 SVG。
+- 上传损坏的本地 PNG，检查提示一张图片无法读取，并确认已选作品仍可打印。
+- 从委托工作台打开选图册，检查草稿恢复时跳过缺失的初稿，并保留草稿中仍可用的项目图片。
+- 用十一张项目 PNG 核对排序、标题和备注。每页四张时应分成三页（4、4、3 张），每页九张时应分成两页（9、2 张）。重新打开 A4 PDF 核对分页、文字、编号和图片，并比较打印前后的项目记录和原图 SHA-256。
+- 让一张项目图片返回 HTTP 404，检查选中它时显示加载失败且打印按钮禁用。移除该图片后，确认其他作品保留且打印恢复可用。
 
 ## 针对性检查
 
@@ -358,7 +383,7 @@ CHROMIUM_PATH=/path/to/chromium node scripts/smoke_gallery_ci_recovery.mjs
 node scripts/smoke_gallery_ci_recovery.mjs --output-dir .tmp/gallery-ci-recovery
 ```
 
-GitHub Actions 在 Node.js 22 上按以下顺序执行检查；`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
+GitHub Actions 使用 Node.js 22，在独立作业中运行质量检查、六个端到端测试分片和各组冒烟检查。以下命令可在本地串行运行检查。`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注。
 
 ```bash
 npm ci

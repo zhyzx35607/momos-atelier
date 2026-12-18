@@ -1,10 +1,11 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import WorkArt from '../../components/WorkArt.vue'
 import { works } from '../../data/works.js'
 import { briefs } from '../commission-builder/store.js'
 import { loadBoard } from '../artwork-revisions/board.js'
+import { disposeArtworkImage, loadArtworkImage } from '../artwork-export/image.js'
 import { paginateContactSheetItems, reorderContactSheetItems } from './contactSheet.js'
 
 const route = useRoute()
@@ -21,6 +22,9 @@ const creatorCredit = ref('')
 const selected = ref([])
 const draggedId = ref('')
 const notice = ref('')
+const pendingUploads = ref(0)
+const failedUploads = ref(0)
+const imageStates = ref(new Map())
 let sourceScope = 0
 
 const staticSources = works.map((work) => ({
@@ -75,6 +79,9 @@ const selectedIds = computed(() => new Set(selected.value.map((item) => item.id)
 const pages = computed(() => paginateContactSheetItems(selected.value, layoutSize.value))
 const currentBrief = computed(() => briefs.find((brief) => brief.id === projectId.value))
 const projectLabel = computed(() => projectName.value || currentBrief.value?.clientName || currentBrief.value?.name || '')
+const failedImages = computed(() => selected.value.filter((item) => item.imageUrl && imageStates.value.get(item.imageUrl) === 'error'))
+const loadingImages = computed(() => selected.value.some((item) => item.imageUrl && !imageStates.value.has(item.imageUrl)))
+const canPrint = computed(() => selected.value.length > 0 && !pendingUploads.value && !loadingImages.value && !failedImages.value.length)
 
 function queryText(value) {
   return Array.isArray(value) ? String(value[0] || '') : String(value || '')
@@ -102,9 +109,13 @@ function restoreEntry(source, saved = {}) {
 
 function initializeFromRoute() {
   const nextProjectId = queryText(route.query.projectId)
+  sourceScope += 1
+  pendingUploads.value = 0
+  failedUploads.value = 0
+  notice.value = ''
   if (nextProjectId !== projectId.value) {
-    sourceScope += 1
     importedFiles.value = []
+    imageStates.value = new Map()
   }
   board.value = loadBoard()
   projectId.value = nextProjectId
@@ -141,6 +152,7 @@ function initializeFromRoute() {
 
 initializeFromRoute()
 watch(() => route.query, initializeFromRoute, { deep: true })
+onBeforeUnmount(() => { sourceScope += 1 })
 
 function saveDraft() {
   try {
@@ -158,7 +170,9 @@ watch([selected, sheetTitle, creatorCredit, layoutSize, imageFit], saveDraft, { 
 
 function toggleSource(source, checked) {
   if (checked) {
-    if (!selectedIds.value.has(source.id)) selected.value.push(restoreEntry(source))
+    if (selectedIds.value.has(source.id)) return
+    if (!selected.value.some((item) => item.imageUrl === source.imageUrl)) imageStates.value.delete(source.imageUrl)
+    selected.value.push(restoreEntry(source))
   } else selected.value = selected.value.filter((item) => item.id !== source.id)
 }
 
@@ -193,33 +207,46 @@ function updateItem(id, field, value) {
   if (item) item[field] = value
 }
 
-function onFilesChosen(event) {
+async function onFilesChosen(event) {
   const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith('image/'))
   event.target.value = ''
   if (!files.length) return
   const requestScope = sourceScope
-  Promise.all(files.map((file) => new Promise((resolve) => {
+  if (!pendingUploads.value) {
+    notice.value = ''
+    failedUploads.value = 0
+  }
+  pendingUploads.value += files.length
+  const sources = await Promise.all(files.map((file) => new Promise((resolve) => {
     const reader = new FileReader()
-    reader.onload = () => resolve({
-      id: `upload:${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`}`,
-      title: file.name.replace(/\.[^.]+$/, '') || '本地作品',
-      imageUrl: String(reader.result || ''),
-      kind: 'upload',
-    })
+    reader.onload = async () => {
+      const imageUrl = String(reader.result || '')
+      try {
+        const image = await loadArtworkImage(imageUrl)
+        disposeArtworkImage(image)
+        resolve({
+          id: `upload:${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`}`,
+          title: file.name.replace(/\.[^.]+$/, '') || '本地作品',
+          imageUrl,
+          kind: 'upload',
+        })
+      } catch { resolve(null) }
+    }
     reader.onerror = () => resolve(null)
-    reader.readAsDataURL(file)
-  }))).then((sources) => {
-    const valid = sources.filter(Boolean)
-    // FileReader may finish after navigation. Keep the upload in the project
-    // where it was selected instead of carrying it into another draft.
-    if (requestScope !== sourceScope) return
-    importedFiles.value.push(...valid)
-    selected.value.push(...valid.map((source) => restoreEntry(source)))
-    notice.value = `已添加 ${valid.length} 张图片；原文件保持不变。`
-  })
+    reader.onabort = () => resolve(null)
+    try { reader.readAsDataURL(file) } catch { resolve(null) }
+  })))
+  if (requestScope !== sourceScope) return
+  pendingUploads.value -= files.length
+  const valid = sources.filter(Boolean)
+  failedUploads.value += files.length - valid.length
+  importedFiles.value.push(...valid)
+  selected.value.push(...valid.map((source) => restoreEntry(source)))
+  if (valid.length) notice.value = `已添加 ${valid.length} 张图片。`
 }
 
 function printSheet() {
+  if (!canPrint.value) return
   window.print()
 }
 </script>
@@ -232,7 +259,7 @@ function printSheet() {
       </RouterLink>
       <div class="contact-sheet-actions">
         <span class="selected-count">已选 {{ selected.length }} 张</span>
-        <button type="button" class="print-button" data-testid="print-contact-sheet" :disabled="!selected.length" @click="printSheet">
+        <button type="button" class="print-button" data-testid="print-contact-sheet" :disabled="!canPrint" @click="printSheet">
           打印 / 另存为 PDF
         </button>
       </div>
@@ -282,6 +309,7 @@ function printSheet() {
         </label>
       </div>
       <p v-if="notice" class="sheet-notice" role="status">{{ notice }}</p>
+      <p v-if="failedUploads" class="sheet-error" data-testid="contact-sheet-upload-error" role="alert">{{ failedUploads }} 张图片无法读取，已跳过。请选择有效图片重试。</p>
 
       <div class="source-list" aria-label="可选作品">
         <label v-for="source in allSources" :key="source.id" class="source-option" :class="{ 'is-selected': selectedIds.has(source.id) }">
@@ -305,6 +333,8 @@ function printSheet() {
         <span>{{ selected.length }} 张 · 每页 {{ layoutSize }} 张</span>
       </div>
       <p v-if="selected.length" class="preview-edit-hint">可拖动卡片或使用箭头调整顺序，直接编辑单图标题和备注。标题最多 80 字，备注最多 160 字；打印时文字会自动换行。</p>
+      <p v-if="pendingUploads || loadingImages" class="sheet-notice preview-status" data-testid="contact-sheet-loading" role="status">{{ pendingUploads ? '正在读取本地图片，请稍候。' : '图片正在加载，完成后可打印。' }}</p>
+      <p v-if="failedImages.length" class="sheet-error preview-status" data-testid="contact-sheet-image-error" role="alert">有 {{ failedImages.length }} 张图片加载失败，请移除后重新添加。</p>
 
       <div v-if="!selected.length" class="empty-sheet">
         <span aria-hidden="true">✦</span>
@@ -336,7 +366,7 @@ function printSheet() {
             @drop="onDrop($event, item.id)"
           >
             <div class="item-art">
-              <img v-if="item.imageSrc" :src="item.imageSrc" :alt="item.title" :style="{ objectFit: imageFit }"/>
+              <img v-if="item.imageSrc" :key="`${projectId}:${item.imageSrc}`" :src="item.imageSrc" :alt="item.title" :style="{ objectFit: imageFit }" @load="imageStates.set(item.imageSrc, 'ready')" @error="imageStates.set(item.imageSrc, 'error')"/>
               <WorkArt v-else :palette="item.palette" :work-id="item.workId" :preserve-aspect-ratio="imageFit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'" />
               <span class="item-number" data-testid="sheet-item-number">{{ String(item.number).padStart(2, '0') }}</span>
             </div>
@@ -402,6 +432,8 @@ function printSheet() {
 .source-copy strong { overflow: hidden; color: #3f343b; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
 .source-copy small { color: #998892; font-size: .68rem; }
 .sheet-notice { margin: .8rem 0 0; color: #4a7953; font-size: .85rem; }
+.sheet-error { margin: .8rem 0 0; color: #a33d68; font-size: .85rem; }
+.preview-status { margin: 0 0 .9rem; }
 .contact-sheet-preview { margin-top: 2rem; }
 .preview-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin: 0 0 .9rem; }
 .preview-heading h2 { font-size: 1.6rem; }
@@ -448,6 +480,7 @@ function printSheet() {
   :global(.page-main) { display: block !important; }
   .contact-sheet-page { padding: 0 !important; }
   .contact-sheet-preview { width: auto; margin: 0; }
+  .preview-status { display: none; }
   .sheet-page { display: flex; flex-direction: column; width: 100%; height: 277mm; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; box-shadow: none; break-after: page; page-break-after: always; }
   .sheet-page:last-of-type { break-after: auto; page-break-after: auto; }
   .print-page-heading { flex: 0 0 auto; padding-bottom: 4mm; }
