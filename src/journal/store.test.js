@@ -1,8 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { countWords, diffVersions, entries, journalPost, readEntries, saveEntry, storageKey } from './store.js'
+import { clearDraft, countWords, diffVersions, entries, journalPost, readDraft, readEntries, saveDraft, saveEntry, storageKey } from './store.js'
 
 describe('local journal storage', () => {
   beforeEach(() => { localStorage.clear(); entries.splice(0, entries.length) })
+  it('isolates drafts by object id and reads back only the draft fields', () => {
+    saveDraft('local-first', { title: 'First', markdown: 'First body', wordGoalInput: '500', extra: 'ignored' }, localStorage)
+    saveDraft('new', { title: 'Second', markdown: 'Second body', wordGoalInput: '800' }, localStorage)
+
+    expect(readDraft('local-first', localStorage)).toEqual({ title: 'First', markdown: 'First body', wordGoalInput: '500' })
+    expect(readDraft('new', localStorage)).toEqual({ title: 'Second', markdown: 'Second body', wordGoalInput: '800' })
+  })
+  it('clears only the specified draft', () => {
+    saveDraft('local-first', { title: 'First', markdown: 'First body', wordGoalInput: '' }, localStorage)
+    saveDraft('new', { title: 'Second', markdown: 'Second body', wordGoalInput: '800' }, localStorage)
+
+    clearDraft('local-first', localStorage)
+
+    expect(readDraft('local-first', localStorage)).toBeNull()
+    expect(readDraft('new', localStorage)).toEqual({ title: 'Second', markdown: 'Second body', wordGoalInput: '800' })
+  })
+  it('does not throw when local draft cleanup is unavailable', () => {
+    expect(clearDraft('local-first', { removeItem() { throw new Error('storage unavailable') } })).toBe(false)
+  })
   it('counts visible Han characters and Latin or numeric runs, excluding Markdown syntax', () => {
     expect(countWords('## 今天的 Journal 2026!\n- 买了 2 apples\n- **开心** with [猫咪](https://example.com) and `code`')).toBe(16)
   })

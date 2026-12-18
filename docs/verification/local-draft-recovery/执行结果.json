@@ -1,0 +1,184 @@
+{
+  "status": "passed",
+  "startedAt": "2026-12-18T22:13:33.917Z",
+  "entryIds": {
+    "a": "local-09554de6-c760-4d0d-a346-1c83734663df",
+    "b": "local-cf925e60-3796-4123-a9d0-dede5465477e",
+    "c": "local-e3140ea8-b95d-4be7-af2a-334de3e9b832"
+  },
+  "checks": [
+    {
+      "name": "create-two-saved-entries",
+      "status": "passed",
+      "detail": "A、B 两篇手帐均先写入正式 localStorage。"
+    },
+    {
+      "name": "a-unsaved-draft",
+      "status": "passed",
+      "detail": "A 的未保存变更已存为本机草稿，正式手帐存储保持不变。"
+    },
+    {
+      "name": "isolated-unsaved-drafts",
+      "status": "passed",
+      "detail": "A 草稿不会出现在 B；A、B 草稿分别存在，且均未改动正式存储。"
+    },
+    {
+      "name": "a-refresh-restore",
+      "status": "passed",
+      "detail": "刷新 A 后手动选择恢复，标题、正文与目标均恢复到 A 草稿。"
+    },
+    {
+      "name": "a-save-and-reopen",
+      "status": "passed",
+      "detail": "恢复后正式保存；重新打开值正确且不再显示旧草稿恢复提示。"
+    },
+    {
+      "name": "b-draft-preserved-and-restored",
+      "status": "passed",
+      "detail": "保存 A 后 B 草稿仍独立存在，并可恢复出 B 自己的值。"
+    },
+    {
+      "name": "discard-keeps-formal-entry",
+      "status": "passed",
+      "detail": "C 放弃未保存变更后恢复正式值，momo-journal-v2 内容逐字节不变。"
+    },
+    {
+      "name": "zero-browser-and-server-errors",
+      "status": "passed",
+      "detail": "console.error、pageerror 与 HTTP 5xx 均为零。"
+    }
+  ],
+  "screenshots": [
+    "a-恢复提示.png",
+    "a-恢复后.png",
+    "b-恢复提示.png",
+    "b-恢复后.png",
+    "c-放弃选择前.png",
+    "c-放弃完成.png"
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http5xx": []
+  },
+  "evidence": {
+    "discard": {
+      "formalStorageBefore": [
+        {
+          "id": "local-e3140ea8-b95d-4be7-af2a-334de3e9b832",
+          "title": "SMOKE-C-放弃测试标题",
+          "markdown": "SMOKE-C-正式保存正文",
+          "wordGoal": 30,
+          "date": "2026-12-18",
+          "versions": [
+            {
+              "id": "1",
+              "number": 1,
+              "title": "SMOKE-C-放弃测试标题",
+              "markdown": "SMOKE-C-正式保存正文",
+              "date": "2026-12-18"
+            }
+          ]
+        },
+        {
+          "id": "local-cf925e60-3796-4123-a9d0-dede5465477e",
+          "title": "SMOKE-B-基础标题",
+          "markdown": "SMOKE-B-基础正文",
+          "wordGoal": 20,
+          "date": "2026-12-18",
+          "versions": [
+            {
+              "id": "1",
+              "number": 1,
+              "title": "SMOKE-B-基础标题",
+              "markdown": "SMOKE-B-基础正文",
+              "date": "2026-12-18"
+            }
+          ]
+        },
+        {
+          "id": "local-09554de6-c760-4d0d-a346-1c83734663df",
+          "title": "SMOKE-A-未保存标题",
+          "markdown": "SMOKE-A-刷新后恢复的未保存正文",
+          "wordGoal": 17,
+          "date": "2026-12-18",
+          "versions": [
+            {
+              "id": "1",
+              "number": 1,
+              "title": "SMOKE-A-基础标题",
+              "markdown": "SMOKE-A-基础正文",
+              "date": "2026-12-18"
+            },
+            {
+              "id": "2",
+              "number": 2,
+              "title": "SMOKE-A-未保存标题",
+              "markdown": "SMOKE-A-刷新后恢复的未保存正文",
+              "date": "2026-12-18"
+            }
+          ]
+        }
+      ],
+      "formalStorageAfter": [
+        {
+          "id": "local-e3140ea8-b95d-4be7-af2a-334de3e9b832",
+          "title": "SMOKE-C-放弃测试标题",
+          "markdown": "SMOKE-C-正式保存正文",
+          "wordGoal": 30,
+          "date": "2026-12-18",
+          "versions": [
+            {
+              "id": "1",
+              "number": 1,
+              "title": "SMOKE-C-放弃测试标题",
+              "markdown": "SMOKE-C-正式保存正文",
+              "date": "2026-12-18"
+            }
+          ]
+        },
+        {
+          "id": "local-cf925e60-3796-4123-a9d0-dede5465477e",
+          "title": "SMOKE-B-基础标题",
+          "markdown": "SMOKE-B-基础正文",
+          "wordGoal": 20,
+          "date": "2026-12-18",
+          "versions": [
+            {
+              "id": "1",
+              "number": 1,
+              "title": "SMOKE-B-基础标题",
+              "markdown": "SMOKE-B-基础正文",
+              "date": "2026-12-18"
+            }
+          ]
+        },
+        {
+          "id": "local-09554de6-c760-4d0d-a346-1c83734663df",
+          "title": "SMOKE-A-未保存标题",
+          "markdown": "SMOKE-A-刷新后恢复的未保存正文",
+          "wordGoal": 17,
+          "date": "2026-12-18",
+          "versions": [
+            {
+              "id": "1",
+              "number": 1,
+              "title": "SMOKE-A-基础标题",
+              "markdown": "SMOKE-A-基础正文",
+              "date": "2026-12-18"
+            },
+            {
+              "id": "2",
+              "number": 2,
+              "title": "SMOKE-A-未保存标题",
+              "markdown": "SMOKE-A-刷新后恢复的未保存正文",
+              "date": "2026-12-18"
+            }
+          ]
+        }
+      ],
+      "unchanged": true
+    }
+  },
+  "finishedAt": "2026-12-18T22:14:35.297Z"
+}
