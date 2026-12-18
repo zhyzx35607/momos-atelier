@@ -1,0 +1,38 @@
+name: Read original CI installation log
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  original-installation-log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const { createHash } = require('node:crypto')
+            const response = await github.rest.actions.downloadJobLogsForWorkflowRun({
+              ...context.repo,
+              job_id: 155132441196,
+            })
+            const original = typeof response.data === 'string'
+              ? response.data
+              : Buffer.from(response.data).toString('utf8')
+            if (!original.includes('playwright install --with-deps chromium')) {
+              throw new Error('The response does not contain the original installation log.')
+            }
+            const text = original
+              .replace(/\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+\b/gu, '[REDACTED]')
+              .replace(/(authorization:\s*(?:basic|bearer)\s+)\S+/giu, '$1[REDACTED]')
+            const chunks = text.match(/[\s\S]{1,12000}/gu) || []
+            const sha256 = createHash('sha256').update(text).digest('hex')
+            core.notice(JSON.stringify({ sourceRun: 50294432470, sourceJob: 155132441196, sha256, chunks: chunks.length }), { title: 'Original official log provenance' })
+            for (const [index, chunk] of chunks.entries()) {
+              core.notice(chunk, { title: `Original official log ${index + 1}/${chunks.length}` })
+            }
