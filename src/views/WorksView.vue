@@ -26,6 +26,9 @@ const workCopyError = ref('')
 const workBackupSuccess = ref('')
 const workBackupError = ref('')
 const workBackupId = ref(null)
+const workOfflineFeedback = ref('')
+const workOfflineError = ref('')
+const workOfflineId = ref(null)
 const workBackupFile = ref(null)
 const workBackupImportBusy = ref(false)
 const workBackupImportError = ref('')
@@ -104,6 +107,31 @@ function downloadWorkBackup(work) {
     workBackupSuccess.value = tr('已开始下载这件作品的 JSON 备份。', 'The JSON backup download has started for this artwork.', 'この作品の JSON バックアップのダウンロードを開始しました。')
   } catch {
     workBackupError.value = tr('无法下载作品备份，请确认作品仍可读取、浏览器允许下载后重试。', 'Could not download the artwork backup. Check that the artwork is available and the browser allows downloads, then try again.', '作品のバックアップをダウンロードできません。作品を読み込めることとブラウザーのダウンロード設定を確認し、もう一度お試しください。')
+  }
+}
+function downloadWorkOfflinePage(work, svg) {
+  workOfflineFeedback.value = ''
+  workOfflineError.value = ''
+  workOfflineId.value = work.id
+  try {
+    if (work.imageUrl || typeof svg !== 'string' || !svg.trim()) throw new Error('当前作品没有可读取的成稿 SVG。')
+    const localized = localizedWork(work, locale.value)
+    const html = createArtworkPortfolioHtml([{ title: localized.title, description: localized.desc, svg }], localized.title)
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = `${work.id.replace(/[^a-zA-Z0-9_-]/g, '-')}-offline.html`
+    try {
+      document.body.appendChild(link)
+      link.click()
+    } finally {
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
+    }
+    workOfflineFeedback.value = '已开始下载当前作品的离线网页，可在断网后打开查看。'
+  } catch {
+    workOfflineError.value = '无法下载离线网页，请确认当前作品的成稿可读取、浏览器允许下载后重试。'
   }
 }
 async function importWorkBackup(event) {
@@ -523,10 +551,13 @@ onBeforeUnmount(() => {
       :can-copy="!selected.imageUrl"
       :can-edit="!selected.imageUrl"
       :can-backup="!selected.imageUrl"
+      :can-offline-export="!selected.imageUrl"
       :copy-busy="copyingWorkId !== null"
       :copy-error="workCopyError"
       :backup-feedback="workBackupId === selected.id ? workBackupSuccess : ''"
       :backup-error="workBackupId === selected.id ? workBackupError : ''"
+      :offline-feedback="workOfflineId === selected.id ? workOfflineFeedback : ''"
+      :offline-error="workOfflineId === selected.id ? workOfflineError : ''"
       @close="closeWork"
       @select="selectRelated"
       @previous="browseWork(-1)"
@@ -534,6 +565,7 @@ onBeforeUnmount(() => {
       @copy="copyWork(selected)"
       @edit="editWork(selected)"
       @backup="downloadWorkBackup(selected)"
+      @offline-export="downloadWorkOfflinePage(selected, $event)"
     />
     <WatermarkedPreviewDialog v-if="previewDialogOpen" :items="previewSelection" @close="previewDialogOpen = false" />
   </div>

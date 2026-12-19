@@ -17,13 +17,16 @@ const props = defineProps({
   canCopy: { type: Boolean, default: false },
   canEdit: { type: Boolean, default: false },
   canBackup: { type: Boolean, default: false },
+  canOfflineExport: { type: Boolean, default: false },
   copyBusy: { type: Boolean, default: false },
   copyError: { type: String, default: '' },
   backupFeedback: { type: String, default: '' },
   backupError: { type: String, default: '' },
+  offlineFeedback: { type: String, default: '' },
+  offlineError: { type: String, default: '' },
   collection: { type: Array, default: () => works },
 })
-const emit = defineEmits(['close', 'select', 'previous', 'next', 'copy', 'edit', 'backup'])
+const emit = defineEmits(['close', 'select', 'previous', 'next', 'copy', 'edit', 'backup', 'offline-export'])
 const dialog = ref(null)
 const art = ref(null)
 const viewport = ref(null)
@@ -133,6 +136,15 @@ async function copy(hex) {
     copyStatus.value = tr(`请手动复制 ${hex}`, `Copy manually: ${hex}`, `手動でコピー: ${hex}`)
   }
 }
+function exportOfflineWork() {
+  if (!props.canOfflineExport || props.work.imageUrl) return
+  try {
+    const svg = art.value?.querySelector('svg')
+    emit('offline-export', svg ? new XMLSerializer().serializeToString(svg) : '')
+  } catch {
+    emit('offline-export', '')
+  }
+}
 </script>
 
 <template>
@@ -193,9 +205,10 @@ async function copy(hex) {
 
         <div class="lightbox-details">
           <p>{{ workText.desc }}</p>
-          <div v-if="canCopy || canEdit || canBackup || work.imageUrl" class="work-copy-actions">
+          <div v-if="canCopy || canEdit || canBackup || canOfflineExport || work.imageUrl" class="work-copy-actions">
             <p v-if="canCopy || canEdit">{{ tr('创建独立副本，自由修改而不影响原作。', 'Make an independent copy to edit without changing the original.', '独立したコピーを作成して、元の作品を変えずに編集できます。') }}</p>
             <p id="work-detail-backup-hint" data-testid="work-backup-notice">{{ tr('JSON 备份只包含当前单件作品已保存的数据，不含未保存草稿、账号和应用配置。外部图片不会打包，临时图片无法备份。', 'A JSON backup contains only one artwork’s saved data, not unsaved drafts, accounts, or app settings. External images are not bundled, and temporary images cannot be backed up.', 'JSON バックアップには1件の作品の保存済みデータのみ含まれます。未保存の下書き、アカウント、アプリ設定は含まれません。外部画像は同梱されず、一時画像はバックアップできません。') }}</p>
+            <p v-if="canOfflineExport && !work.imageUrl" id="work-detail-offline-hint">离线网页只包含当前作品的标题、简介和成稿，可在断网后打开查看，不包含列表中勾选的其他作品。</p>
             <div class="work-copy-buttons">
               <button v-if="canCopy" class="btn-pill" type="button" data-testid="work-detail-copy" :disabled="copyBusy" @click="emit('copy')">
                 {{ copyBusy ? tr('正在复制…', 'Copying…', 'コピー中…') : tr('复制作品', 'Copy artwork', '作品をコピー') }}
@@ -206,10 +219,15 @@ async function copy(hex) {
               <button v-if="canBackup" class="btn-pill work-edit-button" type="button" data-testid="work-backup-export" aria-describedby="work-detail-backup-hint" @click="emit('backup')">
                 {{ tr('下载备份', 'Download backup', 'バックアップをダウンロード') }}
               </button>
+              <button v-if="canOfflineExport && !work.imageUrl" class="btn-pill work-edit-button" type="button" data-testid="work-offline-export" aria-describedby="work-detail-offline-hint" @click="exportOfflineWork">
+                下载离线网页
+              </button>
             </div>
             <p v-if="copyError" class="work-copy-error" role="alert">{{ copyError }}</p>
             <p v-if="backupFeedback" data-testid="work-backup-success" role="status">{{ backupFeedback }}</p>
             <p v-if="backupError" class="work-copy-error" data-testid="work-backup-error" role="alert">{{ backupError }}</p>
+            <p v-if="offlineFeedback" data-testid="work-offline-feedback" role="status">{{ offlineFeedback }}</p>
+            <p v-if="offlineError" class="work-copy-error" data-testid="work-offline-error" role="alert">{{ offlineError }}</p>
           </div>
           <dl>
             <dt>{{ tr('创作工具', 'Tools', '制作ツール') }}</dt>
