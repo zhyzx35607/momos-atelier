@@ -14,9 +14,13 @@ const props = defineProps({
   total: { type: Number, required: true },
   canPrevious: { type: Boolean, default: false },
   canNext: { type: Boolean, default: false },
+  canCopy: { type: Boolean, default: false },
+  canEdit: { type: Boolean, default: false },
+  copyBusy: { type: Boolean, default: false },
+  copyError: { type: String, default: '' },
   collection: { type: Array, default: () => works },
 })
-const emit = defineEmits(['close', 'select', 'previous', 'next'])
+const emit = defineEmits(['close', 'select', 'previous', 'next', 'copy', 'edit'])
 const dialog = ref(null)
 const art = ref(null)
 const viewport = ref(null)
@@ -164,9 +168,9 @@ async function copy(hex) {
             <div class="preview-layer" :style="{ transform }">
               <div ref="art" class="art">
                 <img v-if="work.imageUrl" :src="work.imageUrl" :alt="workText.title" :width="work.width" :height="work.height" />
-                <WorkArt v-else :work-id="work.id" :palette="work.palette" />
+                <WorkArt v-else :work-id="work.sceneId || work.id" :palette="work.palette" />
               </div>
-              <div v-if="!work.imageUrl" class="art" :style="{ clipPath: `inset(0 ${100 - comparison}% 0 0)` }"><WorkArt :work-id="work.id" :palette="work.palette" sketch /></div>
+              <div v-if="!work.imageUrl" class="art" :style="{ clipPath: `inset(0 ${100 - comparison}% 0 0)` }"><WorkArt :work-id="work.sceneId || work.id" :palette="work.palette" sketch /></div>
             </div>
             <span v-if="!work.imageUrl" class="divider" :style="{ left: `${comparison}%` }" aria-hidden="true"><span>↔</span></span>
           </div>
@@ -186,6 +190,18 @@ async function copy(hex) {
 
         <div class="lightbox-details">
           <p>{{ workText.desc }}</p>
+          <div v-if="canCopy || canEdit" class="work-copy-actions">
+            <p>{{ tr('创建独立副本，自由修改而不影响原作。', 'Make an independent copy to edit without changing the original.', '独立したコピーを作成して、元の作品を変えずに編集できます。') }}</p>
+            <div class="work-copy-buttons">
+              <button v-if="canCopy" class="btn-pill" type="button" data-testid="work-detail-copy" :disabled="copyBusy" @click="emit('copy')">
+                {{ copyBusy ? tr('正在复制…', 'Copying…', 'コピー中…') : tr('复制作品', 'Copy artwork', '作品をコピー') }}
+              </button>
+              <button v-if="canEdit" class="btn-pill work-edit-button" type="button" data-testid="work-detail-edit" :disabled="copyBusy" @click="emit('edit')">
+                {{ tr('继续编辑', 'Continue editing', '編集を続ける') }}
+              </button>
+            </div>
+            <p v-if="copyError" class="work-copy-error" role="alert">{{ copyError }}</p>
+          </div>
           <dl>
             <dt>{{ tr('创作工具', 'Tools', '制作ツール') }}</dt>
             <dd>{{ workText.tools }}</dd>
@@ -221,7 +237,7 @@ async function copy(hex) {
           <button v-for="item in related" :key="item.id" type="button" @click="emit('select', item.id)">
             <span class="related-art">
               <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.title" :width="item.width" :height="item.height" />
-              <WorkArt v-else :work-id="item.id" :palette="item.palette" />
+              <WorkArt v-else :work-id="item.sceneId || item.id" :palette="item.palette" />
             </span>
             {{ item.title }}
           </button>
@@ -272,6 +288,13 @@ async function copy(hex) {
 .lightbox-details dl { padding: 13px 0; }
 .lightbox-details dt, .lightbox-details h3 { font-weight: bold; }
 .lightbox-details dd { margin: 0; }
+.work-copy-actions { margin: 16px 0; padding: 14px; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-bg-soft); }
+.work-copy-actions p { margin: 0 0 10px; font-size: .86rem; }
+.work-copy-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.work-copy-buttons .btn-pill { padding: 9px 14px; font-size: .86rem; }
+.work-copy-buttons .work-edit-button { background: var(--c-card); color: var(--c-primary-deep); }
+.work-copy-buttons button:disabled { opacity: .55; cursor: wait; }
+.work-copy-actions .work-copy-error { margin: 10px 0 0; color: var(--c-primary-deep); }
 .swatches { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
 .swatch { background: var(--c-bg-soft); border-radius: 10px; padding: 4px; font-size: .72rem; }
 .swatch span { display: block; width: 100%; min-width: 51px; height: 27px; border-radius: 7px; border: 1px solid #4a445826; }

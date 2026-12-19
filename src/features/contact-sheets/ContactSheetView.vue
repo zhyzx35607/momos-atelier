@@ -5,6 +5,7 @@ import WorkArt from '../../components/WorkArt.vue'
 import { works } from '../../data/works.js'
 import { briefs } from '../commission-builder/store.js'
 import { loadBoard } from '../artwork-revisions/board.js'
+import { loadWorkCopies } from '../work-duplication/api.js'
 import { paginateContactSheetItems, reorderContactSheetItems } from './contactSheet.js'
 
 const route = useRoute()
@@ -23,10 +24,10 @@ const draggedId = ref('')
 const notice = ref('')
 let sourceScope = 0
 
-const staticSources = works.map((work) => ({
+const staticSources = [...works, ...loadWorkCopies()].map((work) => ({
   id: work.id,
   title: work.title,
-  workId: work.id,
+  workId: work.sceneId || work.id,
   palette: work.palette,
   description: work.desc,
   kind: 'portfolio',

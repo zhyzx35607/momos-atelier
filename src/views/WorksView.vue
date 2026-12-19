@@ -7,6 +7,7 @@ import WorkLightbox from '../components/WorkLightbox.vue'
 import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
 import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfolioHtml.js'
 import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
+import { createWorkCopy, loadWorkCopies } from '../features/work-duplication/api.js'
 import { works, workCategories, localizedWork } from '../data/works.js'
 import { filterWorks, workOrientations } from '../lib/gallery.js'
 import { isFavorite, toggleFavorite } from '../lib/favorites.js'
@@ -18,6 +19,9 @@ const router = useRouter()
 const filters = Object.keys(workCategories)
 const active = ref('all')
 const orientation = ref('all')
+const workCopies = ref(loadWorkCopies())
+const copyingWorkId = ref(null)
+const workCopyError = ref('')
 const localWorks = ref([])
 const localUploadCategory = ref('daily')
 const localUploadBusy = ref(false)
@@ -34,7 +38,7 @@ const selectedArtworkFeedback = ref('')
 const selectedArtworkError = ref('')
 const previewDialogOpen = ref(false)
 const locale = computed(() => activeLocale.value)
-const allWorks = computed(() => [...works, ...localWorks.value])
+const allWorks = computed(() => [...works, ...workCopies.value, ...localWorks.value])
 const filtered = computed(() => filterWorks(allWorks.value, active.value, orientation.value))
 const selected = computed(() => allWorks.value.find((work) => work.id === selectedId.value) ?? null)
 const comparisonWorks = computed(() => comparisonIds.value
@@ -46,6 +50,28 @@ const TAPES = ['#ffd1dc', '#c8b6e2', '#b8e6c8', '#a8d8ea', '#fdbcb4']
 const rotation = (i) => [-3, 2.5, -1.5, 3.5, -2.5, 2][i % 6]
 let localWorkSequence = 0
 let disposed = false
+
+function syncWorkCopies() {
+  workCopies.value = loadWorkCopies()
+  syncFromRoute()
+}
+async function copyWork(work) {
+  if (copyingWorkId.value || work.imageUrl) return
+  copyingWorkId.value = work.id
+  workCopyError.value = ''
+  try {
+    const copy = createWorkCopy(work)
+    workCopies.value = loadWorkCopies()
+    await router.push({ name: 'work-editor', params: { id: copy.id } })
+  } catch {
+    workCopyError.value = tr('无法复制并打开作品，请确认浏览器本地存储可用后重试。', 'Could not copy and open this artwork. Check that browser storage is available and try again.', '作品をコピーして開けませんでした。ブラウザーの保存機能を確認して、もう一度お試しください。')
+  } finally {
+    copyingWorkId.value = null
+  }
+}
+function editWork(work) {
+  router.push({ name: 'work-editor', params: { id: work.id } })
+}
 
 async function importLocalArtworks(event) {
   const files = Array.from(event.target.files ?? [])
@@ -208,7 +234,7 @@ function downloadSelectedArtworkPortfolio() {
   selectedArtworkFeedback.value = '正在准备所选作品集网页…'
   try {
     const items = selectedOriginalArtworks.value.map((item) => {
-      const work = works.find((candidate) => candidate.id === item.id)
+      const work = allWorks.value.find((candidate) => candidate.id === item.id)
       if (!work) throw new Error('所选作品已无法找到，请重新勾选后重试。')
       const localized = localizedWork(work, locale.value)
       return { title: localized.title, description: localized.desc, svg: item.svg }
@@ -236,8 +262,10 @@ function downloadSelectedArtworkPortfolio() {
 }
 
 watch(() => route.query.work, syncFromRoute, { immediate: true })
+window.addEventListener('storage', syncWorkCopies)
 onBeforeUnmount(() => {
   disposed = true
+  window.removeEventListener('storage', syncWorkCopies)
   localWorks.value.forEach((work) => URL.revokeObjectURL(work.imageUrl))
 })
 </script>
@@ -350,6 +378,8 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <p v-if="workCopyError" class="work-copy-error" data-testid="work-copy-error" role="alert">{{ workCopyError }}</p>
+
     <div v-if="!filtered.length" class="empty-state" data-testid="gallery-empty-state" role="status">
       <p>{{ tr('没有符合当前分类和方向的作品，请调整筛选条件。', 'No artwork matches this category and orientation. Try changing the filters.', 'このカテゴリーと向きに一致する作品はありません。条件を変更してください。') }}</p>
       <button type="button" class="filter-chip" @click="resetFilters">{{ tr('重置筛选', 'Reset filters', '条件をリセット') }}</button>
@@ -383,6 +413,17 @@ onBeforeUnmount(() => {
         <PolaroidCard :work="localizedWork(work, locale)" :rotate="rotation(index)"
                       :tape-color="TAPES[index % TAPES.length]" @select="openWork"
         />
+        <div v-if="!work.imageUrl" class="work-copy-actions">
+          <button type="button" class="work-copy-button" data-testid="work-copy" :disabled="copyingWorkId !== null"
+                  :aria-label="tr(`复制作品：${localizedWork(work, locale).title}`, `Copy artwork: ${localizedWork(work, locale).title}`, `作品をコピー：${localizedWork(work, locale).title}`)"
+                  @click="copyWork(work)"
+          >
+            {{ copyingWorkId === work.id ? tr('正在复制…', 'Copying…', 'コピー中…') : tr('复制作品', 'Copy artwork', '作品をコピー') }}
+          </button>
+          <button v-if="work.sourceId" type="button" class="work-edit-button" data-testid="work-edit" :disabled="copyingWorkId !== null" @click="editWork(work)">
+            {{ tr('继续编辑', 'Continue editing', '編集を続ける') }}
+          </button>
+        </div>
         <label class="comparison-select" :class="{ selected: comparisonIds.includes(work.id), unavailable: comparisonIds.length === 2 && !comparisonIds.includes(work.id) }">
           <input type="checkbox" :data-testid="`gallery-compare-select-${work.id}`" :checked="comparisonIds.includes(work.id)"
                  :disabled="comparisonIds.length === 2 && !comparisonIds.includes(work.id)" aria-describedby="gallery-compare-hint"
@@ -405,10 +446,16 @@ onBeforeUnmount(() => {
       :total="navigationWorks.length"
       :can-previous="selectedIndex > 0"
       :can-next="selectedIndex < navigationWorks.length - 1"
+      :can-copy="!selected.imageUrl"
+      :can-edit="Boolean(selected.sourceId)"
+      :copy-busy="copyingWorkId !== null"
+      :copy-error="workCopyError"
       @close="closeWork"
       @select="selectRelated"
       @previous="browseWork(-1)"
       @next="browseWork(1)"
+      @copy="copyWork(selected)"
+      @edit="editWork(selected)"
     />
     <WatermarkedPreviewDialog v-if="previewDialogOpen" :items="previewSelection" @close="previewDialogOpen = false" />
   </div>
@@ -433,6 +480,13 @@ onBeforeUnmount(() => {
 .original-artwork-feedback, .original-artwork-error { margin: 0; text-align: center; font-size: .84rem; }
 .original-artwork-feedback { color: var(--c-muted); }
 .original-artwork-error { color: var(--c-primary-deep); }
+.work-copy-error { color: var(--c-primary-deep); text-align: center; }
+.work-copy-actions { position: relative; z-index: 4; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; }
+.work-copy-actions button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-primary-deep); font: inherit; font-size: .84rem; font-weight: 800; cursor: pointer; }
+.work-copy-actions .work-edit-button { background: var(--c-primary); color: #fff; }
+.work-copy-actions button:disabled { opacity: .55; cursor: wait; }
+.work-copy-actions button:focus-visible { outline: 3px solid var(--c-primary-deep); outline-offset: 4px; }
+.work-copy-actions + .comparison-select { margin-top: 10px; }
 .preview-export-button, .project-files-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; background: var(--c-primary); color: #fff; font: inherit; font-weight: 800; text-decoration: none; }
 .preview-export-button { cursor: pointer; }
 .preview-export-button:disabled { cursor: not-allowed; opacity: .52; }

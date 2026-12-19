@@ -3,10 +3,12 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import WorkArt from '../components/WorkArt.vue'
 import { works, localizedWork } from '../data/works.js'
+import { loadWorkCopies } from '../features/work-duplication/api.js'
 import { favoriteIds, isFavorite, toggleFavorite, clearFavorites } from '../lib/favorites.js'
 import { locale, tr } from '../i18n.js'
 
-const favoriteWorks = computed(() => works
+const allWorks = [...works, ...loadWorkCopies()]
+const favoriteWorks = computed(() => allWorks
   .filter((work) => favoriteIds.value.includes(work.id))
   .map((work) => localizedWork(work, locale.value)))
 
@@ -56,7 +58,7 @@ function removeFavorite(work) {
         >
           <span class="favorite-artwork" aria-hidden="true">
             <img v-if="work.imageUrl" :src="work.imageUrl" :alt="work.title" :width="work.width" :height="work.height" />
-            <WorkArt v-else :work-id="work.id" :palette="work.palette" :seed="work.id.length * 7" />
+            <WorkArt v-else :work-id="work.sceneId || work.id" :palette="work.palette" :seed="(work.sceneId || work.id).length * 7" />
           </span>
           <span class="favorite-caption">
             <span class="favorite-title-row">

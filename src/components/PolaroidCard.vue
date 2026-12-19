@@ -48,7 +48,7 @@ function reset() { tiltX.value = tiltY.value = 0 }
     <span class="tape" aria-hidden="true"></span>
     <span class="photo">
       <img v-if="work.imageUrl" :src="work.imageUrl" :alt="text.title" :width="work.width" :height="work.height" />
-      <WorkArt v-else :work-id="work.id" :palette="work.palette" :seed="work.id.length * 7 + rotate" />
+      <WorkArt v-else :work-id="work.sceneId || work.id" :palette="work.palette" :seed="(work.sceneId || work.id).length * 7 + rotate" />
     </span>
     <span class="caption">
       <span class="caption-row">
