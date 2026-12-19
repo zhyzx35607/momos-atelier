@@ -95,7 +95,19 @@ jobs:
       - run: npm run smoke:work-copy
       - run: node scripts/smoke_gallery_compare.mjs
       - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
-      - run: node scripts/smoke_gallery_portfolio_export.mjs
+      - name: 验证作品离线展示交付
+        env:
+          OFFLINE_SHOWCASE_EVIDENCE_DIR: ${{ runner.temp }}/offline-showcase
+        run: |
+          set -o pipefail
+          mkdir -p "$OFFLINE_SHOWCASE_EVIDENCE_DIR"
+          npm run smoke:offline-showcase 2>&1 | tee "$OFFLINE_SHOWCASE_EVIDENCE_DIR/ci-console.log"
+      - name: 上传作品离线展示证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-showcase-${{ github.sha }}
+          path: ${{ runner.temp }}/offline-showcase/
       - name: Verify unsaved work recovery
         env:
           UNSAVED_WORK_EVIDENCE_DIR: ${{ runner.temp }}/unsaved-work-recovery

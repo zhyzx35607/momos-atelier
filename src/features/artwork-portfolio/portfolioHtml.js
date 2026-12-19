@@ -48,7 +48,7 @@ export function createArtworkPortfolioHtml(items, title = '我的作品集') {
     * { box-sizing: border-box; }
     body { margin: 0; }
     main { width: min(1120px, 100% - 32px); margin: 0 auto; padding: 48px 0 64px; }
-    h1 { margin: 0 0 32px; font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.15; }
+    h1 { margin: 0 0 32px; font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.15; overflow-wrap: anywhere; }
     .artwork-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px; }
     .artwork-card { overflow: hidden; border: 1px solid #e8e1d8; border-radius: 16px; background: #fff; box-shadow: 0 8px 24px rgb(49 38 25 / 6%); }
     .artwork-card img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: #fbfaf8; }
