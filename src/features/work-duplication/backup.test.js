@@ -154,6 +154,20 @@ describe('work backups', () => {
     expect(JSON.parse(localStorage.getItem(WORK_COPY_STORAGE_KEY))).toEqual([restored])
   })
 
+  it('keeps an existing same-title work when restoring another copy', () => {
+    const existing = sampleWork({ id: 'work-copy-existing', title: '云端下午茶' })
+    const originalStorage = JSON.stringify([existing])
+    localStorage.setItem(WORK_COPY_STORAGE_KEY, originalStorage)
+    const restored = restoreWorkBackup(backupFor(sampleWork({ title: existing.title })), localStorage, { idFactory: () => 'same-title' })
+
+    expect(restored).toMatchObject({ id: 'work-copy-same-title', title: existing.title })
+    expect(restored.id).not.toBe(existing.id)
+    expect(JSON.parse(localStorage.getItem(WORK_COPY_STORAGE_KEY))).toEqual([existing, restored])
+    expect(JSON.parse(localStorage.getItem(WORK_COPY_STORAGE_KEY))[0]).toEqual(existing)
+    expect(JSON.parse(localStorage.getItem(WORK_COPY_STORAGE_KEY))[0].title).toBe(restored.title)
+    expect(localStorage.getItem(WORK_COPY_STORAGE_KEY)).not.toBe(originalStorage)
+  })
+
   it('uses the source work id when a backup came from an original work', () => {
     const original = sampleWork({ id: 'original-work' })
     delete original.sourceId

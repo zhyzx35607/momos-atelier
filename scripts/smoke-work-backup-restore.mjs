@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -14,7 +15,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const sourceId = 'cloud-tea'
 const copyStorageKey = 'momo-work-duplicates-v1'
 const originalStorageKey = 'momo-work-originals-v1'
-const exportedTitle = '云端下午茶 · 已保存的单件备份'
+const exportedTitle = '云端下午茶'
 const exportedDescription = '保存后的独立创作：青绿云朵、奶油星光与暖色茶杯。'
 const exportedPalette = ['#587c70', '#587c70', '#fff1cc', '#d58d73', '#c2d4dd']
 const editedTitle = '云端下午茶 · 备份恢复后独立编辑'
@@ -28,6 +29,16 @@ const otherWork = {
   sourceId: 'star-postman',
   title: 'SMOKE_UNRELATED_WORK_MUST_NOT_BE_EXPORTED',
 }
+const excludedData = [
+  ['private configuration value', privateSentinel],
+  ['session credential value', sessionSentinel],
+  ['unrelated work ID', otherWork.id],
+  ['unrelated work title', otherWork.title],
+  ['private configuration key', 'smoke-private-config'],
+  ['session credential key', 'smoke-session-credential'],
+  ['saved copies storage key', copyStorageKey],
+  ['original works storage key', originalStorageKey],
+]
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node scripts/smoke-work-backup-restore.mjs\n通过真实浏览器下载单作品 JSON，在全新浏览器上下文中选择文件恢复，验证编辑持久化、同名不覆盖、原作不变和非法文件无副作用。可用 WORK_BACKUP_RESTORE_EVIDENCE_DIR 指定证据目录，CHROMIUM_PATH 指定 Chromium。')
@@ -282,18 +293,34 @@ try {
   assert.match(download.suggestedFilename(), /\.json$/i)
   const backupPath = join(evidenceDirectory, 'backup.json')
   await download.saveAs(backupPath)
-  const backupText = await readFile(backupPath, 'utf8')
+  const backupBytes = await readFile(backupPath)
+  const backupText = backupBytes.toString('utf8')
   const backup = JSON.parse(backupText)
   assert.deepEqual(Object.keys(backup).sort(), ['exportedAt', 'format', 'version', 'work'])
   assert.equal(backup.format, 'momos-work-backup')
   assert.equal(backup.version, 1)
   assert.equal(new Date(backup.exportedAt).toISOString(), backup.exportedAt)
   assert.deepEqual(backup.work, savedExportCopy, 'All saved copy metadata, including edits and scene provenance, must round-trip without loss')
-  for (const sentinel of [privateSentinel, sessionSentinel, otherWork.id, otherWork.title, 'smoke-private-config', 'smoke-session-credential', copyStorageKey, originalStorageKey]) {
+  for (const [label, sentinel] of excludedData) {
     assert.ok(!backupText.includes(sentinel), `Backup must not include unrelated or private data: ${sentinel}`)
+    checked(`下载文件未包含${label}`)
   }
   assert.deepEqual(await storageSnapshot(page), exportStorage, 'Export must not change saved artwork or application state')
-  result.download = { filename: download.suggestedFilename(), bytes: Buffer.byteLength(backupText), format: backup.format, version: backup.version, workId: backup.work.id, workFields: Object.keys(backup.work).sort() }
+  result.download = {
+    filename: download.suggestedFilename(),
+    bytes: backupBytes.byteLength,
+    sha256: createHash('sha256').update(backupBytes).digest('hex'),
+    format: backup.format,
+    version: backup.version,
+    workId: backup.work.id,
+    workTitle: backup.work.title,
+    workFields: Object.keys(backup.work).sort(),
+    exclusionChecks: excludedData.map(([label]) => label),
+  }
+  console.log(`实际下载文件核验：${result.download.filename}，${result.download.bytes} 字节，SHA-256 ${result.download.sha256}；仅含作品 ${result.download.workId}（${result.download.workTitle}），已通过 ${result.download.exclusionChecks.length} 项其他数据排除断言。`)
+  await expect(lightbox.getByTestId('work-backup-notice')).toContainText('外部图片不会打包')
+  await expect(lightbox.getByTestId('work-backup-notice')).toContainText('临时图片无法备份')
+  checked('作品详情明确提示外部图片不会打包、临时图片无法备份')
   await screenshot(page, '01-exported-saved-copy.png')
   await lightbox.getByTestId('work-close').click()
   await expect(lightbox).toBeHidden()
@@ -319,6 +346,7 @@ try {
   assert.notEqual(restored.id, sourceId)
   assert.notEqual(restored.id, backup.work.id)
   assert.ok(restored.id.startsWith('work-copy-'))
+  assert.equal(restored.title, original.title, 'The restored copy intentionally shares the original artwork title')
   assert.deepEqual(restored, { ...backup.work, id: restored.id, sourceId: backup.work.sourceId || backup.work.id })
   result.restoredId = restored.id
   const editor = page.getByTestId('work-copy-editor')
@@ -328,6 +356,12 @@ try {
   await expect(editor).toBeHidden()
   await expect(workCard(page, restored.id)).toBeVisible()
   assert.equal(await page.locator('div[data-testid^="work-card-"]').count(), initialCardCount + 1)
+  assert.equal(await workCard(page, sourceId).count(), 1, 'Restoring a same-title copy must retain exactly one original card')
+  await workCard(page, sourceId).locator('.polaroid').click()
+  await expect(page.getByTestId('work-lightbox')).toBeVisible()
+  assert.deepEqual(await detailSnapshot(page.getByTestId('work-lightbox')), original, 'Restoring a same-title copy must not overwrite the original artwork')
+  await page.getByTestId('work-lightbox').getByTestId('work-close').click()
+  await expect(page.getByTestId('work-lightbox')).toBeHidden()
   lightbox = page.getByTestId('work-lightbox')
   await workCard(page, restored.id).locator('.polaroid').click()
   await expect(lightbox).toBeVisible()
@@ -436,11 +470,14 @@ try {
   }
   await screenshot(page, '05-invalid-file-no-partial-restore.png')
   assert.equal(await page.evaluate(key => localStorage.getItem(key), originalStorageKey), freshOriginalStorage)
+  const permissionAnomalyPattern = /\b(?:NotAllowedError|EACCES|EPERM|ERR_ACCESS_DENIED)\b|permission(?:\s+error|\s+denied|\s+denial)?|权限(?:异常|拒绝)/i
+  result.permissionAnomalies = [...browserLog, ...serverErrors, app?.getOutput() || ''].filter(entry => permissionAnomalyPattern.test(entry))
+  assert.deepEqual(result.permissionAnomalies, [], 'No permission-related browser or server anomalies are allowed')
   assert.deepEqual(browserErrors, [], 'No browser console errors or pageerrors are allowed')
   assert.deepEqual(serverErrors, [], 'No HTTP 5xx responses are allowed')
-  checked('损坏 JSON、不支持的版本和格式均显示明确界面错误，不产生部分导入或存储变更')
+  checked('同名原作未被覆盖；损坏 JSON、不支持的版本和格式均显示明确错误且不产生存储变更')
   result.status = 'passed'
-  console.log('单作品备份恢复冒烟验证通过。浏览器控制台及页面错误：0；HTTP 5xx 响应：0。')
+  console.log(`单作品备份恢复冒烟验证通过。浏览器控制台及页面错误：${browserErrors.length}；HTTP 5xx 响应：${serverErrors.length}；权限异常：${result.permissionAnomalies.length}。`)
 } catch (error) {
   failure = error
   result.status = 'failed'
@@ -459,6 +496,7 @@ try {
   result.finishedAt = new Date().toISOString()
   result.browserErrors = browserErrors
   result.serverErrors = serverErrors
+  result.permissionAnomalies ??= [...browserLog, ...serverErrors, app?.getOutput() || ''].filter(entry => /\b(?:NotAllowedError|EACCES|EPERM|ERR_ACCESS_DENIED)\b|permission(?:\s+error|\s+denied|\s+denial)?|权限(?:异常|拒绝)/i.test(entry))
   if (!failure && (browserErrors.length || serverErrors.length)) {
     result.status = 'failed'
     result.error = '清理过程中发现浏览器或服务端错误。'
