@@ -44,7 +44,7 @@ onBeforeUnmount(() => {
           <h3 :id="`gallery-comparison-title-${work.id}`">{{ work.title }}</h3>
           <div class="comparison-art" role="img" :aria-label="work.title">
             <img v-if="work.imageUrl" :src="work.imageUrl" alt="" :width="work.width" :height="work.height" />
-            <WorkArt v-else :work-id="work.id" :palette="work.palette" />
+            <WorkArt v-else :work-id="work.sceneId || work.id" :palette="work.palette" />
           </div>
           <p class="comparison-dimensions" :data-testid="`gallery-comparison-dimensions-${work.id}`">
             {{ tr('原图尺寸', 'Original dimensions', '元画像のサイズ') }}<br />

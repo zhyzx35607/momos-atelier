@@ -36,7 +36,7 @@ export const workCategories = {
 }
 
 export const works = source.map(([id, title, en, jp, date, category, palette, desc, enDesc, jpDesc]) => ({
-  id, title, en, jp, date, category, palette, desc, enDesc, jpDesc, tools: tools[category],
+  id, sceneId: id, title, en, jp, date, category, palette, desc, enDesc, jpDesc, tools: tools[category],
   width: 300,
   height: 240,
   tags: ['原创', workCategories[category][0]],
