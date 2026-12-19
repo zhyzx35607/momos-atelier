@@ -168,6 +168,8 @@ PLAYWRIGHT_BROWSERS_PATH=/path/to/playwright-browsers node scripts/smoke-work-of
 
 脚本使用合成作品和图片，通过作品详情下载 HTML。停止临时 Vite 后，脚本会在全新的离线 Chromium 上下文中打开文件，核对标题、描述换行和内嵌图像。结果 `result.json`、脱敏事件 `events.jsonl` 和截图默认写入 `evidence/work-offline-preview/`，可用 `WORK_OFFLINE_PREVIEW_EVIDENCE_DIR` 更改输出目录。GitHub Actions 将证据上传到 `work-offline-preview-<提交 SHA>` 产物。
 
+实现提交 `e8e9c85` 的完整补丁、工作流全部变化、断言索引与实际复跑证据见[第二轮审阅记录](docs/work-offline-preview-round-2-review.md)。
+
 ## 导出离线 HTML 作品集
 
 在“作品集”页面勾选要分享作品的“原图”复选框，再点击“导出作品集网页”。这与原图 ZIP 共用同一组选中作品，切换分类也会保留选择。下载的文件名为 `选中作品集.html`；文件内包含所选作品的图片、标题和已有说明，图片素材直接嵌入 HTML，因此不需要同时发送图片文件。将该 HTML 文件保存到电脑后，可直接用浏览器打开；即使没有网络、没有启动画室，也无需安装画室或其他图库软件。分享时直接发送这个 HTML 文件即可，接收者用浏览器打开便能查看。导出不会更改现有作品文件。

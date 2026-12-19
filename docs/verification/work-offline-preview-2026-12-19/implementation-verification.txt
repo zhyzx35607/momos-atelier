@@ -1,0 +1,18 @@
+实现提交：e8e9c85f0b8a03ac3874648c54ec97bc30d9fc66
+父提交：e80e9547c7776c2b78ae0689b4e6596666c88a5e
+生成命令：git diff --binary --full-index --no-ext-diff e80e9547c7776c2b78ae0689b4e6596666c88a5e e8e9c85f0b8a03ac3874648c54ec97bc30d9fc66
+
+ .github/workflows/ci.yml                           |  74 ++-
+ README.md                                          |  45 +-
+ package.json                                       |   1 +
+ scripts/smoke-work-offline-preview.mjs             | 531 +++++++++++++++++++++
+ src/components/WorkLightbox.vue                    |  55 ++-
+ src/features/work-offline-preview/offlineHtml.js   | 183 +++++++
+ .../work-offline-preview/offlineHtml.test.js       | 221 +++++++++
+ 7 files changed, 1106 insertions(+), 4 deletions(-)
+
+完整补丁 SHA-256：
+aaa8102e4381c81c7afc5afbfd20161df135cfc3727819dbfd79c14428ca0d49  docs/verification/work-offline-preview-2026-12-19/implementation.patch
+
+PASS 补丁与指定 Git 差异逐字节相同
+PASS 在父提交的临时索引应用完整补丁后，树哈希等于实现提交：60fc6affa561407953d2409de541536d5d64cfdf

@@ -1,0 +1,1278 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 09d874a4cac414ca5631ecb7d96f5e9177608cc9..ad3832aa6637ccfda3377165045199744faeb482 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -94,8 +94,45 @@ jobs:
+       - run: npm run smoke:gallery-favorites
+       - run: npm run smoke:work-copy
+       - run: node scripts/smoke_gallery_compare.mjs
++
++  gallery-export-smokes:
++    timeout-minutes: 6
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++      - run: npm ci
++      - run: npx playwright install --with-deps chromium
+       - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
+       - run: node scripts/smoke_gallery_portfolio_export.mjs
++      - name: 验证单作品离线展示页
++        env:
++          WORK_OFFLINE_PREVIEW_EVIDENCE_DIR: ${{ runner.temp }}/work-offline-preview
++        run: |
++          set -o pipefail
++          mkdir -p "$WORK_OFFLINE_PREVIEW_EVIDENCE_DIR"
++          node scripts/smoke-work-offline-preview.mjs 2>&1 | tee "$WORK_OFFLINE_PREVIEW_EVIDENCE_DIR/ci-console.log"
++      - name: 上传离线展示页证据
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: work-offline-preview-${{ github.sha }}
++          path: ${{ runner.temp }}/work-offline-preview/
++
++  unsaved-work-recovery-smoke:
++    timeout-minutes: 6
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++      - run: npm ci
++      - run: npx playwright install --with-deps chromium
+       - name: Verify unsaved work recovery
+         env:
+           UNSAVED_WORK_EVIDENCE_DIR: ${{ runner.temp }}/unsaved-work-recovery
+@@ -109,6 +146,18 @@ jobs:
+         with:
+           name: unsaved-work-recovery-${{ github.sha }}
+           path: ${{ runner.temp }}/unsaved-work-recovery/
++
++  work-backup-restore-smoke:
++    timeout-minutes: 6
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++      - run: npm ci
++      - run: npx playwright install --with-deps chromium
+       - name: 验证作品备份与恢复
+         env:
+           WORK_BACKUP_RESTORE_EVIDENCE_DIR: ${{ runner.temp }}/work-backup-restore
+@@ -140,7 +189,16 @@ jobs:
+ 
+   test-and-build:
+     if: always()
+-    needs: [quality, end-to-end, commission-smokes, artwork-smokes, gallery-smokes, delivery-smokes]
++    needs:
++      - quality
++      - end-to-end
++      - commission-smokes
++      - artwork-smokes
++      - gallery-smokes
++      - gallery-export-smokes
++      - unsaved-work-recovery-smoke
++      - work-backup-restore-smoke
++      - delivery-smokes
+     timeout-minutes: 6
+     runs-on: ubuntu-latest
+     steps:
+@@ -151,9 +209,21 @@ jobs:
+           COMMISSION_SMOKES_RESULT: ${{ needs.commission-smokes.result }}
+           ARTWORK_SMOKES_RESULT: ${{ needs.artwork-smokes.result }}
+           GALLERY_SMOKES_RESULT: ${{ needs.gallery-smokes.result }}
++          GALLERY_EXPORT_SMOKES_RESULT: ${{ needs.gallery-export-smokes.result }}
++          UNSAVED_WORK_RECOVERY_SMOKE_RESULT: ${{ needs.unsaved-work-recovery-smoke.result }}
++          WORK_BACKUP_RESTORE_SMOKE_RESULT: ${{ needs.work-backup-restore-smoke.result }}
+           DELIVERY_SMOKES_RESULT: ${{ needs.delivery-smokes.result }}
+         run: |
+-          for result in "$QUALITY_RESULT" "$END_TO_END_RESULT" "$COMMISSION_SMOKES_RESULT" "$ARTWORK_SMOKES_RESULT" "$GALLERY_SMOKES_RESULT" "$DELIVERY_SMOKES_RESULT"; do
++          for result in \
++            "$QUALITY_RESULT" \
++            "$END_TO_END_RESULT" \
++            "$COMMISSION_SMOKES_RESULT" \
++            "$ARTWORK_SMOKES_RESULT" \
++            "$GALLERY_SMOKES_RESULT" \
++            "$GALLERY_EXPORT_SMOKES_RESULT" \
++            "$UNSAVED_WORK_RECOVERY_SMOKE_RESULT" \
++            "$WORK_BACKUP_RESTORE_SMOKE_RESULT" \
++            "$DELIVERY_SMOKES_RESULT"; do
+             test "$result" = success
+           done
+ 
+diff --git a/README.md b/README.md
+index 8a0b450ad8b4eecc8db98e8b9430a2f402ff2639..59ffdc342f550075006fa5f3629ddcd02707ede3 100644
+--- a/README.md
++++ b/README.md
+@@ -9,6 +9,7 @@
+ - **作品方向与尺寸**：在作品集中按横向、纵向或方形筛选作品，可与作品分类组合使用；支持读取本地图片的真实尺寸，作品卡片和全屏预览显示原始宽高，便于选择适合版式的作品。
+ - **作品并排比较**：从作品集中选择两幅作品，在同一视图中核对画面、标题与原图尺寸；横竖图保持各自比例，返回作品集后保留当前分类、方向筛选与收藏状态。
+ - **作品收藏**：在作品卡片或全屏作品详情中收藏、取消收藏；打开“收藏夹”集中浏览已收藏的作品，可逐件移除，也可清空全部收藏。收藏记录保存在当前浏览器中，刷新页面后仍会保留。
++- **单作品离线展示页**可从作品详情下载为独立 HTML 文件，接收者可以直接用浏览器离线查看。
+ - **离线 HTML 作品集**：从作品集中选择作品并导出独立 HTML 文件。作品图片会直接嵌入文件，同时保留标题和已有说明；下载后可离线打开或直接分享，无需启动画室或安装额外软件。
+ - **作品集原图批量下载**：在作品集勾选多张作品的“原图”复选框，即可下载包含原始 SVG 的 ZIP；压缩包中的文件名保留作品辨识信息。未选作品或原图不可读取时，页面会反馈相应原因。
+ - **可打印选图册**：从作品列表或委托项目挑选多张作品，拖动调整次序，为每张作品填写标题与备注。可选每页四张或九张、完整显示或裁切铺满；项目名和可选署名会一起打印。预览后可用浏览器打印或另存为 PDF，原作品文件保持不变。
+@@ -126,6 +127,47 @@ node scripts/smoke_gallery_compare.mjs
+ 
+ 运行 `node scripts/smoke_gallery_favorites.mjs`（或 `npm run smoke:gallery-favorites`）可启动真实本地网页，验证收藏、刷新后保留、打开作品详情、移除和清空收藏。
+ 
++## 下载单作品离线展示页
++
++1. 在“作品集”中点击作品卡片，打开全屏详情。若要展示编辑后的标题、描述或配色，请先保存作品，再回到详情。也可通过“添加本地图片”选择图片，再打开相应卡片。
++2. 点击“下载离线展示页”，保存 `momos-offline-<作品标题>.html`。文件名保留中文，标题中的不适用字符会清理。页面保留当前作品的标题、描述及其换行，作品图像直接嵌入文件。
++3. 断网后双击 HTML 文件，或用浏览器打开本地文件，即可只读查看作品。分享时发送这一个文件即可。
++
++内置插画和已保存副本按成稿画面导出。本地图片支持 PNG、JPEG、WebP、GIF、AVIF、BMP、ICO 及通过校验的静态 SVG。远程图片、含样式、脚本或外链的 SVG，以及无法读取或嵌入的图像会阻止下载，详情会提示原因。若本地图片无法读取，可重新添加原文件后重试。
++
++### 离线展示与备份恢复
++
++| 文件 | 用途 | 使用方式 |
++| --- | --- | --- |
++| 离线展示页（HTML） | 只读查看和分享一件作品 | 直接用浏览器打开本地文件 |
++| 单作品备份（JSON） | 恢复一件已保存的作品并继续编辑 | 在画室的“作品集”中通过“恢复作品备份”导入，每次恢复生成带有新 ID 的独立作品 |
++
++“从文件恢复”仅接受符合画室备份格式的单作品 JSON。下载与恢复步骤见[单作品备份与恢复](#单作品备份与恢复)。
++
++### 复验离线展示页
++
++在仓库根目录运行以下命令。也可用 `npm run smoke:work-offline-preview` 启动脚本。
++
++```bash
++npm ci
++npx playwright install chromium
++node scripts/smoke-work-offline-preview.mjs
++```
++
++本机已有 Chromium 时，安装项目依赖后可直接指定浏览器的可执行文件路径。
++
++```bash
++CHROMIUM_PATH=/path/to/chromium node scripts/smoke-work-offline-preview.mjs
++```
++
++已有当前 Playwright 版本所需的浏览器缓存时，也可指定缓存路径。
++
++```bash
++PLAYWRIGHT_BROWSERS_PATH=/path/to/playwright-browsers node scripts/smoke-work-offline-preview.mjs
++```
++
++脚本使用合成作品和图片，通过作品详情下载 HTML。停止临时 Vite 后，脚本会在全新的离线 Chromium 上下文中打开文件，核对标题、描述换行和内嵌图像。结果 `result.json`、脱敏事件 `events.jsonl` 和截图默认写入 `evidence/work-offline-preview/`，可用 `WORK_OFFLINE_PREVIEW_EVIDENCE_DIR` 更改输出目录。GitHub Actions 将证据上传到 `work-offline-preview-<提交 SHA>` 产物。
++
+ ## 导出离线 HTML 作品集
+ 
+ 在“作品集”页面勾选要分享作品的“原图”复选框，再点击“导出作品集网页”。这与原图 ZIP 共用同一组选中作品，切换分类也会保留选择。下载的文件名为 `选中作品集.html`；文件内包含所选作品的图片、标题和已有说明，图片素材直接嵌入 HTML，因此不需要同时发送图片文件。将该 HTML 文件保存到电脑后，可直接用浏览器打开；即使没有网络、没有启动画室，也无需安装画室或其他图库软件。分享时直接发送这个 HTML 文件即可，接收者用浏览器打开便能查看。导出不会更改现有作品文件。
+@@ -424,6 +466,7 @@ npm run smoke:gallery-keyboard-browse
+ npm run smoke:gallery-orientation-filter
+ npm run smoke:gallery-favorites
+ npm run smoke:work-copy
++npm run smoke:work-offline-preview
+ node scripts/smoke_gallery_compare.mjs
+ node scripts/smoke_gallery_selected_artworks_zip.mjs
+ node scripts/smoke_gallery_portfolio_export.mjs
+@@ -442,7 +485,7 @@ npm run build
+ 
+ ## 单作品备份与恢复
+ 
+-作品备份用于将一件作品的数据保存为 JSON 文件，并在需要时恢复为独立作品。它不是全站数据备份或云同步，不会上传文件，也不会替换当前作品集。
++作品备份用于将一件作品的数据保存为 JSON 文件，并在需要时恢复为独立作品。它不是全站数据备份或云同步，不会上传文件，也不会替换当前作品集。下载只读 HTML 的步骤见[单作品离线展示页](#下载单作品离线展示页)。
+ 
+ 1. 进入“作品集”，打开要备份的作品详情，点击“下载备份”保存 JSON 文件。若刚在编辑器中修改过作品，请先正式保存，再返回详情下载；未保存草稿不会随作品一起导出。
+ 2. 需要恢复时，在目标浏览器中打开本应用的“作品集”，在“恢复作品备份”区域点击“从文件恢复”，选择之前下载的作品 JSON 备份。应用会先校验 JSON、格式标记、版本及作品字段。
+diff --git a/package.json b/package.json
+index 08d0fa8feb87631086530388933d894c4e1d4b41..b920132c496c7cefc7942be2bf0f97204d786315 100644
+--- a/package.json
++++ b/package.json
+@@ -35,6 +35,7 @@
+     "smoke:gallery-favorites": "node scripts/smoke_gallery_favorites.mjs",
+     "smoke:work-copy": "node scripts/smoke-work-copy.mjs",
+     "smoke:work-backup-restore": "node scripts/smoke-work-backup-restore.mjs",
++    "smoke:work-offline-preview": "node scripts/smoke-work-offline-preview.mjs",
+     "smoke:unsaved-work-recovery": "node scripts/smoke-unsaved-work-recovery.mjs",
+     "smoke:gallery-compare": "node scripts/smoke_gallery_compare.mjs",
+     "smoke:revision-pins": "npm run smoke:positioned-feedback"
+diff --git a/scripts/smoke-work-offline-preview.mjs b/scripts/smoke-work-offline-preview.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b8bc6c88780c2d85180983a270e3e45854bad5f9
+--- /dev/null
++++ b/scripts/smoke-work-offline-preview.mjs
+@@ -0,0 +1,531 @@
++import assert from 'node:assert/strict'
++import { spawn } from 'node:child_process'
++import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
++import { createServer } from 'node:net'
++import { tmpdir } from 'node:os'
++import { join, resolve } from 'node:path'
++import { setTimeout as delay } from 'node:timers/promises'
++import { fileURLToPath, pathToFileURL } from 'node:url'
++import { chromium, expect as playwrightExpect } from '@playwright/test'
++import { works } from '../src/data/works.js'
++
++const expect = playwrightExpect.configure({ timeout: 30_000 })
++const root = fileURLToPath(new URL('../', import.meta.url))
++const evidenceDirectory = resolve(process.env.WORK_OFFLINE_PREVIEW_EVIDENCE_DIR || join(root, 'evidence/work-offline-preview'))
++const copyStorageKey = 'momo-work-duplicates-v1'
++const originalStorageKey = 'momo-work-originals-v1'
++const sourceId = 'cloud-tea'
++const savedTitle = '云端茶会 · 离线展示 <>&"\' ☁'
++const savedDescription = [
++  '离线保存的中文作品，保留换行与配色。',
++  '第二行记录云朵与茶杯。',
++  '<img src=x onerror="globalThis.__offlinePreviewProbe=1"><script>globalThis.__offlinePreviewProbe=1</script>',
++].join('\n')
++const savedPalette = ['#246b78', '#246b78', '#fff6db', '#ef996f', '#b9d8b2']
++const privateSentinel = 'SMOKE_PRIVATE_CONFIG_MUST_STAY_IN_BROWSER'
++const sessionSentinel = 'SMOKE_SESSION_CREDENTIAL_MUST_STAY_IN_BROWSER'
++const unrelatedWork = {
++  ...works.find(work => work.id === 'star-postman'),
++  id: 'work-copy-unrelated-private-sentinel',
++  title: 'SMOKE_UNRELATED_WORK_MUST_STAY_IN_BROWSER',
++  sourceId: 'star-postman',
++}
++const excludedValues = [
++  privateSentinel, sessionSentinel, unrelatedWork.id, unrelatedWork.title,
++  'smoke-private-config', 'smoke-session-credential', copyStorageKey, originalStorageKey,
++]
++
++if (process.argv.includes('--help') || process.argv.includes('-h')) {
++  console.log('用法 node scripts/smoke-work-offline-preview.mjs\n通过正式作品编辑、保存和下载入口验证单作品离线展示页，并在停止服务后的全新离线浏览器上下文中打开下载文件。证据使用合成素材和脱敏日志。WORK_OFFLINE_PREVIEW_EVIDENCE_DIR 可指定证据目录，CHROMIUM_PATH 可指定 Chromium。')
++  process.exit(0)
++}
++
++const result = {
++  status: 'running',
++  startedAt: new Date().toISOString(),
++  checks: [],
++  screenshots: [],
++  counts: {
++    serviceChunks: 0, consoleMessages: 0, consoleErrors: 0, pageErrors: 0,
++    failedRequests: 0, httpErrors: 0, downloadEvents: 0,
++    offlineDocumentRequests: 0, offlineSeparateRequests: 0,
++    downloadedFiles: 0, exclusionChecks: 0,
++  },
++}
++const events = []
++const contexts = []
++let phase = 'initialize'
++let browser
++let app
++let temporaryDirectory
++let failed = false
++
++function record(event, details = {}) {
++  events.push({ time: new Date().toISOString(), phase, event, ...details })
++}
++
++async function check(name, run) {
++  phase = name
++  record('check-started')
++  await run()
++  result.checks.push({ name, status: 'passed' })
++  record('check-completed', { status: 'passed' })
++  console.log(`PASS ${name}`)
++}
++
++function failureKind(error) {
++  if (error instanceof assert.AssertionError || error?.matcherResult) return 'assertion'
++  if (error?.name === 'TimeoutError') return 'timeout'
++  return 'runtime'
++}
++
++function recordFailure(error, name = phase) {
++  failed = true
++  const kind = failureKind(error)
++  result.checks.push({ name, status: 'failed', error: kind })
++  record('check-completed', { status: 'failed', error: kind })
++  console.error(`FAIL ${name} ${kind}`)
++}
++
++async function unusedPort() {
++  const probe = createServer()
++  await new Promise((resolveListen, reject) => {
++    probe.once('error', reject)
++    probe.listen(0, '127.0.0.1', resolveListen)
++  })
++  const { port } = probe.address()
++  await new Promise((resolveClose, reject) => probe.close(error => error ? reject(error) : resolveClose()))
++  return port
++}
++
++function startApp(port) {
++  const server = spawn(process.execPath, [
++    'node_modules/vite/bin/vite.js', '--host', '127.0.0.1',
++    '--port', String(port), '--strictPort', '--bypass-lock',
++  ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
++  const state = { server, startupFailed: false }
++  for (const [stream, output] of [['stdout', server.stdout], ['stderr', server.stderr]]) {
++    output.on('data', chunk => {
++      result.counts.serviceChunks += 1
++      const text = chunk.toString('utf8')
++      const category = /\berror\b|\bfailed\b/i.test(text) ? 'error'
++        : /\bready\b/i.test(text) ? 'ready' : /\bvite\b/i.test(text) ? 'startup' : 'output'
++      record('service-output', { stream, bytes: chunk.byteLength, lines: text.split('\n').length, category })
++    })
++  }
++  server.on('error', () => {
++    state.startupFailed = true
++    record('service-error', { status: 'failed' })
++  })
++  server.on('exit', (code, signal) => record('service-exit', {
++    status: code === 0 || signal === 'SIGTERM' || (code === 143 && server.killed) ? 'completed' : 'failed',
++    exitCode: code,
++    signal: signal === null || signal === 'SIGTERM' || signal === 'SIGKILL' ? signal : 'other',
++  }))
++  return state
++}
++
++async function waitForApp(url, state) {
++  const deadline = Date.now() + 30_000
++  while (Date.now() < deadline) {
++    assert.ok(!state.startupFailed && state.server.exitCode === null && state.server.signalCode === null)
++    try {
++      if ((await fetch(url, { signal: AbortSignal.timeout(2_000) })).ok) return
++    } catch {}
++    await delay(200)
++  }
++  throw new Error('startup-timeout')
++}
++
++async function stopServer(server) {
++  if (!server?.pid || server.exitCode !== null || server.signalCode !== null) return
++  const exited = new Promise(resolveExit => server.once('exit', resolveExit))
++  server.kill('SIGTERM')
++  const stopped = await Promise.race([exited.then(() => true), delay(2_000).then(() => false)])
++  if (!stopped) {
++    server.kill('SIGKILL')
++    assert.ok(await Promise.race([exited.then(() => true), delay(2_000).then(() => false)]))
++  }
++}
++
++async function newContext(label, offlineFile) {
++  const context = await browser.newContext({
++    viewport: { width: 1440, height: 1100 }, reducedMotion: 'reduce',
++    acceptDownloads: true, offline: Boolean(offlineFile),
++  })
++  contexts.push(context)
++  if (!offlineFile) {
++    await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }))
++    await context.route('https://fonts.gstatic.com/**', route => route.fulfill({ status: 200, body: '' }))
++  }
++  context.on('page', opened => {
++    opened.setDefaultTimeout(30_000)
++    opened.setDefaultNavigationTimeout(45_000)
++    opened.on('console', message => {
++      result.counts.consoleMessages += 1
++      const type = ['log', 'debug', 'info', 'warning', 'error', 'trace', 'clear', 'assert', 'dir', 'dirxml', 'table', 'count', 'timeEnd', 'startGroup', 'startGroupCollapsed', 'endGroup', 'profile', 'profileEnd'].includes(message.type()) ? message.type() : 'other'
++      if (type === 'error') result.counts.consoleErrors += 1
++      record('browser-console', { context: label, type, bytes: Buffer.byteLength(message.text(), 'utf8') })
++    })
++    opened.on('pageerror', () => {
++      result.counts.pageErrors += 1
++      record('browser-pageerror', { context: label, status: 'failed' })
++    })
++    opened.on('download', () => {
++      result.counts.downloadEvents += 1
++      record('browser-download', { context: label, status: 'started' })
++    })
++  })
++  context.on('request', request => {
++    if (!offlineFile) return
++    const document = request.isNavigationRequest() && request.url() === offlineFile
++    if (document) result.counts.offlineDocumentRequests += 1
++    else if (!/^(?:data:|blob:)/i.test(request.url())) result.counts.offlineSeparateRequests += 1
++    record('offline-request', { context: label, type: document ? 'document' : 'resource' })
++  })
++  context.on('requestfailed', () => {
++    result.counts.failedRequests += 1
++    record('browser-requestfailed', { context: label, status: 'failed' })
++  })
++  context.on('response', response => {
++    if (response.status() < 400) return
++    result.counts.httpErrors += 1
++    record('browser-response', { context: label, status: response.status() })
++  })
++  return context
++}
++
++function svgSnapshot(elementOrMarkup) {
++  const element = typeof elementOrMarkup === 'string'
++    ? new DOMParser().parseFromString(elementOrMarkup, 'image/svg+xml').documentElement
++    : elementOrMarkup
++  const scene = element.querySelector('g[stroke-linejoin="round"][stroke-linecap="round"]')
++  const geometryNames = ['d', 'points', 'x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'rx', 'ry', 'x1', 'x2', 'y1', 'y2', 'transform']
++  return {
++    scene: Array.from(scene?.children || [], shape => ({
++      tag: shape.tagName,
++      geometry: Array.from(shape.attributes)
++        .filter(attribute => geometryNames.includes(attribute.name))
++        .map(attribute => [attribute.name, attribute.value])
++        .sort(([first], [second]) => first.localeCompare(second)),
++    })),
++    paint: Array.from(element.querySelectorAll('*'), shape => Array.from(shape.attributes)
++      .filter(attribute => ['fill', 'stroke', 'stop-color'].includes(attribute.name) && !attribute.value.startsWith('url('))
++      .map(attribute => [attribute.name, attribute.value.toLowerCase()])
++      .sort(([first], [second]) => first.localeCompare(second))
++    ).filter(attributes => attributes.length),
++  }
++}
++
++async function detailSnapshot(lightbox) {
++  return {
++    title: (await lightbox.locator('.lightbox-header h2').textContent()).trim(),
++    description: (await lightbox.locator('.lightbox-details > p').first().textContent()).trim(),
++    artwork: await lightbox.locator('.art svg.work-art').first().evaluate(svgSnapshot),
++  }
++}
++
++async function storageSnapshot(page) {
++  return page.evaluate(() => ({
++    local: Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])),
++    session: Object.fromEntries(Object.keys(sessionStorage).sort().map(key => [key, sessionStorage.getItem(key)])),
++  }))
++}
++
++function card(page, id) {
++  return page.locator(`.wall-item[data-testid="work-card-${id}"]`)
++}
++
++async function openWork(page, id) {
++  await card(page, id).locator('.polaroid').click()
++  const lightbox = page.getByTestId('work-lightbox')
++  await expect(lightbox).toBeVisible()
++  return lightbox
++}
++
++async function closeWork(lightbox) {
++  await lightbox.getByTestId('work-close').click()
++  await expect(lightbox).toBeHidden()
++}
++
++async function screenshot(target, filename) {
++  await target.screenshot({ path: join(evidenceDirectory, filename) })
++  result.screenshots.push(filename)
++  record('screenshot', { file: filename, status: 'saved' })
++}
++
++async function downloadHtml(page, lightbox, filename) {
++  const [download] = await Promise.all([
++    page.waitForEvent('download'),
++    lightbox.getByTestId('work-offline-download').click(),
++  ])
++  assert.equal(await download.failure(), null)
++  assert.match(download.suggestedFilename(), /^momos-offline-.+\.html$/i)
++  const path = join(temporaryDirectory, filename)
++  await download.saveAs(path)
++  const bytes = await readFile(path)
++  assert.ok(bytes.byteLength > 0)
++  const html = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
++  assert.match(html, /<!doctype html>/i)
++  for (const value of excludedValues) {
++    assert.ok(!html.includes(value))
++    result.counts.exclusionChecks += 1
++  }
++  result.counts.downloadedFiles += 1
++  record('download-completed', { status: 'passed', bytes: bytes.byteLength })
++  return { path, html }
++}
++
++function decodeSvgDataUrl(source) {
++  const match = /^data:image\/svg\+xml(?:;[^,]*)?,(.*)$/i.exec(source)
++  assert.ok(match)
++  return /;base64,/i.test(source) ? Buffer.from(match[1], 'base64').toString('utf8') : decodeURIComponent(match[1])
++}
++
++async function verifyOffline(downloaded, label, expected) {
++  const fileUrl = pathToFileURL(downloaded.path).href
++  const context = await newContext(label, fileUrl)
++  const page = await context.newPage()
++  await page.goto(fileUrl, { waitUntil: 'load' })
++  assert.deepEqual(await page.evaluate(() => ({ protocol: location.protocol, online: navigator.onLine })), { protocol: 'file:', online: false })
++  await expect(page.locator('main[data-offline-work]')).toHaveCount(1)
++  assert.equal((await page.locator('[data-work-title]').textContent()).trim(), expected.title)
++  assert.equal((await page.locator('[data-work-body]').textContent()).trim(), expected.description)
++  assert.equal(await page.locator('script').count(), 0)
++  assert.equal(await page.evaluate(() => globalThis.__offlinePreviewProbe), undefined)
++  assert.equal(await page.locator('[data-work-body] img, [data-work-body] script').count(), 0)
++  assert.equal(await page.locator('*').evaluateAll(elements => elements.some(element => Array.from(element.attributes).some(attribute => /^on/i.test(attribute.name)))), false)
++  const csp = await page.locator('meta[http-equiv="Content-Security-Policy" i]').getAttribute('content')
++  const directives = Object.fromEntries(csp.split(';').map(directive => directive.trim().split(/\s+/)).filter(([name]) => name).map(([name, ...values]) => [name.toLowerCase(), values]))
++  for (const directive of ['default-src', 'script-src', 'connect-src', 'object-src', 'base-uri', 'form-action']) assert.deepEqual(directives[directive], ["'none'"])
++  assert.ok(directives['img-src'].includes('data:'))
++  assert.ok(directives['img-src'].every(value => value === 'data:'))
++  const references = await page.locator('[src], [href], [poster], [data], [srcset]').evaluateAll(elements => elements.flatMap(element => ['src', 'href', 'poster', 'data', 'srcset'].flatMap(attribute => {
++    const value = element.getAttribute(attribute)
++    return value === null || /^(?:data:|#)/i.test(value) ? [] : [true]
++  })))
++  assert.deepEqual(references, [])
++  const css = await page.locator('style').allTextContents()
++  assert.ok(css.every(text => !/@import\b|url\s*\(/i.test(text)))
++  const image = page.locator('img[data-work-artwork]')
++  await expect(image).toHaveCount(1)
++  await expect.poll(() => image.evaluate(element => element.complete && element.naturalWidth > 0 && element.naturalHeight > 0)).toBe(true)
++  const source = await image.getAttribute('src')
++  assert.match(source, /^data:image\//i)
++  if (expected.artwork) {
++    const svg = decodeSvgDataUrl(source)
++    assert.deepEqual(await page.evaluate(svgSnapshot, svg), expected.artwork)
++    const svgResources = await page.evaluate(markup => {
++      const svgElement = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement
++      return svgElement.querySelectorAll('script, foreignObject, image, use').length
++    }, svg)
++    assert.equal(svgResources, 0)
++    assert.equal(await page.locator('[data-work-body]').evaluate(element => getComputedStyle(element).whiteSpace), 'pre-wrap')
++  } else {
++    assert.equal(source, expected.imageSource)
++    assert.deepEqual(await image.evaluate(element => [element.naturalWidth, element.naturalHeight]), expected.dimensions)
++  }
++  assert.equal(result.counts.offlineSeparateRequests, 0)
++  await screenshot(page, `${label}.png`)
++  await context.close()
++}
++
++try {
++  await mkdir(evidenceDirectory, { recursive: true })
++  temporaryDirectory = await mkdtemp(join(process.env.TMPDIR || tmpdir(), 'work-offline-preview-'))
++  let page
++  let authorContext
++  let original
++  let originalStorage
++  let savedWork
++  let savedDetail
++  let beforeExportStorage
++  let savedDownload
++  let localDownload
++  let localExpected
++
++  await check('start-authoring-app', async () => {
++    const port = await unusedPort()
++    const appUrl = `http://127.0.0.1:${port}/momos-atelier/`
++    app = startApp(port)
++    await waitForApp(appUrl, app)
++    record('ui-step', { step: 'app-ready' })
++    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
++    record('ui-step', { step: 'browser-launched' })
++    authorContext = await newContext('author')
++    await authorContext.addInitScript(({ origin, copyKey, other, privateValue, sessionValue }) => {
++      if (location.origin !== origin || localStorage.getItem(copyKey) !== null) return
++      localStorage.setItem(copyKey, JSON.stringify([other]))
++      localStorage.setItem('smoke-private-config', privateValue)
++      sessionStorage.setItem('smoke-session-credential', sessionValue)
++    }, { origin: new URL(appUrl).origin, copyKey: copyStorageKey, other: unrelatedWork, privateValue: privateSentinel, sessionValue: sessionSentinel })
++    page = await authorContext.newPage()
++    await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
++    record('ui-step', { step: 'home-loaded' })
++    await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '作品集', exact: true }).click()
++    await page.waitForURL(/#\/works(?:\?|$)/)
++    record('ui-step', { step: 'gallery-opened' })
++    await expect(card(page, sourceId)).toBeVisible()
++  })
++
++  await check('create-and-save-chinese-artwork', async () => {
++    const sourceArt = await card(page, sourceId).locator('svg.work-art').evaluate(svgSnapshot)
++    assert.ok(sourceArt.scene.length > 0)
++    assert.notDeepEqual(sourceArt.scene, (await card(page, 'sakura-dream').locator('svg.work-art').evaluate(svgSnapshot)).scene)
++    const lightbox = await openWork(page, sourceId)
++    original = await detailSnapshot(lightbox)
++    originalStorage = await page.evaluate(key => localStorage.getItem(key), originalStorageKey)
++    await lightbox.getByTestId('work-detail-copy').click()
++    const editor = page.getByTestId('work-copy-editor')
++    await expect(editor).toBeVisible()
++    await editor.getByTestId('work-copy-title').fill(savedTitle)
++    await editor.getByTestId('work-copy-description').fill(savedDescription)
++    for (const [index, color] of savedPalette.entries()) await editor.getByTestId(`work-copy-color-${index}`).fill(color)
++    const editedArt = await editor.locator('svg.work-art').first().evaluate(svgSnapshot)
++    assert.deepEqual(editedArt.scene, original.artwork.scene)
++    assert.notDeepEqual(editedArt.paint, original.artwork.paint)
++    await editor.getByTestId('work-copy-save').click()
++    await expect(editor.getByRole('status')).toHaveText('副本已保存。')
++    await expect(editor.getByTestId('work-draft-status')).toBeHidden()
++    await editor.getByTestId('work-copy-close').click()
++    await expect(editor).toBeHidden()
++    const copies = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), copyStorageKey)
++    assert.equal(copies.length, 2)
++    assert.deepEqual(copies.find(work => work.id === unrelatedWork.id), unrelatedWork)
++    savedWork = copies.find(work => work.id !== unrelatedWork.id)
++    assert.equal(savedWork.sourceId, sourceId)
++    assert.equal(savedWork.sceneId, sourceId)
++    assert.notEqual(savedWork.id, sourceId)
++    for (const key of ['title', 'en', 'jp']) assert.equal(savedWork[key], savedTitle)
++    for (const key of ['desc', 'enDesc', 'jpDesc']) assert.equal(savedWork[key], savedDescription)
++    assert.deepEqual(savedWork.palette, savedPalette)
++    savedDetail = await detailSnapshot(await openWork(page, savedWork.id))
++    assert.deepEqual(savedDetail, { title: savedTitle, description: savedDescription, artwork: editedArt })
++    await closeWork(page.getByTestId('work-lightbox'))
++    await page.reload({ waitUntil: 'domcontentloaded' })
++    const persistedDetail = await openWork(page, savedWork.id)
++    assert.deepEqual(await detailSnapshot(persistedDetail), savedDetail)
++    await screenshot(persistedDetail, 'saved-work.png')
++  })
++
++  await check('download-saved-work-through-details', async () => {
++    beforeExportStorage = await storageSnapshot(page)
++    savedDownload = await downloadHtml(page, page.getByTestId('work-lightbox'), 'saved-work.html')
++    assert.deepEqual(await storageSnapshot(page), beforeExportStorage)
++    await expect(page.getByTestId('work-offline-error')).toBeHidden()
++  })
++
++  await check('saved-work-and-original-remain-unchanged', async () => {
++    await closeWork(page.getByTestId('work-lightbox'))
++    const originalDetail = await openWork(page, sourceId)
++    assert.deepEqual(await detailSnapshot(originalDetail), original)
++    assert.equal(await page.evaluate(key => localStorage.getItem(key), originalStorageKey), originalStorage)
++    await screenshot(originalDetail, 'original-after-export.png')
++    await closeWork(originalDetail)
++    await page.reload({ waitUntil: 'domcontentloaded' })
++    assert.deepEqual(await storageSnapshot(page), beforeExportStorage)
++    const persistedDetail = await openWork(page, savedWork.id)
++    assert.deepEqual(await detailSnapshot(persistedDetail), savedDetail)
++    await persistedDetail.getByTestId('work-detail-edit').click()
++    const editor = page.getByTestId('work-copy-editor')
++    await expect(editor).toBeVisible()
++    assert.equal(await editor.getByTestId('work-copy-title').inputValue(), savedTitle)
++    assert.equal(await editor.getByTestId('work-copy-description').inputValue(), savedDescription)
++    assert.deepEqual(await editor.locator('input[data-testid^="work-copy-color-"]').evaluateAll(inputs => inputs.map(input => input.value)), savedPalette)
++    await editor.getByTestId('work-copy-close').click()
++    assert.deepEqual(await storageSnapshot(page), beforeExportStorage)
++  })
++
++  await check('download-local-image-through-details', async () => {
++    const imageSource = await page.evaluate(() => {
++      const canvas = document.createElement('canvas')
++      canvas.width = 160
++      canvas.height = 120
++      const context = canvas.getContext('2d')
++      context.fillStyle = '#d5edf1'
++      context.fillRect(0, 0, 160, 120)
++      context.fillStyle = '#fff6db'
++      context.beginPath()
++      context.arc(80, 52, 30, 0, Math.PI * 2)
++      context.fill()
++      context.fillStyle = '#246b78'
++      context.fillRect(45, 80, 70, 18)
++      return canvas.toDataURL('image/png')
++    })
++    const fixture = join(temporaryDirectory, '本地云朵.png')
++    await writeFile(fixture, Buffer.from(imageSource.split(',')[1], 'base64'))
++    await page.getByTestId('gallery-local-files').setInputFiles(fixture)
++    const localCard = page.locator('.wall-item[data-testid^="work-card-local-artwork-"]').last()
++    await expect(localCard).toBeVisible()
++    await localCard.locator('.polaroid').click()
++    const lightbox = page.getByTestId('work-lightbox')
++    await expect(lightbox).toBeVisible()
++    const localImage = lightbox.locator('.art img').first()
++    await expect.poll(() => localImage.evaluate(image => image.complete && image.naturalWidth === 160 && image.naturalHeight === 120)).toBe(true)
++    localExpected = {
++      title: (await lightbox.locator('.lightbox-header h2').textContent()).trim(),
++      description: (await lightbox.locator('.lightbox-details > p').first().textContent()).trim(),
++      imageSource, dimensions: [160, 120],
++    }
++    const before = await storageSnapshot(page)
++    localDownload = await downloadHtml(page, lightbox, 'local-image.html')
++    assert.deepEqual(await storageSnapshot(page), before)
++    assert.deepEqual(await storageSnapshot(page), beforeExportStorage)
++    await screenshot(lightbox, 'local-image.png')
++  })
++
++  await check('stop-authoring-app-before-offline-open', async () => {
++    await authorContext.close()
++    await stopServer(app.server)
++    assert.ok(app.server.exitCode !== null || app.server.signalCode !== null)
++  })
++
++  await check('saved-work-renders-in-fresh-offline-context', async () => {
++    await verifyOffline(savedDownload, 'offline-preview', savedDetail)
++  })
++
++  await check('local-image-renders-in-fresh-offline-context', async () => {
++    await verifyOffline(localDownload, 'offline-local-image', localExpected)
++  })
++
++  await check('browser-and-download-events-are-clean', async () => {
++    assert.equal(result.counts.consoleErrors, 0)
++    assert.equal(result.counts.pageErrors, 0)
++    assert.equal(result.counts.failedRequests, 0)
++    assert.equal(result.counts.httpErrors, 0)
++    assert.equal(result.counts.downloadEvents, 2)
++    assert.equal(result.counts.downloadedFiles, 2)
++    assert.equal(result.counts.offlineDocumentRequests, 2)
++    assert.equal(result.counts.offlineSeparateRequests, 0)
++  })
++} catch (error) {
++  recordFailure(error)
++  const activePage = contexts.flatMap(context => context.pages()).reverse().find(opened => !opened.isClosed())
++  if (activePage) {
++    try { await screenshot(activePage, 'failure.png') } catch { record('screenshot', { file: 'failure.png', status: 'failed' }) }
++  }
++} finally {
++  phase = 'cleanup'
++  for (const context of contexts) {
++    try { await context.close() } catch (error) { recordFailure(error, 'close-browser-context') }
++  }
++  try { await browser?.close() } catch (error) { recordFailure(error, 'close-browser') }
++  try { await stopServer(app?.server) } catch (error) { recordFailure(error, 'stop-authoring-app') }
++  try {
++    if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true })
++    record('temporary-files-removed', { status: 'passed' })
++  } catch (error) { recordFailure(error, 'remove-temporary-files') }
++  result.status = failed ? 'failed' : 'passed'
++  result.completedAt = new Date().toISOString()
++  record('script-completed', { status: result.status })
++  try {
++    await mkdir(evidenceDirectory, { recursive: true })
++    await writeFile(join(evidenceDirectory, 'events.jsonl'), `${events.map(event => JSON.stringify(event)).join('\n')}\n`)
++    await writeFile(join(evidenceDirectory, 'result.json'), `${JSON.stringify(result, null, 2)}\n`)
++  } catch {
++    failed = true
++    console.error('FAIL write-redacted-evidence runtime')
++  }
++  if (failed) process.exitCode = 1
++  else console.log('PASS work-offline-preview')
++}
+diff --git a/src/components/WorkLightbox.vue b/src/components/WorkLightbox.vue
+index 6aa270dff87d28ee96faac8ebf3cc149814dbf11..f9ff431885f146914d1b64bbf8e63ae9bebd7b6d 100644
+--- a/src/components/WorkLightbox.vue
++++ b/src/components/WorkLightbox.vue
+@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ import WorkArt from './WorkArt.vue'
+ import ArtworkPaletteEditor from '../features/artwork-palettes/ArtworkPaletteEditor.vue'
+ import { disposeArtworkImage, loadArtworkImage } from '../features/artwork-export/image.js'
++import { createOfflineWorkExport } from '../features/work-offline-preview/offlineHtml.js'
+ import { works, localizedWork } from '../data/works.js'
+ import { tr, locale as activeLocale } from '../i18n.js'
+ import { clampComparison, clampPan, extractPalette, relatedWorks } from '../lib/gallery.js'
+@@ -34,6 +35,9 @@ const y = ref(0)
+ const extracted = ref([])
+ const copyStatus = ref('')
+ const paletteOpen = ref(false)
++const offlineBusy = ref(false)
++const offlineError = ref('')
++const offlineFeedback = ref('')
+ const locale = computed(() => activeLocale.value)
+ const workText = computed(() => localizedWork(props.work, locale.value))
+ const related = computed(() => relatedWorks(props.collection, props.work).map((work) => localizedWork(work, locale.value)))
+@@ -42,6 +46,7 @@ const workIsFavorite = computed(() => isFavorite(props.work.id))
+ const transform = computed(() => `translate(${x.value}px, ${y.value}px) scale(${zoom.value})`)
+ let gesture
+ let extraction = 0
++let offlineExport = 0
+ let previousOverflow = ''
+ 
+ onMounted(() => {
+@@ -51,6 +56,7 @@ onMounted(() => {
+ })
+ onBeforeUnmount(() => {
+   extraction++
++  offlineExport++
+   dialog.value?.close()
+   document.body.style.overflow = previousOverflow
+ })
+@@ -60,6 +66,10 @@ watch(() => props.work.id, async () => {
+   comparison.value = 50
+   x.value = y.value = 0
+   copyStatus.value = ''
++  offlineExport++
++  offlineBusy.value = false
++  offlineError.value = ''
++  offlineFeedback.value = ''
+   paletteOpen.value = false
+   extracted.value = []
+   await nextTick()
+@@ -133,6 +143,42 @@ async function copy(hex) {
+     copyStatus.value = tr(`请手动复制 ${hex}`, `Copy manually: ${hex}`, `手動でコピー: ${hex}`)
+   }
+ }
++async function downloadOfflineWork() {
++  if (offlineBusy.value) return
++  const job = ++offlineExport
++  offlineBusy.value = true
++  offlineError.value = ''
++  offlineFeedback.value = ''
++  try {
++    const svg = art.value?.querySelector('svg')
++    const snapshot = {
++      title: workText.value.title,
++      body: workText.value.desc,
++      imageUrl: props.work.imageUrl,
++      svg: svg ? new XMLSerializer().serializeToString(svg) : '',
++      lang: locale.value,
++    }
++    const result = await createOfflineWorkExport(snapshot)
++    if (job !== offlineExport) return
++    const url = URL.createObjectURL(new Blob([result.html], { type: 'text/html;charset=utf-8' }))
++    const link = document.createElement('a')
++    link.href = url
++    link.download = result.filename
++    try {
++      document.body.appendChild(link)
++      link.click()
++    } finally {
++      link.remove()
++      window.setTimeout(() => URL.revokeObjectURL(url), 0)
++    }
++    offlineFeedback.value = tr('已开始下载当前作品的离线展示页。', 'The offline page download has started for this artwork.', 'この作品のオフラインページのダウンロードを開始しました。')
++  } catch (error) {
++    if (job !== offlineExport) return
++    offlineError.value = error instanceof Error ? error.message : tr('无法下载离线展示页，请重试。', 'Could not download the offline page. Try again.', 'オフラインページをダウンロードできませんでした。もう一度お試しください。')
++  } finally {
++    if (job === offlineExport) offlineBusy.value = false
++  }
++}
+ </script>
+ 
+ <template>
+@@ -193,7 +239,7 @@ async function copy(hex) {
+ 
+         <div class="lightbox-details">
+           <p>{{ workText.desc }}</p>
+-          <div v-if="canCopy || canEdit || canBackup || work.imageUrl" class="work-copy-actions">
++          <div class="work-copy-actions">
+             <p v-if="canCopy || canEdit">{{ tr('创建独立副本，自由修改而不影响原作。', 'Make an independent copy to edit without changing the original.', '独立したコピーを作成して、元の作品を変えずに編集できます。') }}</p>
+             <p id="work-detail-backup-hint" data-testid="work-backup-notice">{{ tr('JSON 备份只包含当前单件作品已保存的数据，不含未保存草稿、账号和应用配置。外部图片不会打包，临时图片无法备份。', 'A JSON backup contains only one artwork’s saved data, not unsaved drafts, accounts, or app settings. External images are not bundled, and temporary images cannot be backed up.', 'JSON バックアップには1件の作品の保存済みデータのみ含まれます。未保存の下書き、アカウント、アプリ設定は含まれません。外部画像は同梱されず、一時画像はバックアップできません。') }}</p>
+             <div class="work-copy-buttons">
+@@ -206,10 +252,16 @@ async function copy(hex) {
+               <button v-if="canBackup" class="btn-pill work-edit-button" type="button" data-testid="work-backup-export" aria-describedby="work-detail-backup-hint" @click="emit('backup')">
+                 {{ tr('下载备份', 'Download backup', 'バックアップをダウンロード') }}
+               </button>
++              <button class="btn-pill work-edit-button" type="button" data-testid="work-offline-download" aria-describedby="work-detail-offline-hint" :disabled="offlineBusy" @click="downloadOfflineWork">
++                {{ offlineBusy ? tr('正在准备…', 'Preparing…', '準備中…') : tr('下载离线展示页', 'Download offline page', 'オフラインページをダウンロード') }}
++              </button>
+             </div>
++            <p id="work-detail-offline-hint" class="work-offline-notice">{{ tr('离线页包含当前作品的标题、正文和成稿，可断网只读查看。远程图片、含样式或外链的 SVG 及无法读取的图片会阻止下载。', 'The read-only offline page includes this artwork’s title, text, and finished image. Remote images, SVG styles or external references, and unreadable images block the download.', '作品のタイトル、本文、完成画像を含む閲覧用ページです。リモート画像、スタイルや外部参照を含む SVG、読み取れない画像がある場合はダウンロードできません。') }}</p>
+             <p v-if="copyError" class="work-copy-error" role="alert">{{ copyError }}</p>
+             <p v-if="backupFeedback" data-testid="work-backup-success" role="status">{{ backupFeedback }}</p>
+             <p v-if="backupError" class="work-copy-error" data-testid="work-backup-error" role="alert">{{ backupError }}</p>
++            <p v-if="offlineFeedback" data-testid="work-offline-success" role="status">{{ offlineFeedback }}</p>
++            <p v-if="offlineError" class="work-copy-error" data-testid="work-offline-error" role="alert">{{ offlineError }}</p>
+           </div>
+           <dl>
+             <dt>{{ tr('创作工具', 'Tools', '制作ツール') }}</dt>
+@@ -303,6 +355,7 @@ async function copy(hex) {
+ .work-copy-buttons .btn-pill { padding: 9px 14px; font-size: .86rem; }
+ .work-copy-buttons .work-edit-button { background: var(--c-card); color: var(--c-primary-deep); }
+ .work-copy-buttons button:disabled { opacity: .55; cursor: wait; }
++.work-copy-actions .work-offline-notice { margin: 10px 0 0; }
+ .work-copy-actions .work-copy-error { margin: 10px 0 0; color: var(--c-primary-deep); }
+ .swatches { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+ .swatch { background: var(--c-bg-soft); border-radius: 10px; padding: 4px; font-size: .72rem; }
+diff --git a/src/features/work-offline-preview/offlineHtml.js b/src/features/work-offline-preview/offlineHtml.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c904c357e3df26ab61400f8fa489a3b310d29d00
+--- /dev/null
++++ b/src/features/work-offline-preview/offlineHtml.js
+@@ -0,0 +1,183 @@
++import { disposeArtworkImage, loadArtworkImage } from '../artwork-export/image.js'
++
++const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
++const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink'
++const XMLNS_NAMESPACE = 'http://www.w3.org/2000/xmlns/'
++const SVG_ELEMENTS = new Set([
++  'svg', 'g', 'defs', 'rect', 'path', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
++  'linearGradient', 'radialGradient', 'stop', 'clipPath', 'mask', 'pattern', 'symbol',
++  'use', 'text', 'tspan', 'textPath', 'title', 'desc',
++])
++const SVG_ATTRIBUTES = new Set([
++  'id', 'class', 'role', 'aria-hidden', 'aria-label', 'width', 'height', 'viewBox',
++  'preserveAspectRatio', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry',
++  'd', 'points', 'transform', 'fill', 'fill-opacity', 'fill-rule', 'stroke',
++  'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
++  'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'color',
++  'offset', 'stop-color', 'stop-opacity', 'gradientUnits', 'gradientTransform',
++  'spreadMethod', 'fx', 'fy', 'fr', 'clip-path', 'clip-rule', 'clipPathUnits', 'mask',
++  'maskUnits', 'maskContentUnits', 'patternUnits', 'patternContentUnits',
++  'patternTransform', 'vector-effect', 'paint-order', 'shape-rendering',
++  'text-rendering', 'font-family', 'font-size', 'font-style', 'font-weight',
++  'text-anchor', 'dominant-baseline', 'alignment-baseline', 'letter-spacing',
++  'word-spacing', 'textLength', 'lengthAdjust', 'dx', 'dy', 'rotate', 'startOffset',
++  'method', 'spacing', 'visibility', 'display',
++])
++const LOCAL_REFERENCE = /^#[A-Za-z_][\w:.-]*$/
++const SVG_ERROR = '当前 SVG 含样式、脚本、外部引用或无法安全验证的内容，离线展示页未下载。请使用无样式和外链的静态 SVG 或本地 PNG、JPEG、WebP 图片。'
++const IMAGE_ERROR = '无法读取当前图片，离线展示页未下载。请确认图片仍可读取后重试。'
++const FORMAT_ERROR = '当前图片格式无法安全嵌入，离线展示页未下载。请使用 PNG、JPEG、WebP、GIF、AVIF、BMP、ICO 或静态 SVG 图片。'
++
++function escapeHtml(value) {
++  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
++    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
++  })[character])
++}
++
++function safeFilename(title) {
++  const cleaned = title.normalize('NFKC')
++    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '-')
++    .replace(/\s+/g, '-')
++    .replace(/^\.+|[. -]+$/g, '')
++  const name = Array.from(cleaned).slice(0, 80).join('') || '未命名作品'
++  return `momos-offline-${name}.html`
++}
++
++function safeSvg(svg) {
++  if (typeof svg !== 'string' || !svg.trim() || /<!DOCTYPE|<!ENTITY/i.test(svg)) {
++    throw new Error(SVG_ERROR)
++  }
++  const document = new DOMParser().parseFromString(svg, 'image/svg+xml')
++  const root = document.documentElement
++  if (document.querySelector('parsererror') || root.localName !== 'svg' || root.namespaceURI !== SVG_NAMESPACE) {
++    throw new Error(SVG_ERROR)
++  }
++  const nodes = [root, ...root.querySelectorAll('*')]
++  const ids = new Set(nodes.map((node) => node.getAttribute('id')).filter(Boolean))
++  const references = []
++
++  for (const child of document.childNodes) {
++    if (child.nodeType === 7 || child.nodeType === 10) throw new Error(SVG_ERROR)
++  }
++  for (const node of nodes) {
++    if (node.namespaceURI !== SVG_NAMESPACE || !SVG_ELEMENTS.has(node.localName)) throw new Error(SVG_ERROR)
++    for (const child of node.childNodes) {
++      if (child.nodeType === 7) throw new Error(SVG_ERROR)
++    }
++    for (const attribute of node.attributes) {
++      const { name, localName, namespaceURI, value } = attribute
++      if (namespaceURI === XMLNS_NAMESPACE) {
++        if (value !== SVG_NAMESPACE && value !== XLINK_NAMESPACE) throw new Error(SVG_ERROR)
++        continue
++      }
++      if (name === 'xml:space' && namespaceURI === 'http://www.w3.org/XML/1998/namespace') continue
++      if (localName === 'href' && (!namespaceURI || namespaceURI === XLINK_NAMESPACE)) {
++        if (!LOCAL_REFERENCE.test(value)) throw new Error(SVG_ERROR)
++        references.push(value.slice(1))
++        continue
++      }
++      if (namespaceURI || (!SVG_ATTRIBUTES.has(name) && !/^data-v-[\w-]+$/.test(name))) throw new Error(SVG_ERROR)
++      if (/[\\@]|\/\*|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new Error(SVG_ERROR)
++      if (/(?:javascript|vbscript|https?|file|blob|data)\s*:/i.test(value)) throw new Error(SVG_ERROR)
++      const withoutReferences = value.replace(/url\(\s*(['"]?)(#[A-Za-z_][\w:.-]*)\1\s*\)/gi, (_, quote, reference) => {
++        references.push(reference.slice(1))
++        return ''
++      })
++      if (/url\s*\(/i.test(withoutReferences)) throw new Error(SVG_ERROR)
++    }
++  }
++  if (references.some((id) => !ids.has(id))) throw new Error(SVG_ERROR)
++  return new XMLSerializer().serializeToString(root)
++}
++
++function readBlob(blob, method) {
++  return new Promise((resolve, reject) => {
++    const reader = new FileReader()
++    reader.onload = () => resolve(reader.result)
++    reader.onerror = () => reject(new Error(IMAGE_ERROR))
++    reader.onabort = () => reject(new Error(IMAGE_ERROR))
++    reader[method](blob)
++  })
++}
++
++function hasRasterSignature(type, bytes) {
++  const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end))
++  switch (type) {
++    case 'image/png': return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)
++    case 'image/jpeg': return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
++    case 'image/webp': return ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
++    case 'image/gif': return ['GIF87a', 'GIF89a'].includes(ascii(0, 6))
++    case 'image/avif': return ascii(4, 8) === 'ftyp' && /avif|avis/.test(ascii(8, 32))
++    case 'image/bmp': return ascii(0, 2) === 'BM'
++    case 'image/x-icon':
++    case 'image/vnd.microsoft.icon': return bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 1 && bytes[3] === 0
++    default: return false
++  }
++}
++
++async function embeddedArtwork({ svg, imageUrl }) {
++  if (!imageUrl) return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(safeSvg(svg))}`
++  if (typeof imageUrl !== 'string' || !/^(?:blob:|data:image\/)/i.test(imageUrl)) {
++    throw new Error('远程图片无法嵌入离线展示页，下载已阻止。请先使用本地图片。')
++  }
++  let blob
++  try {
++    const response = await fetch(imageUrl)
++    if (!response.ok) throw new Error(IMAGE_ERROR)
++    blob = await response.blob()
++  } catch {
++    throw new Error(IMAGE_ERROR)
++  }
++  const type = blob.type.split(';')[0].trim().toLowerCase()
++  if (type === 'image/svg+xml') {
++    const source = await readBlob(blob, 'readAsText')
++    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(safeSvg(source))}`
++  }
++  const bytes = new Uint8Array(await readBlob(blob, 'readAsArrayBuffer'))
++  if (!hasRasterSignature(type, bytes)) throw new Error(FORMAT_ERROR)
++  const dataUri = await readBlob(new Blob([bytes], { type }), 'readAsDataURL')
++  let image
++  try {
++    image = await loadArtworkImage(dataUri)
++  } catch {
++    throw new Error(IMAGE_ERROR)
++  } finally {
++    disposeArtworkImage(image)
++  }
++  return dataUri
++}
++
++export async function createOfflineWorkExport({ title, body, svg, imageUrl, lang = 'zh-CN' }) {
++  const savedTitle = String(title ?? '').trim() || '未命名作品'
++  const savedBody = String(body ?? '')
++  const artwork = await embeddedArtwork({ svg, imageUrl })
++  const language = ['zh-CN', 'en-US', 'ja-JP'].includes(lang) ? lang : 'zh-CN'
++  const html = `<!doctype html>
++<html lang="${language}">
++<head>
++  <meta charset="UTF-8">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'unsafe-inline'">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <title>${escapeHtml(savedTitle)}</title>
++  <style>
++    :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #302b32; background: #f7f4ef; }
++    * { box-sizing: border-box; }
++    body { margin: 0; }
++    main { width: min(960px, 100% - 40px); margin: 0 auto; padding: 48px 0 64px; }
++    h1 { margin: 0 0 24px; font-size: clamp(1.7rem, 5vw, 2.8rem); line-height: 1.3; overflow-wrap: anywhere; }
++    img { display: block; width: 100%; max-height: 76vh; object-fit: contain; border-radius: 16px; background: #fff; }
++    section { margin-top: 24px; font-size: 1.05rem; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
++    @media (max-width: 520px) { main { width: calc(100% - 28px); padding: 28px 0 40px; } img { border-radius: 10px; } }
++    @media print { :root { background: white; } main { width: 100%; padding: 0; } img { max-height: 65vh; } }
++  </style>
++</head>
++<body>
++  <main data-offline-work>
++    <h1 data-work-title>${escapeHtml(savedTitle)}</h1>
++    <img data-work-artwork src="${escapeHtml(artwork)}" alt="${escapeHtml(savedTitle)}">
++    <section data-work-body>${escapeHtml(savedBody)}</section>
++  </main>
++</body>
++</html>`
++  return { html, filename: safeFilename(savedTitle) }
++}
+diff --git a/src/features/work-offline-preview/offlineHtml.test.js b/src/features/work-offline-preview/offlineHtml.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e46abd2a431a665087146bd76da2b1cbb90063c8
+--- /dev/null
++++ b/src/features/work-offline-preview/offlineHtml.test.js
+@@ -0,0 +1,221 @@
++import { createApp, h } from 'vue'
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
++import WorkArt from '../../components/WorkArt.vue'
++import { artScenes } from '../../data/artScenes.js'
++import { disposeArtworkImage, loadArtworkImage } from '../artwork-export/image.js'
++import { createOfflineWorkExport } from './offlineHtml.js'
++
++vi.mock('../artwork-export/image.js', () => ({
++  loadArtworkImage: vi.fn(),
++  disposeArtworkImage: vi.fn(),
++}))
++
++const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fedcba"/></svg>'
++const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=='), character => character.charCodeAt(0))
++
++function parsePage(html) {
++  return new DOMParser().parseFromString(html, 'text/html')
++}
++
++function artworkSource(html) {
++  return parsePage(html).querySelector('img[data-work-artwork]').getAttribute('src')
++}
++
++function artworkSvg(html) {
++  const source = artworkSource(html)
++  return new DOMParser().parseFromString(decodeURIComponent(source.slice(source.indexOf(',') + 1)), 'image/svg+xml')
++}
++
++function fetchBlob(blob) {
++  const fetch = vi.fn().mockResolvedValue({ ok: true, blob: vi.fn().mockResolvedValue(blob) })
++  vi.stubGlobal('fetch', fetch)
++  return fetch
++}
++
++beforeEach(() => {
++  vi.clearAllMocks()
++  loadArtworkImage.mockResolvedValue({ naturalWidth: 1, naturalHeight: 1 })
++})
++
++afterEach(() => vi.unstubAllGlobals())
++
++describe('single-work offline HTML', () => {
++  it('escapes the current title and body while preserving Chinese and line breaks', async () => {
++    const title = '云朵 & <春天> "画册"'
++    const body = '第一行：风和日丽。\n\n<img src=x onerror="probe()"><script>probe()</script>\n末行 & 收尾'
++    const { html, filename } = await createOfflineWorkExport({ title, body, svg: SVG })
++    const page = parsePage(html)
++
++    expect(page.title).toBe(title)
++    expect(page.querySelectorAll('main[data-offline-work]')).toHaveLength(1)
++    expect(page.querySelectorAll('h1[data-work-title]')).toHaveLength(1)
++    expect(page.querySelectorAll('section[data-work-body]')).toHaveLength(1)
++    expect(page.querySelectorAll('img[data-work-artwork]')).toHaveLength(1)
++    expect(page.querySelector('[data-work-title]').textContent).toBe(title)
++    expect(page.querySelector('[data-work-body]').textContent).toBe(body)
++    expect(page.querySelectorAll('script, [onerror], [data-work-body] img, iframe, form, a')).toHaveLength(0)
++    expect(html).toContain('white-space: pre-wrap')
++    expect(html).toContain('@media (max-width: 520px)')
++    expect(filename).toBe('momos-offline-云朵-&--春天---画册.html')
++    expect(artworkSvg(html).documentElement.outerHTML).toBe(new DOMParser().parseFromString(SVG, 'image/svg+xml').documentElement.outerHTML)
++  })
++
++  it('includes the restrictive CSP and embeds every artwork resource', async () => {
++    const { html } = await createOfflineWorkExport({ title: '春', body: '正文', svg: SVG })
++    const page = parsePage(html)
++    const content = page.querySelector('meta[http-equiv="Content-Security-Policy"]').content
++    const directives = Object.fromEntries(content.split(';').map(directive => directive.trim().split(/\s+/)).map(([name, ...values]) => [name, values]))
++
++    for (const directive of ['default-src', 'script-src', 'connect-src', 'object-src', 'base-uri', 'form-action']) {
++      expect(directives[directive]).toEqual(["'none'"])
++    }
++    expect(directives['img-src']).toEqual(['data:'])
++    expect(directives['style-src']).toEqual(["'unsafe-inline'"])
++    expect(page.querySelectorAll('[href], [srcset], [poster], [data], link, script, object, embed')).toHaveLength(0)
++    expect(artworkSource(html)).toMatch(/^data:image\/svg\+xml;charset=UTF-8,/)
++    expect(page.querySelector('style').textContent).not.toMatch(/@import\b|url\s*\(/i)
++  })
++
++  it('preserves the actual non-default scene, saved palette, and local Vue gradient references', async () => {
++    const palette = ['#123456', '#234567', '#345678', '#456789', '#56789a']
++    const container = document.createElement('div')
++    const app = createApp({ render: () => h(WorkArt, { workId: 'cloud-tea', palette }) })
++    app.mount(container)
++    try {
++      const source = container.querySelector('svg')
++      const { html } = await createOfflineWorkExport({ title: '已保存的云朵', body: '', svg: source.outerHTML })
++      const embedded = artworkSvg(html).documentElement
++      const scene = embedded.querySelector('g[stroke-linejoin="round"]')
++      expect(scene.children).toHaveLength(artScenes['cloud-tea'].length)
++      expect(Array.from(scene.children, shape => shape.getAttribute('d'))).toEqual(artScenes['cloud-tea'].map(shape => shape.attrs.d ?? null))
++      expect(embedded.querySelector('linearGradient stop').getAttribute('stop-color')).toBe(palette[0])
++      expect(embedded.querySelector('rect').getAttribute('fill')).toBe(`url(#${embedded.querySelector('linearGradient').id})`)
++      expect(Array.from(embedded.querySelectorAll('[fill]'), shape => shape.getAttribute('fill'))).toEqual(Array.from(source.querySelectorAll('[fill]'), shape => shape.getAttribute('fill')))
++      expect(embedded.querySelectorAll('style, script, foreignObject, image')).toHaveLength(0)
++    } finally {
++      app.unmount()
++    }
++  })
++
++  it('supports existing local fragment references and strips outer SVG whitespace only', async () => {
++    const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><path id="shape" d="M0 0L10 10"/></defs><use xlink:href="#shape"/></svg>'
++    const { html } = await createOfflineWorkExport({ title: '本地引用', svg: `\n${svg}\n` })
++    expect(artworkSvg(html).querySelector('use').getAttribute('xlink:href')).toBe('#shape')
++  })
++
++  it('leaves source objects unchanged and exports only the supplied work fields', async () => {
++    const source = Object.freeze({ title: '保存的作品', body: '保存的正文', svg: SVG, account: 'PRIVATE_ACCOUNT', draft: 'PRIVATE_DRAFT', otherWork: 'UNRELATED_WORK' })
++    const before = JSON.stringify(source)
++    const { html } = await createOfflineWorkExport(source)
++    expect(JSON.stringify(source)).toBe(before)
++    expect(html).not.toMatch(/PRIVATE_ACCOUNT|PRIVATE_DRAFT|UNRELATED_WORK/)
++  })
++
++  it.each(['zh-CN', 'en-US', 'ja-JP'])('uses the supported language %s', async lang => {
++    const { html } = await createOfflineWorkExport({ title: '作品', svg: SVG, lang })
++    expect(parsePage(html).documentElement.lang).toBe(lang)
++  })
++
++  it('uses safe defaults for missing titles, bodies, and unsupported languages', async () => {
++    const { html, filename } = await createOfflineWorkExport({ title: '  ', svg: SVG, lang: '"><script>probe()</script>' })
++    const page = parsePage(html)
++    expect(page.querySelector('[data-work-title]').textContent).toBe('未命名作品')
++    expect(page.querySelector('[data-work-body]').textContent).toBe('')
++    expect(page.documentElement.lang).toBe('zh-CN')
++    expect(filename).toBe('momos-offline-未命名作品.html')
++  })
++
++  it('makes Unicode filenames bounded and safe for download', async () => {
++    const title = `../云\u202e朵/\\:*?"<>|\u0000\n${'🌸'.repeat(90)}`
++    const { filename } = await createOfflineWorkExport({ title, svg: SVG })
++    const name = filename.slice('momos-offline-'.length, -'.html'.length)
++    expect(name).toContain('云-朵')
++    expect(name).not.toMatch(/[<>:"/\\|?*\u0000-\u0020\u007f\u202a-\u202e\u2066-\u2069]/)
++    expect(name).not.toMatch(/^\./)
++    expect(Array.from(name)).toHaveLength(80)
++  })
++
++  it.each([
++    '', ' ', '<svg xmlns="http://www.w3.org/2000/svg"><path></svg>',
++    '<html xmlns="http://www.w3.org/1999/xhtml"/>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><script>probe()</script></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg" onload="probe()"/>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div xmlns="http://www.w3.org/1999/xhtml">unsafe</div></foreignObject></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><style>path { fill: red }</style></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><path style="fill:red"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.test/a.png"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><use href="https://example.test/a.svg#shape"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><use href="#missing"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><path fill="url(https://example.test/a.svg#paint)"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><path fill="u\\72l(https://example.test/a.svg)"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><path fill="url(/*hidden*/#paint)"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><path fill="jAvAsCrIpT:probe()"/></svg>',
++    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:custom="https://example.test/"><custom:rect/></svg>',
++    '<!DOCTYPE svg [<!ENTITY test "content">]><svg xmlns="http://www.w3.org/2000/svg">&test;</svg>',
++    '<?xml-stylesheet href="https://example.test/style.css"?><svg xmlns="http://www.w3.org/2000/svg"/>',
++    '<svg xmlns="http://www.w3.org/2000/svg"><?probe content?></svg>',
++  ])('rejects unsafe or invalid SVG %#', async svg => {
++    await expect(createOfflineWorkExport({ title: '拒绝下载', svg })).rejects.toThrow('当前 SVG 含样式、脚本、外部引用或无法安全验证的内容')
++  })
++})
++
++describe('offline artwork image embedding', () => {
++  it.each(['blob:local-image', 'data:image/png;base64,existing'])('embeds a readable PNG from %s without changing its bytes', async imageUrl => {
++    const fetch = fetchBlob(new Blob([PNG], { type: 'image/png' }))
++    const { html } = await createOfflineWorkExport({ title: '本地图片', body: '说明', imageUrl })
++    const source = artworkSource(html)
++    const decoded = Uint8Array.from(atob(source.split(',')[1]), character => character.charCodeAt(0))
++    expect(fetch).toHaveBeenCalledWith(imageUrl)
++    expect(source).toMatch(/^data:image\/png;base64,/)
++    expect(decoded).toEqual(PNG)
++    expect(loadArtworkImage).toHaveBeenCalledWith(source)
++    expect(disposeArtworkImage).toHaveBeenCalledWith(await loadArtworkImage.mock.results[0].value)
++  })
++
++  it('validates raw SVG read from a local image URL using the same SVG rules', async () => {
++    fetchBlob(new Blob([SVG], { type: 'image/svg+xml;charset=utf-8' }))
++    const { html } = await createOfflineWorkExport({ title: '本地 SVG', imageUrl: 'blob:svg-image' })
++    expect(artworkSvg(html).querySelector('rect').getAttribute('fill')).toBe('#fedcba')
++    expect(loadArtworkImage).not.toHaveBeenCalled()
++  })
++
++  it('rejects a malicious SVG stored in a Blob', async () => {
++    fetchBlob(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" onload="probe()"/>'], { type: 'image/svg+xml' }))
++    await expect(createOfflineWorkExport({ title: '恶意 SVG', imageUrl: 'blob:unsafe' })).rejects.toThrow('当前 SVG 含样式、脚本、外部引用或无法安全验证的内容')
++  })
++
++  it.each(['https://example.test/a.png', 'http://example.test/a.png', '//example.test/a.png', '/images/a.png', 'file:///a.png', 'javascript:probe()', 'data:text/html,test'])('rejects remote or unsupported image URL %s before fetching', async imageUrl => {
++    const fetch = vi.fn()
++    vi.stubGlobal('fetch', fetch)
++    await expect(createOfflineWorkExport({ title: '远程图片', imageUrl })).rejects.toThrow('远程图片无法嵌入离线展示页')
++    expect(fetch).not.toHaveBeenCalled()
++  })
++
++  it('reports an unreadable local Blob', async () => {
++    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('missing blob')))
++    await expect(createOfflineWorkExport({ title: '不可读', imageUrl: 'blob:expired' })).rejects.toThrow('无法读取当前图片')
++  })
++
++  it('rejects a failed local response', async () => {
++    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
++    await expect(createOfflineWorkExport({ title: '失败响应', imageUrl: 'blob:failed' })).rejects.toThrow('无法读取当前图片')
++  })
++
++  it.each([
++    new Blob(['<svg xmlns="http://www.w3.org/2000/svg"/>'], { type: 'image/png' }),
++    new Blob([PNG], { type: 'image/jpeg' }),
++    new Blob([PNG], { type: 'text/html' }),
++    new Blob([], { type: 'image/png' }),
++  ])('rejects unsupported, empty, or mislabeled raster content %#', async blob => {
++    fetchBlob(blob)
++    await expect(createOfflineWorkExport({ title: '无效图片', imageUrl: 'blob:invalid' })).rejects.toThrow('当前图片格式无法安全嵌入')
++    expect(loadArtworkImage).not.toHaveBeenCalled()
++  })
++
++  it('blocks corrupt or truncated raster data when browser decoding fails', async () => {
++    fetchBlob(new Blob([PNG.slice(0, 12)], { type: 'image/png' }))
++    loadArtworkImage.mockRejectedValue(new Error('decode failed'))
++    await expect(createOfflineWorkExport({ title: '损坏图片', imageUrl: 'blob:truncated' })).rejects.toThrow('无法读取当前图片')
++    expect(loadArtworkImage).toHaveBeenCalledOnce()
++  })
++})
