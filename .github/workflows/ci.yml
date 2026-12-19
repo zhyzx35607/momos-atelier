@@ -109,6 +109,19 @@ jobs:
         with:
           name: unsaved-work-recovery-${{ github.sha }}
           path: ${{ runner.temp }}/unsaved-work-recovery/
+      - name: 验证作品备份与恢复
+        env:
+          WORK_BACKUP_RESTORE_EVIDENCE_DIR: ${{ runner.temp }}/work-backup-restore
+        run: |
+          set -o pipefail
+          mkdir -p "$WORK_BACKUP_RESTORE_EVIDENCE_DIR"
+          node scripts/smoke-work-backup-restore.mjs 2>&1 | tee "$WORK_BACKUP_RESTORE_EVIDENCE_DIR/ci-console.log"
+      - name: 上传作品备份与恢复证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: work-backup-restore-${{ github.sha }}
+          path: ${{ runner.temp }}/work-backup-restore/
 
   delivery-smokes:
     timeout-minutes: 6
