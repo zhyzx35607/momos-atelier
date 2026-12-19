@@ -7,7 +7,7 @@ import WorkLightbox from '../components/WorkLightbox.vue'
 import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
 import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfolioHtml.js'
 import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
-import { createWorkCopy, loadOriginalWorks, loadWorkCopies } from '../features/work-duplication/api.js'
+import { createWorkCopy, getEditableWork, loadOriginalWorks, loadWorkCopies, restoreWorkBackup, serializeWorkBackup } from '../features/work-duplication/api.js'
 import { workCategories, localizedWork } from '../data/works.js'
 import { filterWorks, workOrientations } from '../lib/gallery.js'
 import { isFavorite, toggleFavorite } from '../lib/favorites.js'
@@ -23,6 +23,12 @@ const originalWorks = ref(loadOriginalWorks())
 const workCopies = ref(loadWorkCopies())
 const copyingWorkId = ref(null)
 const workCopyError = ref('')
+const workBackupSuccess = ref('')
+const workBackupError = ref('')
+const workBackupId = ref(null)
+const workBackupFile = ref(null)
+const workBackupImportBusy = ref(false)
+const workBackupImportError = ref('')
 const localWorks = ref([])
 const localUploadCategory = ref('daily')
 const localUploadBusy = ref(false)
@@ -73,6 +79,54 @@ async function copyWork(work) {
 }
 function editWork(work) {
   router.push({ name: 'work-editor', params: { id: work.id } })
+}
+function downloadWorkBackup(work) {
+  workBackupSuccess.value = ''
+  workBackupError.value = ''
+  workBackupId.value = work.id
+  try {
+    if (work.imageUrl) throw new Error('临时图片无法备份。')
+    const savedWork = getEditableWork(work.id)
+    if (!savedWork) throw new Error('未找到已保存的作品。')
+    const json = serializeWorkBackup(savedWork)
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = `${savedWork.id.replace(/[^a-zA-Z0-9_-]/g, '-')}-backup.json`
+    try {
+      document.body.appendChild(link)
+      link.click()
+    } finally {
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
+    }
+    workBackupSuccess.value = tr('已开始下载这件作品的 JSON 备份。', 'The JSON backup download has started for this artwork.', 'この作品の JSON バックアップのダウンロードを開始しました。')
+  } catch {
+    workBackupError.value = tr('无法下载作品备份，请确认作品仍可读取、浏览器允许下载后重试。', 'Could not download the artwork backup. Check that the artwork is available and the browser allows downloads, then try again.', '作品のバックアップをダウンロードできません。作品を読み込めることとブラウザーのダウンロード設定を確認し、もう一度お試しください。')
+  }
+}
+async function importWorkBackup(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || workBackupImportBusy.value) return
+  workBackupImportBusy.value = true
+  workBackupImportError.value = ''
+  try {
+    const text = await file.text()
+    if (disposed) return
+    const restoredWork = restoreWorkBackup(text)
+    syncWorks()
+    try {
+      await router.push({ name: 'work-editor', params: { id: restoredWork.id } })
+    } catch {
+      workBackupImportError.value = '作品已恢复，但暂时无法打开编辑器，请在作品列表中选择“继续编辑”。'
+    }
+  } catch {
+    workBackupImportError.value = '无法恢复作品备份，请选择有效的单件作品 JSON 备份文件，并确认浏览器本地存储可用后重试。'
+  } finally {
+    workBackupImportBusy.value = false
+  }
 }
 
 async function importLocalArtworks(event) {
@@ -338,6 +392,18 @@ onBeforeUnmount(() => {
       <p v-if="selectedArtworkError" class="original-artwork-error" role="alert">{{ selectedArtworkError }}</p>
     </div>
 
+    <section class="work-backup-entry" aria-labelledby="work-backup-heading" :aria-busy="workBackupImportBusy">
+      <div>
+        <h3 id="work-backup-heading">恢复作品备份</h3>
+        <p id="work-backup-import-hint">选择单件作品的 JSON 备份，校验通过后恢复并打开编辑器；不会导入账号或应用配置。</p>
+        <p v-if="workBackupImportError" class="work-copy-error" data-testid="work-backup-import-error" role="alert">{{ workBackupImportError }}</p>
+      </div>
+      <button class="btn-pill" type="button" data-testid="work-backup-import" aria-describedby="work-backup-import-hint" :disabled="workBackupImportBusy" @click="workBackupFile?.click()">
+        {{ workBackupImportBusy ? '正在恢复…' : '从文件恢复' }}
+      </button>
+      <input ref="workBackupFile" type="file" accept=".json,application/json" data-testid="work-backup-file" aria-label="选择作品 JSON 备份文件" :disabled="workBackupImportBusy" hidden @change="importWorkBackup" />
+    </section>
+
     <section class="contact-sheet-entry" aria-label="选图册">
       <div>
         <strong>制作客户选图册</strong>
@@ -381,6 +447,9 @@ onBeforeUnmount(() => {
     </section>
 
     <p v-if="workCopyError" class="work-copy-error" data-testid="work-copy-error" role="alert">{{ workCopyError }}</p>
+    <p id="work-backup-hint" class="work-backup-notice" data-testid="work-backup-notice">{{ tr('JSON 备份只包含当前单件作品已保存的数据，不含未保存草稿、账号和应用配置。外部图片不会打包，临时图片无法备份。', 'A JSON backup contains only one artwork’s saved data, not unsaved drafts, accounts, or app settings. External images are not bundled, and temporary images cannot be backed up.', 'JSON バックアップには1件の作品の保存済みデータのみ含まれます。未保存の下書き、アカウント、アプリ設定は含まれません。外部画像は同梱されず、一時画像はバックアップできません。') }}</p>
+    <p v-if="workBackupSuccess && !selected" class="work-backup-feedback" data-testid="work-backup-success" role="status">{{ workBackupSuccess }}</p>
+    <p v-if="workBackupError && !selected" class="work-copy-error" data-testid="work-backup-error" role="alert">{{ workBackupError }}</p>
 
     <div v-if="!filtered.length" class="empty-state" data-testid="gallery-empty-state" role="status">
       <p>{{ tr('没有符合当前分类和方向的作品，请调整筛选条件。', 'No artwork matches this category and orientation. Try changing the filters.', 'このカテゴリーと向きに一致する作品はありません。条件を変更してください。') }}</p>
@@ -425,6 +494,9 @@ onBeforeUnmount(() => {
           <button type="button" class="work-edit-button" data-testid="work-edit" :disabled="copyingWorkId !== null" @click="editWork(work)">
             {{ work.sourceId ? tr('继续编辑', 'Continue editing', '編集を続ける') : tr('编辑作品', 'Edit artwork', '作品を編集') }}
           </button>
+          <button type="button" data-testid="work-backup-download" aria-describedby="work-backup-hint" @click="downloadWorkBackup(work)">
+            {{ tr('下载备份', 'Download backup', 'バックアップをダウンロード') }}
+          </button>
         </div>
         <label class="comparison-select" :class="{ selected: comparisonIds.includes(work.id), unavailable: comparisonIds.length === 2 && !comparisonIds.includes(work.id) }">
           <input type="checkbox" :data-testid="`gallery-compare-select-${work.id}`" :checked="comparisonIds.includes(work.id)"
@@ -450,14 +522,18 @@ onBeforeUnmount(() => {
       :can-next="selectedIndex < navigationWorks.length - 1"
       :can-copy="!selected.imageUrl"
       :can-edit="!selected.imageUrl"
+      :can-backup="!selected.imageUrl"
       :copy-busy="copyingWorkId !== null"
       :copy-error="workCopyError"
+      :backup-feedback="workBackupId === selected.id ? workBackupSuccess : ''"
+      :backup-error="workBackupId === selected.id ? workBackupError : ''"
       @close="closeWork"
       @select="selectRelated"
       @previous="browseWork(-1)"
       @next="browseWork(1)"
       @copy="copyWork(selected)"
       @edit="editWork(selected)"
+      @backup="downloadWorkBackup(selected)"
     />
     <WatermarkedPreviewDialog v-if="previewDialogOpen" :items="previewSelection" @close="previewDialogOpen = false" />
   </div>
@@ -483,6 +559,13 @@ onBeforeUnmount(() => {
 .original-artwork-feedback { color: var(--c-muted); }
 .original-artwork-error { color: var(--c-primary-deep); }
 .work-copy-error { color: var(--c-primary-deep); text-align: center; }
+.work-backup-notice { margin: 0 0 18px; color: var(--c-muted); font-size: .88rem; text-align: center; }
+.work-backup-feedback { margin-bottom: 14px; color: var(--c-primary-deep); text-align: center; }
+.work-backup-entry { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin: 0 auto 30px; padding: 18px 20px; border: 1px solid var(--c-line); border-radius: 18px; background: var(--c-card); box-shadow: var(--shadow-flat); }
+.work-backup-entry h3 { margin: 0; font-size: 1rem; }
+.work-backup-entry p { margin: 6px 0 0; color: var(--c-muted); font-size: .86rem; }
+.work-backup-entry .work-copy-error { color: var(--c-primary-deep); text-align: left; }
+.work-backup-entry button:disabled { opacity: .55; cursor: wait; }
 .work-copy-actions { position: relative; z-index: 4; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; }
 .work-copy-actions button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-card); color: var(--c-primary-deep); font: inherit; font-size: .84rem; font-weight: 800; cursor: pointer; }
 .work-copy-actions .work-edit-button { background: var(--c-primary); color: #fff; }

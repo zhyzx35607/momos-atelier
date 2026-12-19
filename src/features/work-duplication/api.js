@@ -16,3 +16,12 @@ export {
   removeWorkDraft,
   saveWorkDraft,
 } from './draftStore.js'
+
+export {
+  WORK_BACKUP_FORMAT,
+  WORK_BACKUP_VERSION,
+  createWorkBackup,
+  parseWorkBackup,
+  restoreWorkBackup,
+  serializeWorkBackup,
+} from './backup.js'
