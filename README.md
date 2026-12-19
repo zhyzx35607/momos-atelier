@@ -85,6 +85,8 @@ node scripts/smoke_gallery_orientation_filter.mjs
 
 可运行 `npm run smoke:work-copy`（或 `node scripts/smoke-work-copy.mjs`），通过独立 Chromium 浏览器上下文从首页进入作品集，验证复制非默认 SVG 场景、编辑标题／描述／调色板、保存后关闭重开及刷新持久化，同时确认原作保持不变，并检查控制台、页面异常和 HTTP 5xx 响应。脚本会自动启动和清理本地 Vite 服务，不使用现有浏览器的本地数据。
 
+完整实现差异、既有测试完整性核对及本轮实际执行日志见[作品复制第二轮审查证据](docs/work-copy-round-2-review.md)。
+
 ## 在作品集中并排比较两幅作品
 
 1. 进入“作品集”，使用作品卡片上的比较选项依次选中两幅不同作品。比较选择独立于“选图”“预览”和“原图”，不会改变选图册或导出内容。
