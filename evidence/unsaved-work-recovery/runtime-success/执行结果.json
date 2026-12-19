@@ -1,0 +1,71 @@
+{
+  "status": "passed",
+  "startedAt": "2026-12-19T06:18:22.319Z",
+  "head_sha": "b5e1a4948639d6f4fa65be49c0f764e6fc0e16c1",
+  "commit": "b5e1a4948639d6f4fa65be49c0f764e6fc0e16c1",
+  "sourceId": "cloud-tea",
+  "copyId": "work-copy-734b006e-e4c2-4e11-83c4-5e2eaeae6876",
+  "checks": [
+    {
+      "name": "original-immediate-draft-write",
+      "status": "passed",
+      "detail": "所有字段及最后输入的标题值立即写入原作独立草稿键，正式存储不变"
+    },
+    {
+      "name": "original-close-reopen-recovery",
+      "status": "passed",
+      "detail": "关闭原浏览器标签页并新开标签后显示作品名与 ISO 时间；恢复字段及 SVG 调色预览一致"
+    },
+    {
+      "name": "original-refresh-recovery",
+      "status": "passed",
+      "detail": "整页刷新和再次关闭重开后仍可恢复同一份原作草稿"
+    },
+    {
+      "name": "copy-draft-isolation",
+      "status": "passed",
+      "detail": "副本草稿使用独立 ID；原作草稿与原作/副本正式内容均未改变"
+    },
+    {
+      "name": "copy-close-reopen-recovery",
+      "status": "passed",
+      "detail": "关闭副本标签页并新开标签后恢复副本草稿，原作草稿及正式版本保持独立"
+    },
+    {
+      "name": "copy-discard-isolation",
+      "status": "passed",
+      "detail": "放弃仅删除副本草稿并恢复副本正式字段，原作草稿保留"
+    },
+    {
+      "name": "formal-save-clears-draft",
+      "status": "passed",
+      "detail": "正式保存更新原作并清除草稿；重新进入不再提示旧草稿，副本记录不变"
+    },
+    {
+      "name": "storage-failure-warning",
+      "status": "passed",
+      "detail": "拦截草稿 setItem 后出现明确的可能丢失警告，正式存储保持不变"
+    }
+  ],
+  "screenshots": [
+    "原作恢复提示.png",
+    "原作恢复后.png",
+    "副本恢复提示.png",
+    "副本放弃后.png",
+    "草稿存储不可用.png"
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http5xx": []
+  },
+  "evidenceDirectory": "/data/factory-workspaces/auto-20280206-momos-unsaved-work-recovery/evidence/unsaved-work-recovery/runtime-success",
+  "finishedAt": "2026-12-19T06:21:18.324Z",
+  "runtime": {
+    "chromiumPath": "Playwright default executable",
+    "originalFormalBefore": null,
+    "originalDraftTimestamp": "2026-12-19T06:19:10.336Z",
+    "formalCopyAfterClone": "[{\"id\":\"work-copy-734b006e-e4c2-4e11-83c4-5e2eaeae6876\",\"sceneId\":\"cloud-tea\",\"title\":\"云端下午茶（副本）\",\"en\":\"Cloud Tea (Copy)\",\"jp\":\"雲のティータイム（コピー）\",\"date\":\"2026.01\",\"category\":\"scene\",\"palette\":[\"#a8d8ea\",\"#82a6c3\",\"#fff9ec\",\"#fdbcb4\",\"#f49ab0\"],\"desc\":\"在软绵绵的云上摆一张小圆桌，红茶要加两颗方糖。\",\"enDesc\":\"Tea for two on a cloud, with two sugar cubes each.\",\"jpDesc\":\"ふわふわの雲の上で、角砂糖を二つ入れた紅茶を。\",\"tools\":[\"矢量形状 · 渐变网格\",\"Vector shapes · gradients\",\"ベクター図形・グラデーション\"],\"width\":300,\"height\":240,\"tags\":[\"原创\",\"场景\"],\"sourceId\":\"cloud-tea\"}]",
+    "tempViteOutput": ""
+  }
+}

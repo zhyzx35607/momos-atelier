@@ -96,6 +96,19 @@ jobs:
       - run: node scripts/smoke_gallery_compare.mjs
       - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
       - run: node scripts/smoke_gallery_portfolio_export.mjs
+      - name: Verify unsaved work recovery
+        env:
+          UNSAVED_WORK_EVIDENCE_DIR: ${{ runner.temp }}/unsaved-work-recovery
+        run: |
+          set -o pipefail
+          mkdir -p "$UNSAVED_WORK_EVIDENCE_DIR"
+          node scripts/smoke-unsaved-work-recovery.mjs 2>&1 | tee "$UNSAVED_WORK_EVIDENCE_DIR/ci-console.log"
+      - name: Upload unsaved work recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsaved-work-recovery-${{ github.sha }}
+          path: ${{ runner.temp }}/unsaved-work-recovery/
 
   delivery-smokes:
     timeout-minutes: 6

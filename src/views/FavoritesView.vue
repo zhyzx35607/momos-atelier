@@ -2,12 +2,12 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import WorkArt from '../components/WorkArt.vue'
-import { works, localizedWork } from '../data/works.js'
-import { loadWorkCopies } from '../features/work-duplication/api.js'
+import { localizedWork } from '../data/works.js'
+import { loadOriginalWorks, loadWorkCopies } from '../features/work-duplication/api.js'
 import { favoriteIds, isFavorite, toggleFavorite, clearFavorites } from '../lib/favorites.js'
 import { locale, tr } from '../i18n.js'
 
-const allWorks = [...works, ...loadWorkCopies()]
+const allWorks = [...loadOriginalWorks(), ...loadWorkCopies()]
 const favoriteWorks = computed(() => allWorks
   .filter((work) => favoriteIds.value.includes(work.id))
   .map((work) => localizedWork(work, locale.value)))

@@ -34,6 +34,7 @@
     "smoke:gallery-orientation-filter": "node scripts/smoke_gallery_orientation_filter.mjs",
     "smoke:gallery-favorites": "node scripts/smoke_gallery_favorites.mjs",
     "smoke:work-copy": "node scripts/smoke-work-copy.mjs",
+    "smoke:unsaved-work-recovery": "node scripts/smoke-unsaved-work-recovery.mjs",
     "smoke:gallery-compare": "node scripts/smoke_gallery_compare.mjs",
     "smoke:revision-pins": "npm run smoke:positioned-feedback"
   },

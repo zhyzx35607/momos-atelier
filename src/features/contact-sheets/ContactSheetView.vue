@@ -2,10 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import WorkArt from '../../components/WorkArt.vue'
-import { works } from '../../data/works.js'
 import { briefs } from '../commission-builder/store.js'
 import { loadBoard } from '../artwork-revisions/board.js'
-import { loadWorkCopies } from '../work-duplication/api.js'
+import { loadOriginalWorks, loadWorkCopies } from '../work-duplication/api.js'
 import { paginateContactSheetItems, reorderContactSheetItems } from './contactSheet.js'
 
 const route = useRoute()
@@ -24,7 +23,7 @@ const draggedId = ref('')
 const notice = ref('')
 let sourceScope = 0
 
-const staticSources = [...works, ...loadWorkCopies()].map((work) => ({
+const staticSources = [...loadOriginalWorks(), ...loadWorkCopies()].map((work) => ({
   id: work.id,
   title: work.title,
   workId: work.sceneId || work.id,

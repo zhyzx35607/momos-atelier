@@ -7,8 +7,8 @@ import WorkLightbox from '../components/WorkLightbox.vue'
 import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
 import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfolioHtml.js'
 import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
-import { createWorkCopy, loadWorkCopies } from '../features/work-duplication/api.js'
-import { works, workCategories, localizedWork } from '../data/works.js'
+import { createWorkCopy, loadOriginalWorks, loadWorkCopies } from '../features/work-duplication/api.js'
+import { workCategories, localizedWork } from '../data/works.js'
 import { filterWorks, workOrientations } from '../lib/gallery.js'
 import { isFavorite, toggleFavorite } from '../lib/favorites.js'
 import { readLocalArtwork } from '../lib/localArtwork.js'
@@ -19,6 +19,7 @@ const router = useRouter()
 const filters = Object.keys(workCategories)
 const active = ref('all')
 const orientation = ref('all')
+const originalWorks = ref(loadOriginalWorks())
 const workCopies = ref(loadWorkCopies())
 const copyingWorkId = ref(null)
 const workCopyError = ref('')
@@ -38,7 +39,7 @@ const selectedArtworkFeedback = ref('')
 const selectedArtworkError = ref('')
 const previewDialogOpen = ref(false)
 const locale = computed(() => activeLocale.value)
-const allWorks = computed(() => [...works, ...workCopies.value, ...localWorks.value])
+const allWorks = computed(() => [...originalWorks.value, ...workCopies.value, ...localWorks.value])
 const filtered = computed(() => filterWorks(allWorks.value, active.value, orientation.value))
 const selected = computed(() => allWorks.value.find((work) => work.id === selectedId.value) ?? null)
 const comparisonWorks = computed(() => comparisonIds.value
@@ -51,7 +52,8 @@ const rotation = (i) => [-3, 2.5, -1.5, 3.5, -2.5, 2][i % 6]
 let localWorkSequence = 0
 let disposed = false
 
-function syncWorkCopies() {
+function syncWorks() {
+  originalWorks.value = loadOriginalWorks()
   workCopies.value = loadWorkCopies()
   syncFromRoute()
 }
@@ -262,10 +264,10 @@ function downloadSelectedArtworkPortfolio() {
 }
 
 watch(() => route.query.work, syncFromRoute, { immediate: true })
-window.addEventListener('storage', syncWorkCopies)
+window.addEventListener('storage', syncWorks)
 onBeforeUnmount(() => {
   disposed = true
-  window.removeEventListener('storage', syncWorkCopies)
+  window.removeEventListener('storage', syncWorks)
   localWorks.value.forEach((work) => URL.revokeObjectURL(work.imageUrl))
 })
 </script>
@@ -420,8 +422,8 @@ onBeforeUnmount(() => {
           >
             {{ copyingWorkId === work.id ? tr('正在复制…', 'Copying…', 'コピー中…') : tr('复制作品', 'Copy artwork', '作品をコピー') }}
           </button>
-          <button v-if="work.sourceId" type="button" class="work-edit-button" data-testid="work-edit" :disabled="copyingWorkId !== null" @click="editWork(work)">
-            {{ tr('继续编辑', 'Continue editing', '編集を続ける') }}
+          <button type="button" class="work-edit-button" data-testid="work-edit" :disabled="copyingWorkId !== null" @click="editWork(work)">
+            {{ work.sourceId ? tr('继续编辑', 'Continue editing', '編集を続ける') : tr('编辑作品', 'Edit artwork', '作品を編集') }}
           </button>
         </div>
         <label class="comparison-select" :class="{ selected: comparisonIds.includes(work.id), unavailable: comparisonIds.length === 2 && !comparisonIds.includes(work.id) }">
@@ -447,7 +449,7 @@ onBeforeUnmount(() => {
       :can-previous="selectedIndex > 0"
       :can-next="selectedIndex < navigationWorks.length - 1"
       :can-copy="!selected.imageUrl"
-      :can-edit="Boolean(selected.sourceId)"
+      :can-edit="!selected.imageUrl"
       :copy-busy="copyingWorkId !== null"
       :copy-error="workCopyError"
       @close="closeWork"

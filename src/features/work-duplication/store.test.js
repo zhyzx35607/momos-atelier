@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { works } from '../../data/works.js'
-import { createWorkCopy, loadWorkCopies, updateWorkCopy, WORK_COPY_STORAGE_KEY } from './api.js'
+import {
+  createWorkCopy,
+  getEditableWork,
+  loadOriginalWorks,
+  loadWorkCopies,
+  updateEditableWork,
+  updateWorkCopy,
+  WORK_COPY_STORAGE_KEY,
+  WORK_ORIGINAL_STORAGE_KEY,
+} from './api.js'
 
 describe('work copies', () => {
   beforeEach(() => localStorage.clear())
@@ -91,6 +100,17 @@ describe('work copies', () => {
     expect(loadWorkCopies()).toEqual([copy])
   })
 
+  it('keeps copy identity and scene when using the editable-work API', () => {
+    const copy = createWorkCopy(works[0])
+    const updated = updateEditableWork(copy.id, {
+      title: '更新后的副本', id: works[1].id, sourceId: works[1].id, sceneId: works[1].sceneId,
+    })
+
+    expect(updated).toMatchObject({ title: '更新后的副本', id: copy.id, sourceId: copy.sourceId, sceneId: copy.sceneId })
+    expect(getEditableWork(copy.id)).toEqual(updated)
+    expect(localStorage.getItem(WORK_ORIGINAL_STORAGE_KEY)).toBeNull()
+  })
+
   it.each(['not json', '{}', 'null'])('ignores malformed saved data: %s', (value) => {
     localStorage.setItem(WORK_COPY_STORAGE_KEY, value)
 
@@ -112,5 +132,80 @@ describe('work copies', () => {
 
     expect(() => createWorkCopy(works[0])).toThrow()
     expect(loadWorkCopies()).toEqual([])
+  })
+})
+
+describe('editable original works', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => vi.restoreAllMocks())
+
+  it('returns independent originals without exposing mutable static data', () => {
+    const original = JSON.stringify(works)
+    const loaded = loadOriginalWorks()
+    const editable = getEditableWork(works[0].id)
+
+    loaded[0].palette[0] = '#123456'
+    editable.tools[0] = '尚未保存的工具'
+
+    expect(JSON.stringify(works)).toBe(original)
+    expect(loadOriginalWorks()).toEqual(works)
+    expect(getEditableWork('missing-work')).toBeNull()
+  })
+
+  it('persists original changes separately from static sources and existing copies', async () => {
+    const original = JSON.stringify(works)
+    const copy = createWorkCopy(works[0])
+    const changes = { title: '正式保存的原作', desc: '本机作品描述', palette: ['#123456', '#123456'] }
+    const updated = updateEditableWork(works[0].id, changes)
+
+    expect(JSON.parse(localStorage.getItem(WORK_ORIGINAL_STORAGE_KEY))).toEqual([updated])
+    expect(loadWorkCopies()).toEqual([copy])
+    expect(loadOriginalWorks()[1]).toEqual(works[1])
+    changes.palette[0] = '#ffffff'
+    vi.resetModules()
+    const reloaded = await import('./api.js')
+
+    expect(reloaded.getEditableWork(works[0].id)).toEqual(updated)
+    expect(reloaded.loadOriginalWorks()[0].palette).toEqual(['#123456', '#123456'])
+    expect(JSON.stringify(works)).toBe(original)
+  })
+
+  it('updates originals independently and preserves their identity and scene', () => {
+    const first = updateEditableWork(works[0].id, {
+      title: '第一幅作品', id: 'replacement-id', sourceId: 'replacement-source', sceneId: works[1].sceneId,
+    })
+    const second = updateEditableWork(works[1].id, { title: '第二幅作品' })
+    const revised = updateEditableWork(works[0].id, { desc: '继续修改第一幅' })
+
+    expect(first).toMatchObject({ id: works[0].id, sceneId: works[0].sceneId, title: '第一幅作品' })
+    expect(first).not.toHaveProperty('sourceId')
+    expect(getEditableWork(works[1].id)).toEqual(second)
+    expect(getEditableWork(works[0].id)).toEqual(revised)
+    expect(revised.title).toBe('第一幅作品')
+    expect(JSON.parse(localStorage.getItem(WORK_ORIGINAL_STORAGE_KEY))).toHaveLength(2)
+  })
+
+  it('does not create unknown originals or accept invalid update objects', () => {
+    expect(updateEditableWork('missing-work', { title: '未知作品' })).toBeNull()
+    expect(() => updateEditableWork(works[0].id, null)).toThrow(TypeError)
+    expect(() => updateEditableWork(works[0].id, [])).toThrow(TypeError)
+    expect(localStorage.getItem(WORK_ORIGINAL_STORAGE_KEY)).toBeNull()
+  })
+
+  it.each(['not json', '{}', 'null', '[{"id":"sakura-dream","palette":null}]'])('ignores malformed original overrides: %s', (value) => {
+    localStorage.setItem(WORK_ORIGINAL_STORAGE_KEY, value)
+
+    expect(loadOriginalWorks()).toEqual(works)
+  })
+
+  it('reports an original write failure without changing the saved version', () => {
+    const saved = updateEditableWork(works[0].id, { title: '之前保存的作品' })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage is full', 'QuotaExceededError')
+    })
+
+    expect(() => updateEditableWork(works[0].id, { title: '未保存的修改' })).toThrow()
+    expect(getEditableWork(works[0].id)).toEqual(saved)
+    expect(() => updateEditableWork(works[0].id, { title: '未保存的修改' }, null)).toThrow()
   })
 })

@@ -7,9 +7,10 @@ import StaggerText from '../components/StaggerText.vue'
 import WorkArt from '../components/WorkArt.vue'
 import PageTurn from '../components/PageTurn.vue'
 import SeaRipple from '../components/SeaRipple.vue'
-import { works } from '../data/works'
+import { loadOriginalWorks } from '../features/work-duplication/api.js'
 import { posts } from '../data/posts'
 
+const works = loadOriginalWorks()
 const gallery = works.slice(0, 4)
 const bottles = posts.slice(0, 3)
 

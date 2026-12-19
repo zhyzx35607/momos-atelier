@@ -1,0 +1,32 @@
+{
+  "status": "failed",
+  "startedAt": "2026-12-19T06:11:22.324Z",
+  "head_sha": "b5e1a4948639d6f4fa65be49c0f764e6fc0e16c1",
+  "commit": "b5e1a4948639d6f4fa65be49c0f764e6fc0e16c1",
+  "sourceId": "cloud-tea",
+  "copyId": null,
+  "checks": [],
+  "screenshots": [],
+  "errors": {
+    "console": [
+      "Failed to load resource: net::ERR_NETWORK_CHANGED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED"
+    ],
+    "page": [],
+    "http5xx": []
+  },
+  "evidenceDirectory": "/data/factory-workspaces/auto-20280206-momos-unsaved-work-recovery/evidence/unsaved-work-recovery/runtime",
+  "failure": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '作品集', exact: true })\u001b[22m\n\n    at visitGallery (/data/factory-workspaces/auto-20280206-momos-unsaved-work-recovery/scripts/smoke-unsaved-work-recovery.mjs:210:68)\n    at async file:///data/factory-workspaces/auto-20280206-momos-unsaved-work-recovery/scripts/smoke-unsaved-work-recovery.mjs:259:3",
+  "viteOutput": "",
+  "finishedAt": "2026-12-19T06:12:29.930Z",
+  "runtime": {
+    "chromiumPath": "Playwright default executable",
+    "tempViteOutput": ""
+  }
+}
