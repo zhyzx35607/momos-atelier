@@ -1,0 +1,5 @@
+
+> momos-atelier@2.0.0 test:e2e
+> playwright test --shard=2/6 --workers=1
+
+sh: 1: playwright: not found

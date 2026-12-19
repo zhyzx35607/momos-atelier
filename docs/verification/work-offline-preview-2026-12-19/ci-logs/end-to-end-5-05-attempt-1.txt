@@ -1,0 +1,59 @@
+
+> momos-atelier@2.0.0 test:e2e
+> playwright test --shard=5/6 --workers=1
+
+[WebServer] (node:802898) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 7 tests using 1 worker, shard 5 of 6
+
+(node:803425) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [mobile-chromium] › e2e/atelier.spec.js:100:1 › 375px layout has no horizontal overflow (9.9s)
+  ✘  2 [mobile-chromium] › e2e/client-approval.spec.js:3:1 › demo client reviews a quote and artist changes persist after refresh (21.9s)
+(node:805738) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [mobile-chromium] › e2e/client-feedback.spec.js:6:1 › 委托修改意见关联校稿、更新状态并在移除作品后保留正文 (33.4s)
+  ✓  4 [mobile-chromium] › e2e/client-shortlists.spec.js:17:1 › 客户可保存并提交选片，艺术家能导出名单并核对作品版本 (31.9s)
+  -  5 [mobile-chromium] › e2e/commission-agreement-payments.spec.js:3:1 › 登记定金、修正尾款并在客户页面隐藏内部备注
+  ✓  6 [mobile-chromium] › e2e/commission-approvals.spec.js:3:1 › 客户可查看选定方案和报价版本并提交修改意见，委托详情会显示处理状态 (33.2s)
+  ✓  7 [mobile-chromium] › e2e/commission-builder.spec.js:4:1 › artist pricing flows into a saved client brief, download, and owner inbox (53.3s)
+
+
+  1) [mobile-chromium] › e2e/client-approval.spec.js:3:1 › demo client reviews a quote and artist changes persist after refresh 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' }) with timeout 5000ms
+      - waiting for getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
+
+
+      17 |   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+      18 |   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: 'Demo Client' })
+    > 19 |   await expect(brief).toBeVisible()
+         |                       ^
+      20 |   await brief.getByTestId('quote-title').fill('Character illustration')
+      21 |   await brief.getByTestId('quote-scope').fill('One character with a soft floral background')
+      22 |   await brief.getByTestId('quote-estimate').fill('840')
+        at /data/factory-workspaces/auto-20261219-momos-offline-work-showcase/e2e/client-approval.spec.js:19:23
+
+    Error Context: test-results/client-approval-demo-clien-93467-anges-persist-after-refresh-mobile-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/client-approval-demo-clien-93467-anges-persist-after-refresh-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/client-approval-demo-clien-93467-anges-persist-after-refresh-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [mobile-chromium] › e2e/client-approval.spec.js:3:1 › demo client reviews a quote and artist changes persist after refresh 
+  1 skipped
+  5 passed (3.5m)

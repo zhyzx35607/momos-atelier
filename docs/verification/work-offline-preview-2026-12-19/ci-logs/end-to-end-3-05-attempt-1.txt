@@ -1,0 +1,21 @@
+
+> momos-atelier@2.0.0 test:e2e
+> playwright test --shard=3/6 --workers=1
+
+[WebServer] (node:785847) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 7 tests using 1 worker, shard 3 of 6
+
+(node:786030) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [desktop-chromium] › e2e/commission-deadlines.spec.js:3:1 › artist saves and changes commission deadlines, sorts projects, and filters delivery status (16.0s)
+  ✓  2 [desktop-chromium] › e2e/commission-deliverables.spec.js:5:1 › 委托交付可预览下载，最终版与提交记录刷新后保留 (10.0s)
+  -  3 [desktop-chromium] › e2e/commission-intake.spec.js:5:1 › 客户提交委托需求后，创作者可查看回答并保存内部备注
+  ✓  4 [desktop-chromium] › e2e/commission-invoice.spec.js:3:1 › 从示例委托生成收款单、编辑付款备注并核对打印版 (6.1s)
+  -  5 [desktop-chromium] › e2e/commission-milestones.spec.js:3:1 › 创作者更新委托阶段后，独立客户会话从共享 API 读取最新进度
+  ✓  6 [desktop-chromium] › e2e/commission-payments.spec.js:3:1 › records, edits, and deletes receipts and refunds, preserves them after reload, and prints matching details (11.3s)
+  ✓  7 [desktop-chromium] › e2e/commission-quotes.spec.js:3:1 › 保存并预览委托报价，客户确认后刷新核对金额 (17.8s)
+
+  2 skipped
+  5 passed (1.1m)

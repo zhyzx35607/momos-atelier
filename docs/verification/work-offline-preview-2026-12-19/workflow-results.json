@@ -218,10 +218,435 @@
       "log": "ci-logs/end-to-end-2-05-attempt-4.txt",
       "startedAt": "2026-12-19T14:10:26.062+00:00",
       "exitCode": null
+    },
+    {
+      "id": "end-to-end-2/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 2
+      },
+      "attempt": 5,
+      "command": "npm run test:e2e -- --shard=2/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-2-05-attempt-5.txt",
+      "startedAt": "2026-12-19T14:23:53.436+00:00",
+      "exitCode": 127,
+      "completedAt": "2026-12-19T14:23:53.740+00:00",
+      "logSha256": "dcbfa8e2f90807d550773453dc084757bf1011ce50a49edc79b415a1cfe6dde7"
+    },
+    {
+      "id": "end-to-end-2/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 2
+      },
+      "attempt": 6,
+      "command": "npm run test:e2e -- --shard=2/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-2-05-attempt-6.txt",
+      "startedAt": "2026-12-19T14:25:30.868+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:27:14.873+00:00",
+      "logSha256": "694bb62a545218ab035b02e9c2e58bfc250750ffe627660ba810c11219796b38"
+    },
+    {
+      "id": "end-to-end-3/3",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 3
+      },
+      "attempt": 1,
+      "command": "npm ci",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-3-03-attempt-1.txt",
+      "startedAt": "2026-12-19T14:27:14.875+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:27:24.124+00:00",
+      "logSha256": "0659f858ffe4589662a79f1e6b489e5cb20f5cfb294ccef88ee82d306d5cbbb2"
+    },
+    {
+      "id": "end-to-end-3/4",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 3
+      },
+      "attempt": 1,
+      "command": "npx playwright install --with-deps chromium",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-3-04-attempt-1.txt",
+      "startedAt": "2026-12-19T14:27:24.128+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:27:36.871+00:00",
+      "logSha256": "d6d200b92cb03136b47f66c941df6f1e3387c224add333e0d9ee5e23fb873953"
+    },
+    {
+      "id": "end-to-end-3/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 3
+      },
+      "attempt": 1,
+      "command": "npm run test:e2e -- --shard=3/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-3-05-attempt-1.txt",
+      "startedAt": "2026-12-19T14:27:36.872+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:28:46.142+00:00",
+      "logSha256": "f691d64bce73dd4893475f02e348b9091fb655d5e7dd3e7148949eb652ba04b3"
+    },
+    {
+      "id": "end-to-end-4/3",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 4
+      },
+      "attempt": 1,
+      "command": "npm ci",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-4-03-attempt-1.txt",
+      "startedAt": "2026-12-19T14:28:46.144+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:28:53.865+00:00",
+      "logSha256": "370c48da1ebb8dd4e3a897d5406840aecfce0e2f056cfbf497bfc249213c9741"
+    },
+    {
+      "id": "end-to-end-4/4",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 4
+      },
+      "attempt": 1,
+      "command": "npx playwright install --with-deps chromium",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-4-04-attempt-1.txt",
+      "startedAt": "2026-12-19T14:28:53.867+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:29:07.333+00:00",
+      "logSha256": "21e0bfc05db4d0a739c9eac323bd8ac91d69304c0ddf545cc4255b9d90b15f76"
+    },
+    {
+      "id": "end-to-end-4/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 4
+      },
+      "attempt": 1,
+      "command": "npm run test:e2e -- --shard=4/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-4-05-attempt-1.txt",
+      "startedAt": "2026-12-19T14:29:07.334+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:30:38.438+00:00",
+      "logSha256": "6fa802ad8e620d7cd049508d4866df2f5b068ecdefac558b724d65a47056c8b9"
+    },
+    {
+      "id": "end-to-end-5/3",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 5
+      },
+      "attempt": 1,
+      "command": "npm ci",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-5-03-attempt-1.txt",
+      "startedAt": "2026-12-19T14:30:38.442+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:30:54.436+00:00",
+      "logSha256": "63fd01a15842d63009afc9fe48189a01c691fdecc609c20746826170f1f4e188"
+    },
+    {
+      "id": "end-to-end-5/4",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 5
+      },
+      "attempt": 1,
+      "command": "npx playwright install --with-deps chromium",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-5-04-attempt-1.txt",
+      "startedAt": "2026-12-19T14:30:54.443+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T14:31:44.352+00:00",
+      "logSha256": "4678e4ce669e7ecc01eebd2d894bf3faa0ffca0c0b9269e0673a72a6db8cfebe"
+    },
+    {
+      "id": "end-to-end-5/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 5
+      },
+      "attempt": 1,
+      "command": "npm run test:e2e -- --shard=5/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=1024",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-5-05-attempt-1.txt",
+      "startedAt": "2026-12-19T14:31:44.354+00:00",
+      "exitCode": 1,
+      "completedAt": "2026-12-19T14:35:18.727+00:00",
+      "logSha256": "c7c4e1c1921fc33aad2a18e29a4d651c370cac4dbbdba04ee156ccff3e799a88"
+    },
+    {
+      "id": "end-to-end-5/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 5
+      },
+      "attempt": 2,
+      "command": "npm run test:e2e -- --shard=5/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-5-05-attempt-2.txt",
+      "startedAt": "2026-12-19T14:35:43.443+00:00",
+      "exitCode": 1,
+      "completedAt": "2026-12-19T14:44:09.848+00:00",
+      "logSha256": "b553d47bad67bbba398a8a1c3bc3cbdc2c736b2cb265abd64ca10863c016e258"
+    },
+    {
+      "id": "end-to-end-5/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 5
+      },
+      "attempt": 3,
+      "command": "npm run test:e2e -- --shard=5/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-5-05-attempt-3.txt",
+      "startedAt": "2026-12-19T14:46:14.658+00:00",
+      "exitCode": 1,
+      "completedAt": "2026-12-19T14:49:40.946+00:00",
+      "logSha256": "15bf76c7fed1e31f6c593b6cc16f0325f117b2e88259fc1474aa7460e8e3d59a"
+    },
+    {
+      "id": "end-to-end-5/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 5
+      },
+      "attempt": 4,
+      "command": "npm run test:e2e -- --shard=5/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-5-05-attempt-4.txt",
+      "startedAt": "2026-12-19T15:04:10.826+00:00",
+      "exitCode": 1,
+      "completedAt": "2026-12-19T15:08:49.122+00:00",
+      "logSha256": "43c71bdc8f04626bbb5c1a121d23dd992ed075825190f56c5597869e426dcceb"
+    },
+    {
+      "id": "end-to-end-5/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 5
+      },
+      "attempt": 5,
+      "command": "npm run test:e2e -- --shard=5/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-5-05-attempt-5.txt",
+      "startedAt": "2026-12-19T15:10:24.035+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:13:22.626+00:00",
+      "logSha256": "3d8540d370cb8e6b674275b01eddf6fc125257c0c17a9355078cf2484879f4a7"
+    },
+    {
+      "id": "end-to-end-6/3",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 6
+      },
+      "attempt": 1,
+      "command": "npm ci",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-6-03-attempt-1.txt",
+      "startedAt": "2026-12-19T15:13:22.629+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:13:46.525+00:00",
+      "logSha256": "2621dc56c5e355c65d1910c1c7d99f8ebbaa91ba05a1fcd59a99c2d4f9abfc08"
+    },
+    {
+      "id": "end-to-end-6/4",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 6
+      },
+      "attempt": 1,
+      "command": "npx playwright install --with-deps chromium",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-6-04-attempt-1.txt",
+      "startedAt": "2026-12-19T15:13:46.530+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:14:17.324+00:00",
+      "logSha256": "73dc01d33d484e602f78b420fcc1985393aa584517675e57ae588be050cbf499"
+    },
+    {
+      "id": "end-to-end-6/5",
+      "job": "end-to-end",
+      "matrix": {
+        "shard": 6
+      },
+      "attempt": 1,
+      "command": "npm run test:e2e -- --shard=6/6 --workers=1",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/end-to-end-6-05-attempt-1.txt",
+      "startedAt": "2026-12-19T15:14:17.326+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:15:44.238+00:00",
+      "logSha256": "c6aadbb63e1c5fd951f0c78b0a3002e7d40949380bfaaf508f5d22626d21ed2a"
+    },
+    {
+      "id": "commission-smokes/3",
+      "job": "commission-smokes",
+      "matrix": {},
+      "attempt": 1,
+      "command": "npm ci",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/commission-smokes-03-attempt-1.txt",
+      "startedAt": "2026-12-19T15:15:44.302+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:16:22.514+00:00",
+      "logSha256": "de23963fd29390bb110566aeb639c8763ce5c1630984727baddc0e5554df6398"
+    },
+    {
+      "id": "commission-smokes/4",
+      "job": "commission-smokes",
+      "matrix": {},
+      "attempt": 1,
+      "command": "npx playwright install --with-deps chromium",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/commission-smokes-04-attempt-1.txt",
+      "startedAt": "2026-12-19T15:16:22.516+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:17:17.696+00:00",
+      "logSha256": "73dc01d33d484e602f78b420fcc1985393aa584517675e57ae588be050cbf499"
+    },
+    {
+      "id": "commission-smokes/5",
+      "job": "commission-smokes",
+      "matrix": {},
+      "attempt": 1,
+      "command": "npm run smoke:commission-milestones",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/commission-smokes-05-attempt-1.txt",
+      "startedAt": "2026-12-19T15:17:17.699+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:18:23.221+00:00",
+      "logSha256": "18cc7bd531a38de5918e063e2918945a54621bcb2a22b1814ec4490f59a2f121"
+    },
+    {
+      "id": "commission-smokes/6",
+      "job": "commission-smokes",
+      "matrix": {},
+      "attempt": 1,
+      "command": "npm run smoke:client-feedback",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/commission-smokes-06-attempt-1.txt",
+      "startedAt": "2026-12-19T15:18:23.223+00:00",
+      "exitCode": 0,
+      "completedAt": "2026-12-19T15:19:30.528+00:00",
+      "logSha256": "8245fb27d8c65f9d74c7b6e5417a89a00afea676ae93b59e375b0bb2ed9994e8"
+    },
+    {
+      "id": "commission-smokes/7",
+      "job": "commission-smokes",
+      "matrix": {},
+      "attempt": 1,
+      "command": "npm run smoke:commission-intake",
+      "env": {},
+      "runtimeEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=384",
+        "PLAYWRIGHT_BROWSERS_PATH": "/root/.cache/ms-playwright"
+      },
+      "log": "ci-logs/commission-smokes-07-attempt-1.txt",
+      "startedAt": "2026-12-19T15:19:30.533+00:00",
+      "exitCode": null
     }
   ],
   "jobResults": {
     "quality": "success",
-    "end-to-end": "failure"
+    "end-to-end": "success"
   }
 }

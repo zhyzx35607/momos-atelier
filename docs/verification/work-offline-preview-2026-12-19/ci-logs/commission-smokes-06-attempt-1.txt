@@ -1,0 +1,14 @@
+
+> momos-atelier@2.0.0 smoke:client-feedback
+> playwright test e2e/client-feedback.spec.js --project=desktop-chromium
+
+[WebServer] (node:1008303) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:1008951) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [desktop-chromium] › e2e/client-feedback.spec.js:6:1 › 委托修改意见关联校稿、更新状态并在移除作品后保留正文 (45.8s)
+
+  1 passed (1.0m)
