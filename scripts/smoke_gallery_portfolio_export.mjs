@@ -96,6 +96,7 @@ let lastPage
 let serverOutput = ''
 const assertions = []
 const requests = []
+const requestRecords = new WeakMap()
 const browserLog = []
 const stdout = []
 const artifacts = []
@@ -104,6 +105,7 @@ const result = {
   startedAt: new Date().toISOString(),
   sourceHead: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
   sourceWorkingTreeDirty: Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim()),
+  errorCounts: { consoleErrors: 0, pageErrors: 0, http5xxResponses: 0 },
 }
 
 function redact(value) {
@@ -129,12 +131,15 @@ function passed(id, details = {}) {
 
 function recordRequest(contextName, request) {
   const url = request.url()
-  requests.push({
+  const record = {
     context: contextName,
     protocol: new URL(url).protocol.replace(':', ''),
     resourceType: request.resourceType(),
     target: url.startsWith('data:') ? 'embedded-resource' : url.startsWith('file:') ? 'offline-document' : /^https?:\/\/(?:127\.0\.0\.1|localhost):/.test(url) ? 'app-resource' : 'external-origin',
-  })
+    responseStatus: null,
+  }
+  requests.push(record)
+  requestRecords.set(request, record)
 }
 
 async function screenshot(page, filename) {
@@ -184,14 +189,23 @@ try {
     monitoredPages.add(page)
     page.on('console', message => {
       browserLog.push(`${message.type()}: ${redact(message.text())}`)
-      if (message.type() === 'error') runtimeErrors.push(message.text())
+      if (message.type() === 'error') {
+        result.errorCounts.consoleErrors += 1
+        runtimeErrors.push(message.text())
+      }
     })
     page.on('pageerror', error => {
       browserLog.push(`pageerror: ${redact(error.message)}`)
+      result.errorCounts.pageErrors += 1
       runtimeErrors.push(error.message)
     })
     page.on('response', response => {
-      if (response.status() >= 500) serverErrors.push(`${response.status()} ${response.url()}`)
+      const record = requestRecords.get(response.request())
+      if (record) record.responseStatus = response.status()
+      if (response.status() >= 500) {
+        result.errorCounts.http5xxResponses += 1
+        serverErrors.push(`${response.status()} ${response.url()}`)
+      }
     })
     page.on('download', download => downloads.push(download))
   }
@@ -282,10 +296,13 @@ try {
     }
   })
   await filePage.goto(exportedFileUrl, { waitUntil: 'load' })
+  await expect(filePage.locator('h1')).toBeVisible()
   const exportedText = await filePage.locator('body').innerText()
   for (const work of selectedWorks) {
     assert.ok(exportedText.includes(work.title), `The exported HTML must include selected title “${work.title}”`)
     assert.ok(exportedText.includes(work.description), `The exported HTML must include selected description for “${work.title}”`)
+    await expect(filePage.getByRole('heading', { name: work.title, exact: true })).toBeVisible()
+    await expect(filePage.getByText(work.description, { exact: true })).toBeVisible()
   }
   for (const work of galleryWorks.filter(item => !selectedSamples.includes(item.id))) {
     assert.ok(!exportedText.includes(work.title), `The exported HTML must exclude unselected title “${work.title}”`)
@@ -294,6 +311,7 @@ try {
 
   const exportedImages = filePage.locator('img')
   await expect(exportedImages).toHaveCount(selectedSamples.length)
+  for (const image of await exportedImages.all()) await expect(image).toBeVisible()
   await expect.poll(() => exportedImages.evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0 && image.naturalHeight > 0))).toBe(true)
   const imageDetails = await exportedImages.evaluateAll(images => images.map(image => ({
     source: image.getAttribute('src') || '',
@@ -318,6 +336,9 @@ try {
   assert.equal(downloads.length, 1, 'Only the requested selected-work portfolio may be downloaded')
   await screenshot(filePage, 'gallery-offline.png')
   passed('gallery-download-offline-content-svg-assets-and-errors', { selectedWorks: selectedWorks.length, embeddedImages: imageDetails.length, downloads: downloads.length })
+
+  for (const checkbox of await page.getByTestId('original-work-select').all()) await checkbox.uncheck()
+  await expect(page.locator('[data-testid="original-work-select"]:checked')).toHaveCount(0)
 
   const workCard = id => page.locator(`div[data-testid="work-card-${id}"]`)
   await workCard('cloud-tea').locator('.polaroid').click()
@@ -367,6 +388,7 @@ try {
   const detailExport = lightbox.getByTestId('work-offline-export')
   await expect(detailExport).toBeVisible()
   await expect(detailExport).toBeEnabled()
+  await expect(page.locator('[data-testid="original-work-select"]:checked')).toHaveCount(0)
   await screenshot(page, 'source-detail.png')
   passed('single-work-real-editor-copy-detail-and-custom-artwork')
   const [singleDownload] = await Promise.all([
@@ -384,6 +406,11 @@ try {
   assert.ok(singleHtml.length > 0, 'The single-work download must not be empty')
   for (const privateValue of ['offline-showcase-local-sentinel', 'synthetic-local-private-value', 'offline-showcase-session-sentinel', 'synthetic-session-private-value', 'offline-showcase-cookie', 'synthetic-cookie-private-value', 'momo-work-duplicates-v1', 'momo-work-originals-v1', excludedTitle, excludedDescription, copiedId, excludedId]) {
     assert.ok(!singleHtml.includes(privateValue), 'The HTML must exclude unrelated works, storage, cookies, and backup identifiers')
+  }
+  for (const work of galleryWorks) {
+    for (const marker of [work.id, work.title, work.description]) {
+      assert.ok(!singleHtml.includes(marker), `当前作品原始 HTML 不得包含原作“${work.title}”的独特标记`)
+    }
   }
   assert.equal(downloads.length, 2, 'Only the list and explicitly requested current-work HTML downloads may occur')
   passed('single-work-actual-download-and-storage-isolation')
@@ -411,9 +438,13 @@ try {
   assert.equal(await singlePage.locator('h1').textContent(), editedTitle)
   assert.equal(await singlePage.locator('article h2').textContent(), editedTitle)
   assert.equal(await singlePage.locator('article p').textContent(), editedDescription, 'Chinese, quotes, literal HTML, and description line breaks must survive exactly')
+  await expect(singlePage.locator('h1')).toBeVisible()
+  await expect(singlePage.locator('article h2')).toBeVisible()
+  await expect(singlePage.locator('article p')).toBeVisible()
   await expect(singlePage.locator('article')).toHaveCount(1)
   const singleImage = singlePage.locator('img')
   await expect(singleImage).toHaveCount(1)
+  await expect(singleImage).toBeVisible()
   await expect.poll(() => singleImage.evaluate(image => image.complete && image.naturalWidth > 0 && image.naturalHeight > 0)).toBe(true)
   const singleSvg = decodeSvgDataUrl(await singleImage.getAttribute('src'))
   assert.equal(singleSvg, edited.svg, 'The embedded image must exactly equal the current edited detail SVG, not a default or another work')
@@ -441,6 +472,10 @@ try {
   assert.equal(await singlePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Desktop offline page must not overflow horizontally')
   await screenshot(singlePage, 'single-offline-desktop.png')
   await singlePage.setViewportSize({ width: 390, height: 844 })
+  await expect(singlePage.locator('h1')).toBeVisible()
+  await expect(singlePage.locator('article h2')).toBeVisible()
+  await expect(singlePage.locator('article p')).toBeVisible()
+  await expect(singleImage).toBeVisible()
   assert.equal(await singlePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Mobile offline page must not overflow horizontally')
   await screenshot(singlePage, 'single-offline-mobile.png')
   assert.deepEqual(singleResourceRequests, [], 'The fresh offline file must request no assets other than its own embedded data')
@@ -484,6 +519,7 @@ try {
               result.artifacts.push({ filename, bytes: content.length, sha256: createHash('sha256').update(content).digest('hex') })
             }
             log(`Evidence retained; ${result.status}; ${assertions.filter(item => item.status === 'passed').length} checks passed.`)
+            log(`错误计数：console.error=${result.errorCounts.consoleErrors}；pageerror=${result.errorCounts.pageErrors}；HTTP 5xx=${result.errorCounts.http5xxResponses}。`)
             await Promise.all([
               writeFile(join(downloadDirectory, 'requests.json'), `${JSON.stringify(requests, null, 2)}\n`),
               writeFile(join(downloadDirectory, 'assertions.json'), `${JSON.stringify(assertions, null, 2)}\n`),
