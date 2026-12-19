@@ -1,0 +1,20 @@
+
+> momos-atelier@2.0.0 test:e2e
+> playwright test --shard=1/6 --workers=1
+
+[WebServer] (node:631428) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 7 tests using 1 worker, shard 1 of 6
+
+(node:631825) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [desktop-chromium] › e2e/artwork-revisions.spec.js:8:1 › project revision pins stay on their version and support keyboard review (1.1m)
+  ✓  2 [desktop-chromium] › e2e/artwork-version-compare.spec.js:6:1 › 两组实际修订图片均支持并排查看和鼠标或触屏滑动对比 (1.4m)
+  ✓  3 [desktop-chromium] › e2e/atelier.spec.js:4:1 › the illustrated long-scroll home page loads without browser errors (3.7s)
+  ✓  4 [desktop-chromium] › e2e/atelier.spec.js:14:1 › theme and locale preferences persist (8.8s)
+  ✓  5 [desktop-chromium] › e2e/atelier.spec.js:25:1 › gallery opens comparison lightbox from a work deep link (11.7s)
+  ✓  6 [desktop-chromium] › e2e/atelier.spec.js:35:1 › canvas supports drawing, export, and journal markdown stays escaped (12.4s)
+  ✓  7 [desktop-chromium] › e2e/atelier.spec.js:54:1 › journal saves selectable versions and displays a safe text diff (11.1s)
+
+  7 passed (3.6m)

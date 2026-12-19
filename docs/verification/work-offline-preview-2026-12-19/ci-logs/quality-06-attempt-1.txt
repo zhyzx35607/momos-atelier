@@ -1,0 +1,17 @@
+
+> momos-atelier@2.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /data/factory-workspaces/auto-20261219-momos-offline-work-showcase
+
+
+ Test Files  37 passed (37)
+      Tests  362 passed (362)
+   Start at  13:39:44
+   Duration  113.80s (environment 79%, transform 10%, import 6%, tests 4%, worker 1%)
+
+Environment  jsdom was created 37 times · 474.28s total, 79% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

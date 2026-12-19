@@ -1,0 +1,13 @@
+Captured during end-to-end-2 attempt 4, not a retroactive measurement of earlier attempts.
+UTC 2026-12-19T14:11:46Z
+ 14:11:46 up 8 days,  4:05,  1 user,  load average: 130.82, 87.63, 53.80
+
+Memory (MiB):
+               total        used        free      shared  buff/cache   available
+Mem:            7749        6390         132          10        1544        1358
+Swap:          12287        5373        6914
+
+Available processors: 2
+
+Inherited NODE_OPTIONS in the review shell: --max-old-space-size=384
+Explicit NODE_OPTIONS in workflow attempts starting with end-to-end-2 attempt 3: --max-old-space-size=1024

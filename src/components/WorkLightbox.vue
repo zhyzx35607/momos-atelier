@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import WorkArt from './WorkArt.vue'
 import ArtworkPaletteEditor from '../features/artwork-palettes/ArtworkPaletteEditor.vue'
 import { disposeArtworkImage, loadArtworkImage } from '../features/artwork-export/image.js'
+import { createOfflineWorkExport } from '../features/work-offline-preview/offlineHtml.js'
 import { works, localizedWork } from '../data/works.js'
 import { tr, locale as activeLocale } from '../i18n.js'
 import { clampComparison, clampPan, extractPalette, relatedWorks } from '../lib/gallery.js'
@@ -34,6 +35,9 @@ const y = ref(0)
 const extracted = ref([])
 const copyStatus = ref('')
 const paletteOpen = ref(false)
+const offlineBusy = ref(false)
+const offlineError = ref('')
+const offlineFeedback = ref('')
 const locale = computed(() => activeLocale.value)
 const workText = computed(() => localizedWork(props.work, locale.value))
 const related = computed(() => relatedWorks(props.collection, props.work).map((work) => localizedWork(work, locale.value)))
@@ -42,6 +46,7 @@ const workIsFavorite = computed(() => isFavorite(props.work.id))
 const transform = computed(() => `translate(${x.value}px, ${y.value}px) scale(${zoom.value})`)
 let gesture
 let extraction = 0
+let offlineExport = 0
 let previousOverflow = ''
 
 onMounted(() => {
@@ -51,6 +56,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   extraction++
+  offlineExport++
   dialog.value?.close()
   document.body.style.overflow = previousOverflow
 })
@@ -60,6 +66,10 @@ watch(() => props.work.id, async () => {
   comparison.value = 50
   x.value = y.value = 0
   copyStatus.value = ''
+  offlineExport++
+  offlineBusy.value = false
+  offlineError.value = ''
+  offlineFeedback.value = ''
   paletteOpen.value = false
   extracted.value = []
   await nextTick()
@@ -133,6 +143,42 @@ async function copy(hex) {
     copyStatus.value = tr(`请手动复制 ${hex}`, `Copy manually: ${hex}`, `手動でコピー: ${hex}`)
   }
 }
+async function downloadOfflineWork() {
+  if (offlineBusy.value) return
+  const job = ++offlineExport
+  offlineBusy.value = true
+  offlineError.value = ''
+  offlineFeedback.value = ''
+  try {
+    const svg = art.value?.querySelector('svg')
+    const snapshot = {
+      title: workText.value.title,
+      body: workText.value.desc,
+      imageUrl: props.work.imageUrl,
+      svg: svg ? new XMLSerializer().serializeToString(svg) : '',
+      lang: locale.value,
+    }
+    const result = await createOfflineWorkExport(snapshot)
+    if (job !== offlineExport) return
+    const url = URL.createObjectURL(new Blob([result.html], { type: 'text/html;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = result.filename
+    try {
+      document.body.appendChild(link)
+      link.click()
+    } finally {
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    }
+    offlineFeedback.value = tr('已开始下载当前作品的离线展示页。', 'The offline page download has started for this artwork.', 'この作品のオフラインページのダウンロードを開始しました。')
+  } catch (error) {
+    if (job !== offlineExport) return
+    offlineError.value = error instanceof Error ? error.message : tr('无法下载离线展示页，请重试。', 'Could not download the offline page. Try again.', 'オフラインページをダウンロードできませんでした。もう一度お試しください。')
+  } finally {
+    if (job === offlineExport) offlineBusy.value = false
+  }
+}
 </script>
 
 <template>
@@ -193,7 +239,7 @@ async function copy(hex) {
 
         <div class="lightbox-details">
           <p>{{ workText.desc }}</p>
-          <div v-if="canCopy || canEdit || canBackup || work.imageUrl" class="work-copy-actions">
+          <div class="work-copy-actions">
             <p v-if="canCopy || canEdit">{{ tr('创建独立副本，自由修改而不影响原作。', 'Make an independent copy to edit without changing the original.', '独立したコピーを作成して、元の作品を変えずに編集できます。') }}</p>
             <p id="work-detail-backup-hint" data-testid="work-backup-notice">{{ tr('JSON 备份只包含当前单件作品已保存的数据，不含未保存草稿、账号和应用配置。外部图片不会打包，临时图片无法备份。', 'A JSON backup contains only one artwork’s saved data, not unsaved drafts, accounts, or app settings. External images are not bundled, and temporary images cannot be backed up.', 'JSON バックアップには1件の作品の保存済みデータのみ含まれます。未保存の下書き、アカウント、アプリ設定は含まれません。外部画像は同梱されず、一時画像はバックアップできません。') }}</p>
             <div class="work-copy-buttons">
@@ -206,10 +252,16 @@ async function copy(hex) {
               <button v-if="canBackup" class="btn-pill work-edit-button" type="button" data-testid="work-backup-export" aria-describedby="work-detail-backup-hint" @click="emit('backup')">
                 {{ tr('下载备份', 'Download backup', 'バックアップをダウンロード') }}
               </button>
+              <button class="btn-pill work-edit-button" type="button" data-testid="work-offline-download" aria-describedby="work-detail-offline-hint" :disabled="offlineBusy" @click="downloadOfflineWork">
+                {{ offlineBusy ? tr('正在准备…', 'Preparing…', '準備中…') : tr('下载离线展示页', 'Download offline page', 'オフラインページをダウンロード') }}
+              </button>
             </div>
+            <p id="work-detail-offline-hint" class="work-offline-notice">{{ tr('离线页包含当前作品的标题、正文和成稿，可断网只读查看。远程图片、含样式或外链的 SVG 及无法读取的图片会阻止下载。', 'The read-only offline page includes this artwork’s title, text, and finished image. Remote images, SVG styles or external references, and unreadable images block the download.', '作品のタイトル、本文、完成画像を含む閲覧用ページです。リモート画像、スタイルや外部参照を含む SVG、読み取れない画像がある場合はダウンロードできません。') }}</p>
             <p v-if="copyError" class="work-copy-error" role="alert">{{ copyError }}</p>
             <p v-if="backupFeedback" data-testid="work-backup-success" role="status">{{ backupFeedback }}</p>
             <p v-if="backupError" class="work-copy-error" data-testid="work-backup-error" role="alert">{{ backupError }}</p>
+            <p v-if="offlineFeedback" data-testid="work-offline-success" role="status">{{ offlineFeedback }}</p>
+            <p v-if="offlineError" class="work-copy-error" data-testid="work-offline-error" role="alert">{{ offlineError }}</p>
           </div>
           <dl>
             <dt>{{ tr('创作工具', 'Tools', '制作ツール') }}</dt>
@@ -303,6 +355,7 @@ async function copy(hex) {
 .work-copy-buttons .btn-pill { padding: 9px 14px; font-size: .86rem; }
 .work-copy-buttons .work-edit-button { background: var(--c-card); color: var(--c-primary-deep); }
 .work-copy-buttons button:disabled { opacity: .55; cursor: wait; }
+.work-copy-actions .work-offline-notice { margin: 10px 0 0; }
 .work-copy-actions .work-copy-error { margin: 10px 0 0; color: var(--c-primary-deep); }
 .swatches { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
 .swatch { background: var(--c-bg-soft); border-radius: 10px; padding: 4px; font-size: .72rem; }

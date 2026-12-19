@@ -1,0 +1,4 @@
+
+> momos-atelier@2.0.0 typecheck
+> vue-tsc --noEmit -p tsconfig.json
+

@@ -1,0 +1,15 @@
+
+> momos-atelier@2.0.0 lint
+> eslint src
+
+
+/data/factory-workspaces/auto-20261219-momos-offline-work-showcase/src/features/commission-approvals/CommissionApprovalManager.vue
+  167:1  warning  Expected indentation of 6 spaces but found 8 spaces  vue/html-indent
+
+/data/factory-workspaces/auto-20261219-momos-offline-work-showcase/src/features/commission-invoice/CommissionInvoiceView.vue
+  134:115  warning  Disallow self-closing on HTML elements (<textarea/>)  vue/html-self-closing
+  140:135  warning  Disallow self-closing on HTML elements (<textarea/>)  vue/html-self-closing
+
+✖ 3 problems (0 errors, 3 warnings)
+  0 errors and 3 warnings potentially fixable with the `--fix` option.
+

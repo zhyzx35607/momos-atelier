@@ -1,0 +1,100 @@
+
+> momos-atelier@2.0.0 build
+> vite build
+
+vite v8.4.0 building client environment for production...
+transforming...
+✓ 193 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                      1.50 kB │ gzip:  0.82 kB
+dist/assets/WorkArt-BQEcLPL5.css                     0.06 kB │ gzip:  0.08 kB
+dist/assets/NotFoundView-B-9SW9xN.css                0.83 kB │ gzip:  0.40 kB
+dist/assets/ArtworkReviewView-9ArRh2T_.css           0.88 kB │ gzip:  0.42 kB
+dist/assets/ArtworkPalettesView-DzOhLDr5.css         1.26 kB │ gzip:  0.52 kB
+dist/assets/IntakeForm-DNQ45StV.css                  2.01 kB │ gzip:  0.70 kB
+dist/assets/BlogView-woplHmdL.css                    2.04 kB │ gzip:  0.73 kB
+dist/assets/WorkEditorView-CycD1I5R.css              2.39 kB │ gzip:  0.76 kB
+dist/assets/FavoritesView-IvwhszKn.css               2.72 kB │ gzip:  0.90 kB
+dist/assets/BlogDetailView-CdPzS7yP.css              3.07 kB │ gzip:  1.00 kB
+dist/assets/ClientProofGalleryView-B4z5rF4T.css      3.09 kB │ gzip:  0.93 kB
+dist/assets/ProofGalleryEditorView-gCTWNv_7.css      3.26 kB │ gzip:  0.91 kB
+dist/assets/InvoicePrintView-PjBd-XyE.css            3.36 kB │ gzip:  1.01 kB
+dist/assets/AboutView-lx-KnC7q.css                   3.37 kB │ gzip:  1.04 kB
+dist/assets/WatermarkedPreviewDialog-DNeIv3FH.css    3.68 kB │ gzip:  1.21 kB
+dist/assets/CustomerApprovalView-DpwbRHYC.css        4.18 kB │ gzip:  1.22 kB
+dist/assets/SketchbookView-CX2KKO6o.css              4.27 kB │ gzip:  1.36 kB
+dist/assets/JournalEditorView-ChqOaUEt.css           4.33 kB │ gzip:  1.12 kB
+dist/assets/api-DCGzpsqR.css                         4.56 kB │ gzip:  1.22 kB
+dist/assets/CommissionInvoiceView-BSLmBqI2.css       4.58 kB │ gzip:  1.27 kB
+dist/assets/PaymentPrintView-B9Tx6i2N.css            4.98 kB │ gzip:  1.39 kB
+dist/assets/ArtworkPaletteEditor-Dtp5UNHp.css        5.10 kB │ gzip:  1.42 kB
+dist/assets/CommissionPaymentsView-BLXqr3oq.css      5.36 kB │ gzip:  1.31 kB
+dist/assets/QuotePrintView-OXehsK5X.css              5.46 kB │ gzip:  1.53 kB
+dist/assets/RevisionCompare-D1rQPaUm.css             5.98 kB │ gzip:  1.47 kB
+dist/assets/ArtworkExportView-CRi-AFK5.css           6.40 kB │ gzip:  1.72 kB
+dist/assets/CommissionBriefView-Dt3-W4i1.css         6.59 kB │ gzip:  1.67 kB
+dist/assets/QuoteEditorView-BVu6CnDb.css             7.08 kB │ gzip:  1.64 kB
+dist/assets/RevisionPinBoard-BWaPZrdQ.css            7.49 kB │ gzip:  1.66 kB
+dist/assets/DeliveryEditorView-D0Mz2pn2.css          9.22 kB │ gzip:  2.02 kB
+dist/assets/ClientPortalView-S93QwzFR.css            9.23 kB │ gzip:  2.07 kB
+dist/assets/DeliveryGalleryView-Cf4AMgMe.css        11.14 kB │ gzip:  2.34 kB
+dist/assets/ContactSheetView-fKNYLEiC.css           11.62 kB │ gzip:  2.82 kB
+dist/assets/index-DmZkPP4v.css                      12.57 kB │ gzip:  3.48 kB
+dist/assets/HomeView-CFXjVSAO.css                   12.98 kB │ gzip:  3.38 kB
+dist/assets/WorksView-CG-gHYff.css                  19.67 kB │ gzip:  3.80 kB
+dist/assets/CommissionInboxView-BNl1jSnY.css        36.10 kB │ gzip:  5.54 kB
+dist/assets/favorites-BkL5rYWF.js                    0.58 kB │ gzip:  0.35 kB
+dist/assets/NotFoundView-vS0OVaIX.js                 0.71 kB │ gzip:  0.54 kB
+dist/assets/api-B_Unhx1k.js                          1.06 kB │ gzip:  0.54 kB
+dist/assets/store-DA2uBVe5.js                        1.09 kB │ gzip:  0.63 kB
+dist/assets/api-D-yRWzoU.js                          1.11 kB │ gzip:  0.59 kB
+dist/assets/board-Bb32Eam5.js                        1.75 kB │ gzip:  0.74 kB
+dist/assets/pricing-B4LeEcI4.js                      2.12 kB │ gzip:  0.93 kB
+dist/assets/BlogView-B0upWQXH.js                     2.31 kB │ gzip:  1.40 kB
+dist/assets/WorkArt-9IhLL8Fb.js                      2.33 kB │ gzip:  1.20 kB
+dist/assets/model-DhqLiWYu.js                        2.81 kB │ gzip:  1.30 kB
+dist/assets/ArtworkReviewView-L3ILYybr.js            2.92 kB │ gzip:  1.75 kB
+dist/assets/ArtworkPalettesView-CKWZ8sOk.js          3.07 kB │ gzip:  1.63 kB
+dist/assets/model-BMEAl8Ek.js                        3.14 kB │ gzip:  1.29 kB
+dist/assets/InvoicePrintView-Ci8g63ak.js             3.23 kB │ gzip:  1.60 kB
+dist/assets/FavoritesView-BQtPOnWt.js                3.55 kB │ gzip:  1.80 kB
+dist/assets/api-BOmu3KB7.js                          3.57 kB │ gzip:  1.56 kB
+dist/assets/model-DYB3I025.js                        3.61 kB │ gzip:  1.45 kB
+dist/assets/BlogDetailView-CPKqutEt.js               3.82 kB │ gzip:  1.76 kB
+dist/assets/IntakeForm-BTDWEne8.js                   3.95 kB │ gzip:  1.88 kB
+dist/assets/store-qYwyLMnY.js                        4.12 kB │ gzip:  1.65 kB
+dist/assets/store-un3XAPRS.js                        4.13 kB │ gzip:  1.37 kB
+dist/assets/image-BPQjcXEZ.js                        4.53 kB │ gzip:  1.85 kB
+dist/assets/AboutView-C2Usqkgy.js                    4.70 kB │ gzip:  2.60 kB
+dist/assets/ClientProofGalleryView-BUJglzJG.js       4.86 kB │ gzip:  2.34 kB
+dist/assets/store-BDCCoNSF.js                        5.15 kB │ gzip:  2.19 kB
+dist/assets/QuotePrintView-0BIQtS2k.js               5.64 kB │ gzip:  2.53 kB
+dist/assets/store-DtFAcq2-.js                        5.68 kB │ gzip:  2.30 kB
+dist/assets/ProofGalleryEditorView-DJMdwIIS.js       5.75 kB │ gzip:  2.70 kB
+dist/assets/store-C3FDN9in.js                        6.06 kB │ gzip:  2.15 kB
+dist/assets/PaymentPrintView-Cocsx_wY.js             6.26 kB │ gzip:  2.72 kB
+dist/assets/CustomerApprovalView-BAT9FmMN.js         6.32 kB │ gzip:  2.70 kB
+dist/assets/CommissionInvoiceView-Ck_5juP6.js        6.66 kB │ gzip:  2.87 kB
+dist/assets/WatermarkedPreviewDialog-Dudnn9xP.js     8.45 kB │ gzip:  4.07 kB
+dist/assets/api-DN3EV3y4.js                          8.69 kB │ gzip:  3.48 kB
+dist/assets/QuoteEditorView-DAxRfBLD.js              9.43 kB │ gzip:  3.78 kB
+dist/assets/RevisionCompare-B9J1fU3X.js             10.56 kB │ gzip:  3.95 kB
+dist/assets/CommissionPaymentsView-D9I-Behq.js      11.19 kB │ gzip:  4.30 kB
+dist/assets/CommissionBriefView-Dh6gd0qf.js         11.94 kB │ gzip:  5.23 kB
+dist/assets/ContactSheetView-CEG4MLFr.js            12.62 kB │ gzip:  5.22 kB
+dist/assets/JournalEditorView-i7YKurgd.js           13.26 kB │ gzip:  5.24 kB
+dist/assets/WorkEditorView-B1P0pQtf.js              13.36 kB │ gzip:  5.25 kB
+dist/assets/RevisionPinBoard-B9fysb_O.js            15.35 kB │ gzip:  5.74 kB
+dist/assets/HomeView-DaJTBnkH.js                    15.86 kB │ gzip:  6.23 kB
+dist/assets/ArtworkPaletteEditor-BwMce0W6.js        16.89 kB │ gzip:  6.72 kB
+dist/assets/SketchbookView-UpbSlRod.js              18.06 kB │ gzip:  8.33 kB
+dist/assets/ArtworkExportView-DGWzdlwl.js           18.37 kB │ gzip:  7.04 kB
+dist/assets/ClientPortalView-CtalHm-9.js            18.55 kB │ gzip:  7.30 kB
+dist/assets/DeliveryGalleryView-6ZmTBfei.js         21.25 kB │ gzip:  7.62 kB
+dist/assets/DeliveryEditorView-BSkhOWtd.js          21.35 kB │ gzip:  8.00 kB
+dist/assets/WorksView-CTTW6lmr.js                   54.33 kB │ gzip: 19.12 kB
+dist/assets/CommissionInboxView-5SdI4ZnW.js         75.77 kB │ gzip: 25.04 kB
+dist/assets/index-HhjX7SM0.js                      169.99 kB │ gzip: 70.32 kB
+
+✓ built in 24.11s
