@@ -9,6 +9,7 @@
 - **作品方向与尺寸**：在作品集中按横向、纵向或方形筛选作品，可与作品分类组合使用；支持读取本地图片的真实尺寸，作品卡片和全屏预览显示原始宽高，便于选择适合版式的作品。
 - **作品并排比较**：从作品集中选择两幅作品，在同一视图中核对画面、标题与原图尺寸；横竖图保持各自比例，返回作品集后保留当前分类、方向筛选与收藏状态。
 - **作品收藏**：在作品卡片或全屏作品详情中收藏、取消收藏；打开“收藏夹”集中浏览已收藏的作品，可逐件移除，也可清空全部收藏。收藏记录保存在当前浏览器中，刷新页面后仍会保留。
+- **单作品离线展示页**可从作品详情下载为独立 HTML 文件，接收者可以直接用浏览器离线查看。
 - **离线 HTML 作品集**：从作品集中选择作品并导出独立 HTML 文件。作品图片会直接嵌入文件，同时保留标题和已有说明；下载后可离线打开或直接分享，无需启动画室或安装额外软件。
 - **作品集原图批量下载**：在作品集勾选多张作品的“原图”复选框，即可下载包含原始 SVG 的 ZIP；压缩包中的文件名保留作品辨识信息。未选作品或原图不可读取时，页面会反馈相应原因。
 - **可打印选图册**：从作品列表或委托项目挑选多张作品，拖动调整次序，为每张作品填写标题与备注。可选每页四张或九张、完整显示或裁切铺满；项目名和可选署名会一起打印。预览后可用浏览器打印或另存为 PDF，原作品文件保持不变。
@@ -125,6 +126,47 @@ node scripts/smoke_gallery_compare.mjs
 收藏适用于作品集中已有的作品；临时导入的本地图片仅供当前页面预览，不会存入收藏夹。
 
 运行 `node scripts/smoke_gallery_favorites.mjs`（或 `npm run smoke:gallery-favorites`）可启动真实本地网页，验证收藏、刷新后保留、打开作品详情、移除和清空收藏。
+
+## 下载单作品离线展示页
+
+1. 在“作品集”中点击作品卡片，打开全屏详情。若要展示编辑后的标题、描述或配色，请先保存作品，再回到详情。也可通过“添加本地图片”选择图片，再打开相应卡片。
+2. 点击“下载离线展示页”，保存 `momos-offline-<作品标题>.html`。文件名保留中文，标题中的不适用字符会清理。页面保留当前作品的标题、描述及其换行，作品图像直接嵌入文件。
+3. 断网后双击 HTML 文件，或用浏览器打开本地文件，即可只读查看作品。分享时发送这一个文件即可。
+
+内置插画和已保存副本按成稿画面导出。本地图片支持 PNG、JPEG、WebP、GIF、AVIF、BMP、ICO 及通过校验的静态 SVG。远程图片、含样式、脚本或外链的 SVG，以及无法读取或嵌入的图像会阻止下载，详情会提示原因。若本地图片无法读取，可重新添加原文件后重试。
+
+### 离线展示与备份恢复
+
+| 文件 | 用途 | 使用方式 |
+| --- | --- | --- |
+| 离线展示页（HTML） | 只读查看和分享一件作品 | 直接用浏览器打开本地文件 |
+| 单作品备份（JSON） | 恢复一件已保存的作品并继续编辑 | 在画室的“作品集”中通过“恢复作品备份”导入，每次恢复生成带有新 ID 的独立作品 |
+
+“从文件恢复”仅接受符合画室备份格式的单作品 JSON。下载与恢复步骤见[单作品备份与恢复](#单作品备份与恢复)。
+
+### 复验离线展示页
+
+在仓库根目录运行以下命令。也可用 `npm run smoke:work-offline-preview` 启动脚本。
+
+```bash
+npm ci
+npx playwright install chromium
+node scripts/smoke-work-offline-preview.mjs
+```
+
+本机已有 Chromium 时，安装项目依赖后可直接指定浏览器的可执行文件路径。
+
+```bash
+CHROMIUM_PATH=/path/to/chromium node scripts/smoke-work-offline-preview.mjs
+```
+
+已有当前 Playwright 版本所需的浏览器缓存时，也可指定缓存路径。
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=/path/to/playwright-browsers node scripts/smoke-work-offline-preview.mjs
+```
+
+脚本使用合成作品和图片，通过作品详情下载 HTML。停止临时 Vite 后，脚本会在全新的离线 Chromium 上下文中打开文件，核对标题、描述换行和内嵌图像。结果 `result.json`、脱敏事件 `events.jsonl` 和截图默认写入 `evidence/work-offline-preview/`，可用 `WORK_OFFLINE_PREVIEW_EVIDENCE_DIR` 更改输出目录。GitHub Actions 将证据上传到 `work-offline-preview-<提交 SHA>` 产物。
 
 ## 导出离线 HTML 作品集
 
@@ -424,6 +466,7 @@ npm run smoke:gallery-keyboard-browse
 npm run smoke:gallery-orientation-filter
 npm run smoke:gallery-favorites
 npm run smoke:work-copy
+npm run smoke:work-offline-preview
 node scripts/smoke_gallery_compare.mjs
 node scripts/smoke_gallery_selected_artworks_zip.mjs
 node scripts/smoke_gallery_portfolio_export.mjs
@@ -442,7 +485,7 @@ npm run build
 
 ## 单作品备份与恢复
 
-作品备份用于将一件作品的数据保存为 JSON 文件，并在需要时恢复为独立作品。它不是全站数据备份或云同步，不会上传文件，也不会替换当前作品集。
+作品备份用于将一件作品的数据保存为 JSON 文件，并在需要时恢复为独立作品。它不是全站数据备份或云同步，不会上传文件，也不会替换当前作品集。下载只读 HTML 的步骤见[单作品离线展示页](#下载单作品离线展示页)。
 
 1. 进入“作品集”，打开要备份的作品详情，点击“下载备份”保存 JSON 文件。若刚在编辑器中修改过作品，请先正式保存，再返回详情下载；未保存草稿不会随作品一起导出。
 2. 需要恢复时，在目标浏览器中打开本应用的“作品集”，在“恢复作品备份”区域点击“从文件恢复”，选择之前下载的作品 JSON 备份。应用会先校验 JSON、格式标记、版本及作品字段。

@@ -94,8 +94,45 @@ jobs:
       - run: npm run smoke:gallery-favorites
       - run: npm run smoke:work-copy
       - run: node scripts/smoke_gallery_compare.mjs
+
+  gallery-export-smokes:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
       - run: node scripts/smoke_gallery_portfolio_export.mjs
+      - name: 验证单作品离线展示页
+        env:
+          WORK_OFFLINE_PREVIEW_EVIDENCE_DIR: ${{ runner.temp }}/work-offline-preview
+        run: |
+          set -o pipefail
+          mkdir -p "$WORK_OFFLINE_PREVIEW_EVIDENCE_DIR"
+          node scripts/smoke-work-offline-preview.mjs 2>&1 | tee "$WORK_OFFLINE_PREVIEW_EVIDENCE_DIR/ci-console.log"
+      - name: 上传离线展示页证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: work-offline-preview-${{ github.sha }}
+          path: ${{ runner.temp }}/work-offline-preview/
+
+  unsaved-work-recovery-smoke:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: Verify unsaved work recovery
         env:
           UNSAVED_WORK_EVIDENCE_DIR: ${{ runner.temp }}/unsaved-work-recovery
@@ -109,6 +146,18 @@ jobs:
         with:
           name: unsaved-work-recovery-${{ github.sha }}
           path: ${{ runner.temp }}/unsaved-work-recovery/
+
+  work-backup-restore-smoke:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: 验证作品备份与恢复
         env:
           WORK_BACKUP_RESTORE_EVIDENCE_DIR: ${{ runner.temp }}/work-backup-restore
@@ -140,7 +189,16 @@ jobs:
 
   test-and-build:
     if: always()
-    needs: [quality, end-to-end, commission-smokes, artwork-smokes, gallery-smokes, delivery-smokes]
+    needs:
+      - quality
+      - end-to-end
+      - commission-smokes
+      - artwork-smokes
+      - gallery-smokes
+      - gallery-export-smokes
+      - unsaved-work-recovery-smoke
+      - work-backup-restore-smoke
+      - delivery-smokes
     timeout-minutes: 6
     runs-on: ubuntu-latest
     steps:
@@ -151,9 +209,21 @@ jobs:
           COMMISSION_SMOKES_RESULT: ${{ needs.commission-smokes.result }}
           ARTWORK_SMOKES_RESULT: ${{ needs.artwork-smokes.result }}
           GALLERY_SMOKES_RESULT: ${{ needs.gallery-smokes.result }}
+          GALLERY_EXPORT_SMOKES_RESULT: ${{ needs.gallery-export-smokes.result }}
+          UNSAVED_WORK_RECOVERY_SMOKE_RESULT: ${{ needs.unsaved-work-recovery-smoke.result }}
+          WORK_BACKUP_RESTORE_SMOKE_RESULT: ${{ needs.work-backup-restore-smoke.result }}
           DELIVERY_SMOKES_RESULT: ${{ needs.delivery-smokes.result }}
         run: |
-          for result in "$QUALITY_RESULT" "$END_TO_END_RESULT" "$COMMISSION_SMOKES_RESULT" "$ARTWORK_SMOKES_RESULT" "$GALLERY_SMOKES_RESULT" "$DELIVERY_SMOKES_RESULT"; do
+          for result in \
+            "$QUALITY_RESULT" \
+            "$END_TO_END_RESULT" \
+            "$COMMISSION_SMOKES_RESULT" \
+            "$ARTWORK_SMOKES_RESULT" \
+            "$GALLERY_SMOKES_RESULT" \
+            "$GALLERY_EXPORT_SMOKES_RESULT" \
+            "$UNSAVED_WORK_RECOVERY_SMOKE_RESULT" \
+            "$WORK_BACKUP_RESTORE_SMOKE_RESULT" \
+            "$DELIVERY_SMOKES_RESULT"; do
             test "$result" = success
           done
 

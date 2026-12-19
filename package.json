@@ -35,6 +35,7 @@
     "smoke:gallery-favorites": "node scripts/smoke_gallery_favorites.mjs",
     "smoke:work-copy": "node scripts/smoke-work-copy.mjs",
     "smoke:work-backup-restore": "node scripts/smoke-work-backup-restore.mjs",
+    "smoke:work-offline-preview": "node scripts/smoke-work-offline-preview.mjs",
     "smoke:unsaved-work-recovery": "node scripts/smoke-unsaved-work-recovery.mjs",
     "smoke:gallery-compare": "node scripts/smoke_gallery_compare.mjs",
     "smoke:revision-pins": "npm run smoke:positioned-feedback"
