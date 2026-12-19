@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -174,6 +174,7 @@ const http5xx = []
 const result = {
   status: 'running',
   startedAt: new Date().toISOString(),
+  head_sha: null,
   commit: null,
   sourceId,
   copyId: null,
@@ -196,7 +197,10 @@ function recordCheck(name, detail) {
 
 async function capture(name, target = page) {
   const filename = artifactNames[name]
-  await target.screenshot({ path: join(evidenceDirectory, filename), fullPage: true })
+  const screenshotPath = join(evidenceDirectory, filename)
+  await target.screenshot({ path: screenshotPath, fullPage: true })
+  const screenshotStats = await stat(screenshotPath)
+  assert.ok(screenshotStats.size > 0, `The ${filename} screenshot is not empty`)
   result.screenshots.push(filename)
 }
 
@@ -226,7 +230,8 @@ async function openEditorFromGallery(pageToUse, id) {
 
 try {
   await mkdir(evidenceDirectory, { recursive: true })
-  result.commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+  result.head_sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+  result.commit = result.head_sha
   const port = await unusedPort()
   const appUrl = `http://127.0.0.1:${port}${appPath}`
   const app = startApp(port)
@@ -415,7 +420,6 @@ try {
   result.status = 'passed'
   log('Browser console errors: 0. Page errors: 0. HTTP 5xx responses: 0.')
   log(`Evidence directory: ${evidenceDirectory}`)
-  log(`Runtime git commit: ${result.commit}`)
 } catch (error) {
   failure = error
   result.status = 'failed'
@@ -446,6 +450,13 @@ try {
   }
   try {
     await mkdir(evidenceDirectory, { recursive: true })
+    log(`status=${result.status}`)
+    log(`head_sha=${result.head_sha || 'unknown'}`)
+    log(`checks_passed=${result.checks.length}`)
+    for (const check of result.checks) log(`CHECK ${check.status.toUpperCase()} ${check.name}`)
+    log(`screenshots=${result.screenshots.length}`)
+    for (const filename of result.screenshots) log(`SCREENSHOT present ${filename}`)
+    log(`Evidence directory: ${evidenceDirectory}`)
     await writeFile(join(evidenceDirectory, '执行结果.json'), `${JSON.stringify(result, null, 2)}\n`)
     if (failure) logLines.push(`FAIL ${failure.stack || failure.message}`)
     await writeFile(join(evidenceDirectory, 'smoke.log'), `${logLines.join('\n')}\n`)
