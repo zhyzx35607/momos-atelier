@@ -3,7 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { languages, locale, setLocale, tr } from '../i18n.js'
 import { toggleTheme } from '../theme.js'
-import { works, localizedWork } from '../data/works.js'
+import { localizedWork } from '../data/works.js'
+import { loadOriginalWorks, loadWorkCopies } from '../features/work-duplication/api.js'
 import { entries } from '../journal/store.js'
 import { posts, localizedPost } from '../data/posts.js'
 
@@ -12,6 +13,7 @@ const dialog = ref()
 const input = ref()
 const query = ref('')
 const active = ref(0)
+const searchableWorks = ref([])
 const router = useRouter()
 let returnFocus
 const actions = computed(() => [
@@ -20,7 +22,7 @@ const actions = computed(() => [
   { title: tr('前往手帐编辑器', 'Open journal editor', '日記エディターへ'), route: '/journal-editor' },
   { title: tr('切换昼夜主题', 'Toggle day/night theme', '昼夜テーマを切り替え'), run: () => toggleTheme() },
   ...Object.entries(languages).map(([code, title]) => ({ title, hint: code, run: () => setLocale(code) })),
-  ...works.map(work => {
+  ...searchableWorks.value.map(work => {
     const item = localizedWork(work, locale.value)
     return { title: item.title, hint: tr('作品', 'Artwork', '作品'), terms: [item.desc, work.en, work.jp, work.title].join(' '), route: { path: '/works', query: { work: work.id } } }
   }),
@@ -34,6 +36,7 @@ const results = computed(() => {
 })
 function syncDialog(value) {
   if (value && !dialog.value.open) {
+    searchableWorks.value = [...loadOriginalWorks(), ...loadWorkCopies()]
     returnFocus = document.activeElement
     query.value = ''
     active.value = 0

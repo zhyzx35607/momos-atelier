@@ -197,7 +197,7 @@ async function copy(hex) {
                 {{ copyBusy ? tr('正在复制…', 'Copying…', 'コピー中…') : tr('复制作品', 'Copy artwork', '作品をコピー') }}
               </button>
               <button v-if="canEdit" class="btn-pill work-edit-button" type="button" data-testid="work-detail-edit" :disabled="copyBusy" @click="emit('edit')">
-                {{ tr('继续编辑', 'Continue editing', '編集を続ける') }}
+                {{ work.sourceId ? tr('继续编辑', 'Continue editing', '編集を続ける') : tr('编辑作品', 'Edit artwork', '作品を編集') }}
               </button>
             </div>
             <p v-if="copyError" class="work-copy-error" role="alert">{{ copyError }}</p>
