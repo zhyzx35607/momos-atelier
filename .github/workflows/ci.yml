@@ -172,7 +172,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run smoke:image-feedback
+      - name: 验证图片反馈并保留实跑证据
+        env:
+          IMAGE_FEEDBACK_EVIDENCE_DIR: ${{ runner.temp }}/image-feedback
+        run: |
+          set -o pipefail
+          mkdir -p "$IMAGE_FEEDBACK_EVIDENCE_DIR"
+          npm run smoke:image-feedback 2>&1 | tee "$IMAGE_FEEDBACK_EVIDENCE_DIR/ci-console.log"
+      - name: 上传图片反馈证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-feedback-${{ github.sha }}
+          path: ${{ runner.temp }}/image-feedback/
       - run: npm run smoke:delivery-gallery
       - run: npm run smoke:client-proof-gallery
 

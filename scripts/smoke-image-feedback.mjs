@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
@@ -10,6 +12,7 @@ if (process.argv.some((argument) => argument === '--help' || argument === '-h'))
     '图像落点批注真实浏览器冒烟检查',
     '用法：npm run smoke:image-feedback',
     '此检查会启动应用和 Chromium，验证客户批注、创作者回复与处理、版本归属、视口缩放及重启后的数据持久化。',
+    '可选 IMAGE_FEEDBACK_EVIDENCE_DIR：保存脱敏截图、诊断及页面与 localStorage 的核对结果。',
   ].join('\n'))
   process.exit(0)
 }
@@ -26,6 +29,44 @@ const clickPoint = { x: 0.36, y: 0.43 }
 const secondPoint = { x: 0.68, y: 0.65 }
 const firstArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v1.svg', import.meta.url)))
 const secondArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v2.svg', import.meta.url)))
+const evidenceDirectory = process.env.IMAGE_FEEDBACK_EVIDENCE_DIR
+  ? path.resolve(process.env.IMAGE_FEEDBACK_EVIDENCE_DIR)
+  : null
+const evidence = {
+  startedAt: new Date().toISOString(),
+  gitHead: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
+  trackedChanges: Boolean(execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: root, encoding: 'utf8' }).trim()),
+  scriptSha256: createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),
+  persistenceScope: 'Same Chromium context and origin; localStorage, not remote API or cross-device delivery.',
+  stages: [],
+  diagnostics: [],
+  screenshots: [],
+  mutationRequestCount: 0,
+  result: 'running',
+}
+if (evidenceDirectory) await mkdir(evidenceDirectory, { recursive: true })
+
+function redact(value) {
+  return String(value).replace(/(?:https?:\/\/|blob:|data:)[^\s"'<>]+/g, '[url omitted]')
+}
+
+function stage(name) {
+  const entry = { at: new Date().toISOString(), name }
+  evidence.stages.push(entry)
+  console.log(`[image-feedback] ${entry.at} ${name}`)
+}
+
+function diagnostic(kind, message) {
+  const entry = { at: new Date().toISOString(), kind, message: redact(message) }
+  evidence.diagnostics.push(entry)
+  console.error(`[${kind}]`, entry.message)
+}
+
+async function screenshot(locator, name) {
+  if (!evidenceDirectory) return
+  await locator.screenshot({ path: path.join(evidenceDirectory, name), animations: 'disabled' })
+  evidence.screenshots.push(name)
+}
 
 function startApp() {
   const server = spawn(process.execPath, [
@@ -115,6 +156,7 @@ let browser
 let serverProcess
 
 try {
+  stage('Start app and real Chromium; no seeded business storage or mocked requests')
   const app = startApp()
   serverProcess = app.server
   await waitForApp(app.server, app.getOutput, app.getStartupError)
@@ -123,13 +165,17 @@ try {
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--no-sandbox'],
   })
+  evidence.chromiumVersion = browser.version()
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  context.on('request', (request) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) evidence.mutationRequestCount += 1
+  })
   context.on('page', (diagnosticPage) => {
-    diagnosticPage.on('pageerror', (error) => console.error('[pageerror]', error.stack || error.message))
+    diagnosticPage.on('pageerror', (error) => diagnostic('pageerror', error.stack || error.message))
     diagnosticPage.on('console', (message) => {
-      if (message.type() === 'error') console.error('[console error]', message.text())
+      if (message.type() === 'error') diagnostic('console error', message.text())
     })
-    diagnosticPage.on('requestfailed', (request) => console.error('[request failed]', request.url(), request.failure()?.errorText))
+    diagnosticPage.on('requestfailed', (request) => diagnostic('request failed', `${request.resourceType()} ${request.failure()?.errorText}`))
   })
   const page = await context.newPage()
 
@@ -144,6 +190,8 @@ try {
   await page.getByTestId('commission-idea').fill('安静花园里的一朵花，带有一处柔和的高光。')
   await page.getByTestId('submit-commission').click()
   await expect(page.getByTestId('commission-submit-status')).toContainText('Saved to the studio inbox')
+  await expect(page.getByTestId('commission-draft-status')).toContainText('Draft cleared from this device')
+  stage('Brief submitted with both live status regions; submission assertion remains unambiguous')
 
   await page.getByRole('link', { name: /Artist workspace/ }).click()
   await page.waitForURL(/#\/commission-inbox$/)
@@ -229,6 +277,8 @@ try {
   const secondClientThread = clientBoard.getByTestId('revision-thread').filter({ hasText: secondComment })
   await expect(secondClientThread).toContainText(secondComment)
   await expect(clientBoard.getByTestId('revision-open-count')).toContainText('2')
+  stage('Client posted one positioned comment on each artwork version via the page')
+  await screenshot(clientBoard, '01-client-version-two-open.png')
 
   const listItems = clientBoard.getByTestId('revision-list-item')
   await expect(listItems).toHaveCount(1)
@@ -267,6 +317,7 @@ try {
   const desktopPosition = await capturePinPosition(clientBoard)
   assertNear(desktopPosition.x, storedRequest.x, 'Desktop pin x')
   assertNear(desktopPosition.y, storedRequest.y, 'Desktop pin y')
+  await screenshot(clientBoard, '02-desktop-after-app-restart.png')
   await clientPage.setViewportSize({ width: 375, height: 812 })
   await expect(clientImage).toBeVisible()
   const mobilePosition = await capturePinPosition(clientBoard)
@@ -276,6 +327,9 @@ try {
   const zoomedPosition = await capturePinPosition(clientBoard)
   assertNear(zoomedPosition.x, storedRequest.x, 'Zoomed pin x')
   assertNear(zoomedPosition.y, storedRequest.y, 'Zoomed pin y')
+  evidence.coordinates = { stored: { x: storedRequest.x, y: storedRequest.y }, desktop: desktopPosition, mobile: mobilePosition, mobileZoom125: zoomedPosition }
+  await screenshot(clientBoard, '03-mobile-375px-zoom125.png')
+  stage('App server restarted in the same context; stored coordinates match desktop, mobile and 125% zoom')
   await clientPage.evaluate(() => { document.documentElement.style.zoom = '' })
 
   await clientPage.setViewportSize({ width: 1280, height: 900 })
@@ -309,6 +363,7 @@ try {
   await reviewBoard.getByTestId('revision-filter-resolved').click()
   await expect(reviewBoard.getByTestId('revision-list-item')).toHaveCount(1)
   await expect(reviewBoard.getByTestId('revision-list-item')).toContainText(comment)
+  await screenshot(reviewBoard, '04-artist-resolved-filter.png')
   await reviewBoard.getByTestId('revision-filter-open').click()
   await expect(reviewBoard.getByTestId('revision-list-item')).toHaveCount(0)
 
@@ -325,6 +380,8 @@ try {
   await expect(resolvedThread).toContainText(/resolved/i)
   await expect(resolvedThread).toContainText('已调整花朵旁的高光。')
   await expect(clientPage.getByTestId('revision-open-count')).toContainText('1')
+  await screenshot(clientBoard, '05-client-resolved-reply.png')
+  stage('Artist replied and resolved version one; refreshed client page shows reply and one open request')
   await clientVersionSelect.selectOption(versionTwoId)
   await expect(clientBoard.getByTestId('revision-thread')).toContainText(secondComment)
 
@@ -365,11 +422,54 @@ try {
   await expect(returningBoard.getByTestId('revision-pin')).toHaveCount(1)
   await expect(returningBoard.getByTestId('revision-thread')).toContainText(secondComment)
 
+  const portals = await returningClientPage.evaluate(() => JSON.parse(localStorage.getItem('momo-client-portals-v1') || '[]'))
+  const matchingPortals = portals.filter((portal) => portal.brief?.clientName === clientName)
+  assert.equal(matchingPortals.length, 1, 'Exactly one persisted portal must match the UI-created brief.')
+  const finalReview = matchingPortals[0].revisionReview
+  assert.equal(finalReview.versions.length, 2)
+  assert.equal(finalReview.requests.length, 2)
+  const firstStored = finalReview.requests.find((request) => request.versionId === versionOneId)
+  const secondStored = finalReview.requests.find((request) => request.versionId === versionTwoId)
+  assert.ok(firstStored, 'Version one request must be persisted.')
+  assert.ok(secondStored, 'Version two request must be persisted.')
+  assert.equal(firstStored.status, 'resolved')
+  assert.deepEqual(firstStored.comments.map((entry) => entry.text), [comment, '已调整花朵旁的高光。'])
+  assert.equal(secondStored.status, 'open')
+  assert.deepEqual(secondStored.comments.map((entry) => entry.text), [secondComment])
+  assertNear(firstStored.x, clickPoint.x, 'Final version one stored x')
+  assertNear(firstStored.y, clickPoint.y, 'Final version one stored y')
+  assertNear(secondStored.x, secondPoint.x, 'Final version two stored x')
+  assertNear(secondStored.y, secondPoint.y, 'Final version two stored y')
+  evidence.persistence = {
+    storageKey: 'momo-client-portals-v1',
+    matchingPortalCount: matchingPortals.length,
+    versionCount: finalReview.versions.length,
+    openCount: finalReview.requests.filter((request) => request.status === 'open').length,
+    requests: [firstStored, secondStored].map((request, index) => ({
+      version: index + 1,
+      status: request.status,
+      x: request.x,
+      y: request.y,
+      comments: request.comments.map((entry) => entry.text),
+    })),
+  }
+  assert.equal(evidence.persistence.openCount, 1)
+  assert.deepEqual(evidence.diagnostics.filter((entry) => ['pageerror', 'console error'].includes(entry.kind)), [], 'No browser runtime errors are allowed.')
+  await screenshot(returningBoard, '06-returning-client-version-two-open.png')
+  stage('Read actual localStorage: version one resolved with reply, version two open; empty context cannot read either share')
+  evidence.result = 'passed'
+
   console.log('图像落点批注冒烟检查通过：客户在两个作品版本留言，创作者回复并完成一条；版本隔离、桌面与手机定位、缩放和应用重启后的数据保持均通过。')
   await returningClientPage.close()
   await clientPage.close()
   await context.close()
+} catch (error) {
+  evidence.result = 'failed'
+  evidence.failure = redact(error.stack || error.message)
+  throw error
 } finally {
   await browser?.close()
   await stopApp(serverProcess)
+  evidence.finishedAt = new Date().toISOString()
+  if (evidenceDirectory) await writeFile(path.join(evidenceDirectory, 'result.json'), `${JSON.stringify(evidence, null, 2)}\n`)
 }
