@@ -143,7 +143,7 @@ try {
   await page.getByTestId('commission-email').fill('revision-pin-smoke@example.test')
   await page.getByTestId('commission-idea').fill('安静花园里的一朵花，带有一处柔和的高光。')
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
+  await expect(page.getByTestId('commission-submit-status')).toContainText('Saved to the studio inbox')
 
   await page.getByRole('link', { name: /Artist workspace/ }).click()
   await page.waitForURL(/#\/commission-inbox$/)

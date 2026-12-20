@@ -144,14 +144,6 @@ async function fillDraft(page, fields = entry, includeSensitive = true) {
     await page.getByTestId('commission-name').fill(fields.clientName)
     await page.getByTestId('commission-email').fill(fields.email)
   }
-  const fileInputs = page.locator('input[type="file"]')
-  if (await fileInputs.count()) {
-    await fileInputs.first().setInputFiles({
-      name: fields.attachmentName,
-      mimeType: 'image/png',
-      buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    })
-  }
 }
 
 async function expectFormValues(page, fields = entry) {
@@ -219,6 +211,7 @@ try {
 
   let submitButton = page.getByTestId('submit-commission')
   await expect(submitButton).toBeVisible()
+  assert.equal(await page.locator('input[type="file"]').count(), 0, 'The current reference-links-only commission form has no attachment picker to reselect')
 
   await fillDraft(page)
   assert.equal(findStoredDraft(await localStorageSnapshot(page)), null, 'Typing without saving does not persist a draft')
@@ -252,13 +245,7 @@ try {
   assert.equal(await page.evaluate(() => window.__smokeCommissionSubmitEvents), 0, 'Saving a draft does not submit the commission form')
   await expectNoSensitiveDraftData(await localStorageSnapshot(page))
 
-  await page.close()
-  page = await context.newPage()
-  monitorPage(page)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }))
-  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({ status: 200, body: '' }))
-  await page.goto(`${appUrl}#/commission`, { waitUntil: 'domcontentloaded' })
+  await page.reload({ waitUntil: 'domcontentloaded' })
   submitButton = page.getByTestId('submit-commission')
   await page.evaluate(() => {
     window.__smokeCommissionSubmitEvents = 0
@@ -267,6 +254,8 @@ try {
     }, true)
   })
   await expect(page.getByTestId('commission-resume-draft')).toBeVisible()
+  assert.equal(await page.evaluate(() => window.__smokeCommissionSubmitEvents), 0, 'Reload recovery does not submit the commission form')
+  assert.equal(findCommissionRecords(await localStorageSnapshot(page)).length, 0, 'Reload recovery does not create a commission record')
   const restoreButton = await actionButton(
     page,
     ['commission-draft-restore', 'restore-commission-draft', 'restore-commission', 'commission-resume-draft'],
@@ -282,10 +271,7 @@ try {
   assert.equal(findCommissionRecords(await localStorageSnapshot(page)).length, 0, 'Restoring a draft does not create a commission record')
   await expect(page.getByTestId('commission-name')).toHaveValue('')
   await expect(page.getByTestId('commission-email')).toHaveValue('')
-  const fileInputs = page.locator('input[type="file"]')
-  if (await fileInputs.count()) {
-    assert.equal(await fileInputs.first().evaluate(input => input.files.length), 0, 'The attachment is not restored from a draft')
-  }
+  assert.equal(await page.locator('input[type="file"]').count(), 0, 'The reference-links-only form exposes no attachment input after restoring a draft')
   await expectNoSensitiveDraftData(await localStorageSnapshot(page))
   await page.screenshot({ path: screenshotPath, fullPage: true })
 
@@ -372,7 +358,7 @@ try {
   assert.deepEqual(browserErrors, [], `The browser has no console errors, uncaught page errors, or HTTP 5xx responses: ${browserErrors.join('; ')}`)
 
   await context.close()
-  console.log(`Commission draft resume smoke passed: unsaved edits stay transient; keyboard save and close/reopen/restore preserves options and text without contacts or attachments; failed submit retains the form; successful submit creates one record and clears the draft; manual clear prevents restore; no console errors, page errors, or HTTP 5xx. Screenshot: ${screenshotPath}`)
+  console.log(`Commission draft resume smoke passed: unsaved edits stay transient; keyboard save and reload/restore preserves options and text without contacts or persisted attachment metadata; the current reference-links-only form has no attachment picker to reselect; failed submit retains the form; successful submit creates one record and clears the draft; manual clear prevents restore; no console errors, page errors, or HTTP 5xx. Screenshot: ${screenshotPath}`)
 } finally {
   await browser?.close()
   await stopServer(serverProcess)
