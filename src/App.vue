@@ -14,6 +14,9 @@ function commandShortcut(event) {
     commandsOpen.value = !commandsOpen.value
   }
 }
+function skipToContent() {
+  document.getElementById('main-content')?.focus()
+}
 onMounted(() => window.addEventListener('keydown', commandShortcut))
 onBeforeUnmount(() => window.removeEventListener('keydown', commandShortcut))
 </script>
@@ -22,7 +25,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', commandShortcut))
   <div class="app-shell">
     <SakuraFall />
     <CursorSparkles />
-    <a class="skip-link" href="#main-content">{{ tr('跳到正文', 'Skip to content', '本文へスキップ') }}</a>
+    <a class="skip-link" href="#main-content" @click.prevent="skipToContent">{{ tr('跳到正文', 'Skip to content', '本文へスキップ') }}</a>
     <NavBar @commands="commandsOpen = true" />
     <CommandPalette v-model="commandsOpen" />
 
