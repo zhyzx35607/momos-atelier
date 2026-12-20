@@ -188,12 +188,12 @@ async function uploadArtwork(context) {
   const page = await context.newPage()
   activePage = page
   await page.goto(`${baseUrl}#/commission`)
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
   await page.getByTestId('commission-name').fill('图片反馈重试冒烟客户')
   await page.getByTestId('commission-email').fill('image-feedback-retry@example.test')
   await page.getByTestId('commission-idea').fill('为真实图片反馈失败重试验证准备一幅月光下的画室插画。')
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status').filter({ hasText: 'Saved to the studio inbox' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '已保存到画室收件箱。艺术家回复前，这只是需求简报与参考估价。' })).toBeVisible()
   await page.goto(`${baseUrl}#/commission-inbox`)
   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: '图片反馈重试冒烟客户' })
   const editorLink = brief.locator('[data-testid^="delivery-editor-"]')
@@ -241,7 +241,7 @@ async function openGallery(context, delivery) {
   const page = await context.newPage()
   activePage = page
   await page.goto(`${baseUrl}#/delivery/${encodeURIComponent(delivery.gallery.projectId)}?token=${delivery.token}`)
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
   await expect(page.getByTestId('delivery-gallery')).toBeVisible()
   await expect(page.getByTestId('delivery-feedback')).toBeVisible()
   await expect(page.getByTestId('delivery-image-preview')).toHaveCount(1)
@@ -283,12 +283,12 @@ async function verifySubmission(delivery, decision, feedback, responseDelivery) 
 }
 
 async function expectSuccessfulFeedback(page, decision, feedback) {
-  await expect(page.getByTestId('delivery-feedback-status')).toHaveText(decision === 'approved' ? 'Approved' : 'Changes requested')
+  await expect(page.getByTestId('delivery-feedback-status')).toHaveText(decision === 'approved' ? '已确认成品' : '需要修改')
   await expect(page.getByTestId(/^delivery-feedback-submission-\d+$/)).toHaveCount(1)
   await expect(page.getByTestId('delivery-feedback-submission-content-0')).toHaveText(feedback)
   await expect(page.getByTestId('delivery-feedback-error')).toHaveCount(0)
   await expect(page.getByTestId('delivery-feedback-retry')).toHaveCount(0)
-  await expect(page.getByRole('status').filter({ hasText: decision === 'approved' ? 'Delivery approved.' : 'Your change request has been sent to the artist.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: decision === 'approved' ? '已确认成品，感谢你的委托。' : '修改意见已发送给艺术家。' })).toBeVisible()
 }
 
 try {
@@ -337,10 +337,15 @@ try {
   await retryContext.setOffline(true)
   await retryPage.getByTestId('delivery-feedback-changes').click()
   await expect(retryPage.getByTestId('delivery-feedback-error')).toBeVisible()
-  await expect(retryPage.getByTestId('delivery-feedback-error')).toContainText('Feedback could not be submitted')
+  await expect(retryPage.getByTestId('delivery-feedback-error')).toHaveText('反馈未能提交：网络连接失败，请检查网络后重试。')
   await expect(retryPage.getByTestId('delivery-feedback-retry')).toBeVisible()
+  await expect(retryPage.getByTestId('delivery-feedback-retry')).toHaveText('重试提交反馈')
   await expect(feedbackNote).toHaveValue(failedFeedbackText)
   await expect(selectedArtwork).toBeChecked()
+  const preservedImage = retryPage.getByTestId('delivery-image-preview').locator('img')
+  await expect(preservedImage).toBeVisible()
+  await preservedImage.evaluate(element => element.decode())
+  assert.ok(await preservedImage.evaluate(element => element.complete && element.naturalWidth > 0), 'The client image remains loaded after a failed submission')
   await expect(retryPage.getByTestId('delivery-feedback-status')).toHaveCount(0)
   await expect(retryPage.getByTestId('delivery-feedback-history')).toHaveCount(0)
   await expect(retryPage.getByTestId('delivery-feedback-changes')).toBeEnabled()

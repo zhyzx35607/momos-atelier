@@ -134,7 +134,10 @@ async function sendDeliveryFeedback(decision) {
     } catch (error) {
       if (loadId !== deliveryLoadId) return
       failedFeedbackDecision.value = decision
-      feedbackError.value = tr(`反馈未能提交：${error.message}`, `Feedback could not be submitted: ${error.message}`, `フィードバックを送信できませんでした：${error.message}`)
+      const reason = error instanceof TypeError
+        ? tr('网络连接失败，请检查网络后重试。', 'Network connection failed. Check your connection and try again.', 'ネットワーク接続に失敗しました。接続を確認して、もう一度お試しください。')
+        : error.message
+      feedbackError.value = tr(`反馈未能提交：${reason}`, `Feedback could not be submitted: ${reason}`, `フィードバックを送信できませんでした：${reason}`)
     } finally {
       if (loadId === deliveryLoadId) feedbackSubmitting.value = false
     }

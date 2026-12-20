@@ -243,6 +243,7 @@ try {
   await waitForApp(restartedApp.server, restartedApp.getOutput, restartedApp.getStartupError)
   await clientPage.goto(projectShareLink)
   await selectEnglish(clientPage)
+  await expect(clientReview).toBeVisible({ timeout: 30_000 })
   await expect(secondClientThread).toBeVisible()
   await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(1)
   await clientVersionSelect.selectOption(versionOneId)

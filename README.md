@@ -361,12 +361,12 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev -- --host 12
 此流程只适用于**已有且允许客户反馈的非只读交付链接**，不新增可反馈链接的发布入口或权限。默认发布的只读交付画廊仍只供查看和下载；作品审阅中的本地点位反馈也保持原样。
 
 1. 在上述共享模式下打开已有客户链接，查看图片或大图预览，按需选片并填写文字意见，再提交反馈。
-2. 如果网络中断导致提交失败，页面会显示失败提示和重试操作；已加载的图片、当前选片及文字意见仍留在当前页面。请先不要刷新、关闭或离开页面。
+2. 如果网络中断导致提交失败，页面会显示“反馈未能提交：网络连接失败，请检查网络后重试。”及重试操作。已加载的图片仍可见，当前选片及文字意见保留在同一页面。请先不要刷新、关闭或离开页面。
 3. 恢复网络后，手动点击失败提示中的重试按钮，等待提交成功。断网期间和网络恢复后都不会自动或在后台重试。
 
 失败恢复只保留当前页面内的图片上下文与未提交文字，不新增浏览器持久化或云存储；刷新、关闭或离开页面后不能依赖这些未提交内容恢复。成功提交仍使用现有共享 API。
 
-可运行 `npm run smoke:image-feedback-retry` 检查真实 API 下的断网失败、页内内容保留、手动重试及独立客户会话中的正常提交。脚本自行启动临时 API 与前端，不使用已有浏览器数据，也不改变默认只读发布行为。也可直接运行等价的 Node 命令并指定证据目录：
+可运行 `npm run smoke:image-feedback-retry` 检查真实 API 下的断网失败提示、失败后图片实际可见、选片与文字保留、联网后手动重试及独立客户会话中的正常提交，并核对现有成功提示。脚本全程使用简体中文界面，自行启动临时 API 与前端，不使用已有浏览器数据，也不改变默认只读发布行为。也可直接运行等价的 Node 命令并指定证据目录：
 
 ```bash
 node scripts/smoke-image-feedback-retry.mjs --help
@@ -468,10 +468,17 @@ npm run smoke:work-copy
 node scripts/smoke_gallery_compare.mjs
 node scripts/smoke_gallery_selected_artworks_zip.mjs
 node scripts/smoke_gallery_portfolio_export.mjs
+node scripts/smoke-unsaved-work-recovery.mjs
+node scripts/smoke-work-backup-restore.mjs
 npm run smoke:client-feedback
 npm run smoke:commission-intake
 npm run smoke:commission-invoices
-npm run test:e2e
+npm run test:e2e -- --shard=1/6 --workers=1
+npm run test:e2e -- --shard=2/6 --workers=1
+npm run test:e2e -- --shard=3/6 --workers=1
+npm run test:e2e -- --shard=4/6 --workers=1
+npm run test:e2e -- --shard=5/6 --workers=1
+npm run test:e2e -- --shard=6/6 --workers=1
 npm run build
 ```
 
