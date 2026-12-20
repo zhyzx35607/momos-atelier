@@ -58,6 +58,19 @@ jobs:
       - run: npm run smoke:client-feedback
       - run: npm run smoke:commission-intake
       - run: npm run smoke:commission-invoices
+      - name: 验证键盘委托主流程
+        env:
+          KEYBOARD_PRIMARY_FLOW_EVIDENCE_DIR: ${{ runner.temp }}/keyboard-primary-flow
+        run: |
+          set -o pipefail
+          mkdir -p "$KEYBOARD_PRIMARY_FLOW_EVIDENCE_DIR"
+          npm run smoke:keyboard-primary-flow 2>&1 | tee "$KEYBOARD_PRIMARY_FLOW_EVIDENCE_DIR/ci-console.log"
+      - name: 上传键盘委托主流程证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-primary-flow-${{ github.sha }}
+          path: ${{ runner.temp }}/keyboard-primary-flow/
 
   artwork-smokes:
     timeout-minutes: 6

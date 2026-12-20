@@ -1,0 +1,53 @@
+{
+  "browser": "Chromium",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "homeTabOrder": [
+    "跳到正文",
+    "回到首页（Logo）",
+    "首页",
+    "作品集",
+    "收藏夹",
+    "调色盘",
+    "手帐",
+    "委托"
+  ],
+  "routeEntry": {
+    "route": "#/commission",
+    "focusedElementAfterNavigation": "main#main-content",
+    "subsequentTabOrder": [
+      "画室工作台 · 委托收件箱",
+      "画作类型"
+    ]
+  },
+  "commissionFormTabOrder": [
+    "画作类型",
+    "画布尺寸",
+    "使用方式",
+    "期望交付时间",
+    "创意说明",
+    "参考链接",
+    "称呼",
+    "邮箱",
+    "提交委托需求"
+  ],
+  "previousBlocker": "上一轮：从“委托”按 Enter 后焦点仍留在导航；再按 8 次 Tab 才到第一个画作类型单选框。",
+  "result": {
+    "inboxRecordCount": 1,
+    "status": "new",
+    "estimateTotal": 2860,
+    "requestedSelectionsVerified": true,
+    "ideaAndContactVerified": true,
+    "syntheticContactDataOmitted": true
+  },
+  "screenshots": [
+    "focus-home-skip-link.png",
+    "focus-home-commission-link.png",
+    "focus-commission-route-main.png",
+    "focus-commission-workspace-link.png",
+    "focus-commission-first-radio.png",
+    "focus-commission-submit-button.png"
+  ]
+}
