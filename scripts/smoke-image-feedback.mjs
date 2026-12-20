@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
@@ -10,6 +12,8 @@ if (process.argv.some((argument) => argument === '--help' || argument === '-h'))
     '图像落点批注真实浏览器冒烟检查',
     '用法：npm run smoke:image-feedback',
     '此检查会启动应用和 Chromium，验证客户批注、创作者回复与处理、版本归属、视口缩放及重启后的数据持久化。',
+    '截图、页面状态与日志默认保存在临时目录，可用 IMAGE_FEEDBACK_EVIDENCE_DIR 指定目录。',
+    '可用 IMAGE_FEEDBACK_PORT 更换默认端口 4191，CHROMIUM_PATH 指定已有的 Chromium。',
   ].join('\n'))
   process.exit(0)
 }
@@ -26,6 +30,24 @@ const clickPoint = { x: 0.36, y: 0.43 }
 const secondPoint = { x: 0.68, y: 0.65 }
 const firstArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v1.svg', import.meta.url)))
 const secondArtwork = await readFile(fileURLToPath(new URL('../public/artwork-positioned-feedback-v2.svg', import.meta.url)))
+const evidenceDir = process.env.IMAGE_FEEDBACK_EVIDENCE_DIR
+  ? resolve(process.env.IMAGE_FEEDBACK_EVIDENCE_DIR)
+  : await mkdtemp(join(tmpdir(), 'momos-image-feedback-'))
+await mkdir(evidenceDir, { recursive: true })
+const serverRuns = []
+const browserLog = []
+const result = {
+  passed: false,
+  sha: process.env.GITHUB_SHA || null,
+  startedAt: new Date().toISOString(),
+  appUrl,
+  screenshots: [],
+  states: [],
+  browserErrors: [],
+  httpErrors: [],
+  requestFailures: [],
+}
+console.log(`图片反馈证据目录：${evidenceDir}`)
 
 function startApp() {
   const server = spawn(process.execPath, [
@@ -39,16 +61,18 @@ function startApp() {
   server.once('error', (error) => { startupError = error })
   server.stdout.setEncoding('utf8').on('data', (chunk) => { output += chunk })
   server.stderr.setEncoding('utf8').on('data', (chunk) => { output += chunk })
-  return { server, getOutput: () => output, getStartupError: () => startupError }
+  const app = { server, getOutput: () => output, getStartupError: () => startupError }
+  serverRuns.push(app)
+  return app
 }
 
 async function waitForApp(server, getOutput, getStartupError) {
   const deadline = Date.now() + 240_000
   while (Date.now() < deadline) {
     if (getStartupError()) throw new Error(`Unable to start Vite from ${viteCli}: ${getStartupError().message}`)
-    if (server.exitCode !== null) throw new Error(`Vite stopped before starting.\n${getOutput()}`)
+    if (server.exitCode !== null || server.signalCode !== null) throw new Error(`Vite stopped before starting.\n${getOutput()}`)
     try {
-      const response = await fetch(appUrl)
+      const response = await fetch(appUrl, { signal: AbortSignal.timeout(2_000) })
       if (response.ok) return
     } catch {
       // Vite is still starting.
@@ -59,13 +83,57 @@ async function waitForApp(server, getOutput, getStartupError) {
 }
 
 async function stopApp(server) {
-  if (!server || server.exitCode !== null) return
+  if (!server || server.exitCode !== null || server.signalCode !== null) return
+  const exited = new Promise((resolve) => server.once('exit', resolve))
   server.kill('SIGTERM')
   await Promise.race([
-    new Promise((resolve) => server.once('exit', resolve)),
+    exited,
     delay(5_000),
   ])
-  if (server.exitCode === null) server.kill('SIGKILL')
+  if (server.exitCode === null && server.signalCode === null) {
+    server.kill('SIGKILL')
+    await exited
+  }
+}
+
+function observeContext(context) {
+  context.on('page', (page) => {
+    page.on('pageerror', (error) => {
+      const entry = { url: page.url(), message: error.stack || error.message }
+      result.browserErrors.push(entry)
+      browserLog.push(`[pageerror] ${JSON.stringify(entry)}`)
+    })
+    page.on('console', (message) => {
+      browserLog.push(`[${message.type()}] ${page.url()} ${message.text()}`)
+      if (message.type() === 'error') result.browserErrors.push({ url: page.url(), message: message.text() })
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 500) {
+        const entry = { url: response.url(), status: response.status() }
+        result.httpErrors.push(entry)
+        browserLog.push(`[http error] ${JSON.stringify(entry)}`)
+      }
+    })
+    page.on('requestfailed', (request) => {
+      const entry = { url: request.url(), error: request.failure()?.errorText }
+      result.requestFailures.push(entry)
+      browserLog.push(`[request failed] ${JSON.stringify(entry)}`)
+    })
+  })
+}
+
+async function captureState(name, page, board) {
+  const screenshot = `${name}.png`
+  await board.screenshot({ path: join(evidenceDir, screenshot) })
+  result.screenshots.push(screenshot)
+  result.states.push({
+    name,
+    url: page.url(),
+    viewport: page.viewportSize(),
+    versionId: await board.getByTestId('revision-version-select').inputValue(),
+    pins: await board.getByTestId('revision-pin').count(),
+    text: await board.innerText(),
+  })
 }
 
 async function selectEnglish(page) {
@@ -113,6 +181,7 @@ function assertNear(actual, expected, label) {
 
 let browser
 let serverProcess
+let context
 
 try {
   const app = startApp()
@@ -123,14 +192,8 @@ try {
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--no-sandbox'],
   })
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
-  context.on('page', (diagnosticPage) => {
-    diagnosticPage.on('pageerror', (error) => console.error('[pageerror]', error.stack || error.message))
-    diagnosticPage.on('console', (message) => {
-      if (message.type() === 'error') console.error('[console error]', message.text())
-    })
-    diagnosticPage.on('requestfailed', (request) => console.error('[request failed]', request.url(), request.failure()?.errorText))
-  })
+  context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  observeContext(context)
   const page = await context.newPage()
 
   await page.goto(`${appUrl}#/commission`)
@@ -209,6 +272,7 @@ try {
   const clientVersionSelect = clientBoard.getByTestId('revision-version-select')
   await clientVersionSelect.selectOption(versionOneId)
   await expect(clientBoard.getByTestId('revision-pin')).toHaveCount(0)
+  await captureState('01-before-feedback', clientPage, clientBoard)
   const imageBox = await clientImage.boundingBox()
   await clientImage.click({ position: { x: imageBox.width * clickPoint.x, y: imageBox.height * clickPoint.y } })
   await clientBoard.getByTestId('revision-comment-input').fill(comment)
@@ -235,6 +299,7 @@ try {
   const secondItem = listItems.filter({ hasText: secondComment })
   await expect(secondItem).toHaveAttribute('aria-current', 'true')
   await expect(clientBoard.getByTestId('revision-pin').first()).toHaveAttribute('aria-pressed', 'true')
+  await captureState('02-feedback-submitted', clientPage, clientBoard)
 
   await clientPage.goto('about:blank')
   await stopApp(serverProcess)
@@ -263,6 +328,8 @@ try {
   assert.ok(storedRequest.y >= 0 && storedRequest.y <= 1, 'Stored y must be normalized.')
   assertNear(storedRequest.x, secondPoint.x, 'Stored normalized x')
   assertNear(storedRequest.y, secondPoint.y, 'Stored normalized y')
+  result.feedback = { firstVersionId: versionOneId, secondVersionId: versionTwoId, storedRequest }
+  await captureState('03-after-restart', clientPage, clientBoard)
 
   const desktopPosition = await capturePinPosition(clientBoard)
   assertNear(desktopPosition.x, storedRequest.x, 'Desktop pin x')
@@ -272,10 +339,12 @@ try {
   const mobilePosition = await capturePinPosition(clientBoard)
   assertNear(mobilePosition.x, storedRequest.x, 'Mobile pin x')
   assertNear(mobilePosition.y, storedRequest.y, 'Mobile pin y')
+  await captureState('04-mobile-feedback', clientPage, clientBoard)
   await clientPage.evaluate(() => { document.documentElement.style.zoom = '125%' })
   const zoomedPosition = await capturePinPosition(clientBoard)
   assertNear(zoomedPosition.x, storedRequest.x, 'Zoomed pin x')
   assertNear(zoomedPosition.y, storedRequest.y, 'Zoomed pin y')
+  result.positions = { desktop: desktopPosition, mobile: mobilePosition, zoomed: zoomedPosition }
   await clientPage.evaluate(() => { document.documentElement.style.zoom = '' })
 
   await clientPage.setViewportSize({ width: 1280, height: 900 })
@@ -309,6 +378,7 @@ try {
   await reviewBoard.getByTestId('revision-filter-resolved').click()
   await expect(reviewBoard.getByTestId('revision-list-item')).toHaveCount(1)
   await expect(reviewBoard.getByTestId('revision-list-item')).toContainText(comment)
+  await captureState('05-artist-resolved', page, reviewBoard)
   await reviewBoard.getByTestId('revision-filter-open').click()
   await expect(reviewBoard.getByTestId('revision-list-item')).toHaveCount(0)
 
@@ -325,6 +395,7 @@ try {
   await expect(resolvedThread).toContainText(/resolved/i)
   await expect(resolvedThread).toContainText('已调整花朵旁的高光。')
   await expect(clientPage.getByTestId('revision-open-count')).toContainText('1')
+  await captureState('06-client-resolved', clientPage, clientBoard)
   await clientVersionSelect.selectOption(versionTwoId)
   await expect(clientBoard.getByTestId('revision-thread')).toContainText(secondComment)
 
@@ -336,6 +407,7 @@ try {
   await expect(portalThread).toContainText(/resolved/i)
 
   const unauthorizedContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  observeContext(unauthorizedContext)
   const unauthorizedPortalPage = await unauthorizedContext.newPage()
   await unauthorizedPortalPage.goto(projectShareLink)
   await selectEnglish(unauthorizedPortalPage)
@@ -365,11 +437,33 @@ try {
   await expect(returningBoard.getByTestId('revision-pin')).toHaveCount(1)
   await expect(returningBoard.getByTestId('revision-thread')).toContainText(secondComment)
 
+  assert.deepEqual(result.browserErrors, [], '浏览器不应出现 console.error 或 pageerror。')
+  assert.deepEqual(result.httpErrors, [], '应用请求不应返回 HTTP 5xx。')
+  result.passed = true
   console.log('图像落点批注冒烟检查通过：客户在两个作品版本留言，创作者回复并完成一条；版本隔离、桌面与手机定位、缩放和应用重启后的数据保持均通过。')
+  console.log('浏览器检查通过：console.error=0，pageerror=0，HTTP 5xx=0。')
   await returningClientPage.close()
   await clientPage.close()
   await context.close()
+} catch (error) {
+  result.error = error.stack || error.message
+  for (const [index, page] of (context?.pages() || []).entries()) {
+    if (page.isClosed() || !page.url().startsWith(origin)) continue
+    const screenshot = `failure-${index + 1}.png`
+    try {
+      await page.screenshot({ path: join(evidenceDir, screenshot), fullPage: true, timeout: 5_000 })
+      result.screenshots.push(screenshot)
+      result.states.push({ name: 'failure', url: page.url(), text: await page.locator('body').innerText({ timeout: 5_000 }) })
+    } catch { /* 页面退出时仍保留原始异常和已捕获的日志。 */ }
+  }
+  throw error
 } finally {
   await browser?.close()
   await stopApp(serverProcess)
+  result.finishedAt = new Date().toISOString()
+  await Promise.all([
+    writeFile(join(evidenceDir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`),
+    writeFile(join(evidenceDir, 'browser.log'), `${browserLog.join('\n')}\n`),
+    writeFile(join(evidenceDir, 'vite.log'), serverRuns.map((app, index) => `--- Vite ${index + 1} ---\n${app.getOutput()}`).join('\n')),
+  ])
 }

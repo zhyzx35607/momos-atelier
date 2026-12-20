@@ -318,6 +318,34 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 npx playwright test e2e/artwork-version-compare.spec.js
 ```
 
+## 在图片上留下修改意见并复验
+
+1. 按“安装与一键运行”启动应用，打开 `http://127.0.0.1:5173/momos-atelier/#/commission`，通过委托表单创建一条测试委托，再点击页面顶部“画室工作台 · 委托收件箱”进入 `#/commission-inbox`。
+2. 在对应委托卡片填写并发送报价，复制生成的客户链接。在同一卡片的“作品修改审阅”中点击“上传作品”，再通过“添加版本”上传第二版图片。
+3. 用同一浏览器的新标签页打开客户链接，在“作品版本”中选择第一版，点击图片上的修改位置，填写说明并点击“发送请求”。切到第二版再留言，确认每版只显示自己的意见与编号点位。
+4. 在创作者回复前，先停止并用原命令重启开发服务器，保持主机名与端口不变；刷新客户页，切换两版确认意见与点位仍在。可调整窗口到手机宽度并缩放页面，核对编号仍落在原图的对应位置。
+5. 回到原浏览器的委托工作台并刷新，选择对应作品版本及意见，填写“回复”后点击“发送回复”，再点击“标记为已处理”。检查“待处理”“已处理”“全部”筛选和待处理数量，客户刷新后应能看到回复与处理状态。需要留档时可点击“打印修改清单”。
+
+上述本机体验的数据保存在当前浏览器中，客户链接应在同一浏览器打开；链接不会把点位意见同步到另一浏览器或设备。
+
+自动复验需要 Node.js 22、项目依赖及 Playwright Chromium。在仓库根目录运行：
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+IMAGE_FEEDBACK_EVIDENCE_DIR=/path/to/evidence npm run smoke:image-feedback
+```
+
+脚本会自动启动并清理本地 Vite，默认使用 `http://127.0.0.1:4191/momos-atelier/`，无需另行启动共享 API。它在隔离的浏览器 context 中通过界面创建合成委托和两版图片，依次检查客户两版留言、版本隔离、回复前重启后的意见与点位保留、桌面与手机视口及 125% 页面缩放下的位置，最后检查创作者回复、标记已处理和客户刷新。它也检查独立浏览器 context 无法读取这些本机数据，以及只读交付画廊不显示校稿反馈输入。
+
+如需避开端口占用或复用已有 Chromium，可同时设置 `IMAGE_FEEDBACK_PORT` 和 `CHROMIUM_PATH`：
+
+```bash
+IMAGE_FEEDBACK_PORT=4192 CHROMIUM_PATH=/path/to/chromium IMAGE_FEEDBACK_EVIDENCE_DIR=/path/to/evidence npm run smoke:image-feedback
+```
+
+将示例中的路径替换为实际路径。`IMAGE_FEEDBACK_EVIDENCE_DIR` 指定证据目录；未设置时，脚本通过 `mkdtemp` 在系统临时目录中创建独立目录，可用 `TMPDIR` 更改临时目录根路径。证据包含操作前后截图、`result.json`、`browser.log` 和 `vite.log`，失败时还会尝试保存现场截图，实际目录以脚本输出为准。退出码为 `0` 且输出以“图像落点批注冒烟检查通过”开头的日志表示复验通过。
+
 ## 在委托中跟进客户修改意见
 
 真实入口是 `/momos-atelier/#/commission-inbox`（“委托”页顶部的“画室工作台 · 委托收件箱”链接），每张委托卡片直接展示项目详情，并没有单独的委托详情路由。在目标卡片的“客户修改意见”区域逐条填写客户提出的调整内容；需要定位到某张草稿或校稿时，可将意见关联到项目已有的校稿作品。每条意见可独立更新为“待处理”“处理中”或“已完成”，卡片顶部和意见区域会同步显示未完成数量。点击意见中的关联作品即可打开对应校稿内容，继续核对修改位置。
@@ -415,15 +443,33 @@ CHROMIUM_PATH=/path/to/chromium node scripts/smoke_gallery_ci_recovery.mjs
 node scripts/smoke_gallery_ci_recovery.mjs --output-dir .tmp/gallery-ci-recovery
 ```
 
-GitHub Actions 在 Node.js 22 上分组执行以下检查；作品集检查包含 `npm run smoke:work-copy`，验证独立副本的保存重开、刷新保留及原作不变。`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
+GitHub Actions 在 Node.js 22 上分为以下六组执行检查，`test-and-build` 只汇总这六组的成功状态。E2E 在 Chromium 中分为六片运行，每片使用一个 worker，包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额等真实浏览器流程。作品集检查涵盖副本、离线展示、未保存草稿恢复和作品备份恢复；需求收集冒烟流程会启动临时 API 和 Vite，实际创建表单、提交客户回答，再检查项目详情与内部备注。以下命令按 workflow 分组列出，浏览器检查前需安装 Chromium：
 
 ```bash
 npm ci
+npx playwright install --with-deps chromium
+
+# quality
 npm run lint
 npm run typecheck
 npm test
-npx playwright install --with-deps chromium
+npm run build
+
+# end-to-end
+npm run test:e2e -- --shard=1/6 --workers=1
+npm run test:e2e -- --shard=2/6 --workers=1
+npm run test:e2e -- --shard=3/6 --workers=1
+npm run test:e2e -- --shard=4/6 --workers=1
+npm run test:e2e -- --shard=5/6 --workers=1
+npm run test:e2e -- --shard=6/6 --workers=1
+
+# commission-smokes
 npm run smoke:commission-milestones
+npm run smoke:client-feedback
+npm run smoke:commission-intake
+npm run smoke:commission-invoices
+
+# artwork-smokes
 sudo apt-get update && sudo apt-get install -y poppler-utils
 node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
@@ -431,22 +477,25 @@ npm run smoke:contact-sheets
 node scripts/smoke-artwork-palettes.mjs
 node scripts/smoke_draft_word_goal.mjs
 node scripts/smoke_draft_version_compare.mjs
-npm run smoke:image-feedback
-npm run smoke:delivery-gallery
-npm run smoke:client-proof-gallery
+
+# gallery-smokes
 npm run smoke:gallery-keyboard-browse
 npm run smoke:gallery-orientation-filter
 npm run smoke:gallery-favorites
 npm run smoke:work-copy
 node scripts/smoke_gallery_compare.mjs
 node scripts/smoke_gallery_selected_artworks_zip.mjs
-node scripts/smoke_gallery_portfolio_export.mjs
-npm run smoke:client-feedback
-npm run smoke:commission-intake
-npm run smoke:commission-invoices
-npm run test:e2e
-npm run build
+npm run smoke:offline-showcase
+node scripts/smoke-unsaved-work-recovery.mjs
+node scripts/smoke-work-backup-restore.mjs
+
+# delivery-smokes
+npm run smoke:image-feedback
+npm run smoke:delivery-gallery
+npm run smoke:client-proof-gallery
 ```
+
+CI 为离线展示、未保存草稿恢复、作品备份恢复和图片反馈配置了各自的证据目录，并在检查后上传产物；目录与日志保存方式以 `.github/workflows/ci.yml` 为准。
 
 ## 本地数据说明
 
