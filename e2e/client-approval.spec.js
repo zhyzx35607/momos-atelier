@@ -11,7 +11,7 @@ test('demo client reviews a quote and artist changes persist after refresh', asy
   await page.getByTestId('commission-email').fill('demo@example.test')
   await page.getByTestId('commission-idea').fill('A moonlit traveler beneath pink cherry blossoms.')
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
+  await expect(page.getByTestId('commission-submit-status')).toContainText('Saved to the studio inbox')
 
   await page.goto('./#/commission-inbox')
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')

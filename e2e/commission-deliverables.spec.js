@@ -12,7 +12,7 @@ test('委托交付可预览下载，最终版与提交记录刷新后保留', as
   await page.getByTestId('commission-email').fill('delivery@example.test')
   await page.getByTestId('commission-idea').fill('绘制一位在云端花园漫步的旅人，请交付最终插画。')
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('已保存')
+  await expect(page.getByTestId('commission-submit-status')).toContainText('已保存')
 
   await page.getByRole('link', { name: /画室工作台 · 委托收件箱/ }).click()
   await expect(page.getByTestId('commission-inbox-item').filter({ hasText: clientName })).toBeVisible()

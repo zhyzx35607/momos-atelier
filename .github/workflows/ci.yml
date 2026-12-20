@@ -57,6 +57,19 @@ jobs:
       - run: npm run smoke:commission-milestones
       - run: npm run smoke:client-feedback
       - run: npm run smoke:commission-intake
+      - name: 验证委托草稿续填
+        env:
+          COMMISSION_DRAFT_RESUME_EVIDENCE_DIR: ${{ runner.temp }}/commission-draft-resume
+        run: |
+          set -o pipefail
+          mkdir -p "$COMMISSION_DRAFT_RESUME_EVIDENCE_DIR"
+          npm run smoke:commission-draft-resume 2>&1 | tee "$COMMISSION_DRAFT_RESUME_EVIDENCE_DIR/ci-console.log"
+      - name: 上传委托草稿续填证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: commission-draft-resume-${{ github.sha }}
+          path: ${{ runner.temp }}/commission-draft-resume/
       - run: npm run smoke:commission-invoices
       - name: 验证键盘委托主流程
         env:

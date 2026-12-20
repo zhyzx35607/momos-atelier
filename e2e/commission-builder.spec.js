@@ -27,7 +27,7 @@ test('artist pricing flows into a saved client brief, download, and owner inbox'
   await expect(page.getByTestId('commission-estimate')).toContainText('3,640')
 
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
+  await expect(page.getByTestId('commission-submit-status')).toContainText('Saved to the studio inbox')
 
   const downloadEvent = page.waitForEvent('download')
   await page.getByTestId('download-brief').click()

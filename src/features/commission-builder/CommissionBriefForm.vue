@@ -7,6 +7,8 @@ const props = defineProps({
   pricing: { type: Object, default: () => defaultPricing },
 })
 const emit = defineEmits(['submit'])
+const COMMISSION_DRAFT_STORAGE_KEY = 'momo-commission-brief-draft-v1'
+const COMMISSION_DRAFT_VERSION = 1
 
 const form = reactive({
   artworkType: props.pricing.artworkTypes[0]?.id ?? '',
@@ -19,7 +21,11 @@ const form = reactive({
 })
 const referenceText = ref('')
 const submitted = ref(false)
+const submitting = ref(false)
 const referenceError = ref(false)
+const draftMessage = ref('')
+const submitMessage = ref('')
+const savedDraftAvailable = ref(hasStoredDraft())
 const activeEstimate = computed(() => estimateCommission(form, props.pricing))
 const references = computed(() => referenceText.value.split('\n').map((item) => item.trim()).filter(Boolean))
 const activeBrief = computed(() => ({
@@ -70,6 +76,94 @@ function optionLabel(options, id) {
   return options.find((option) => option.id === id)?.label ?? id
 }
 
+function draftStorage() {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return null
+  }
+}
+
+function hasStoredDraft() {
+  const storage = draftStorage()
+  if (!storage) return false
+  try {
+    return storage.getItem(COMMISSION_DRAFT_STORAGE_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+function readSavedDraft() {
+  const storage = draftStorage()
+  if (!storage) return null
+  try {
+    const draft = JSON.parse(storage.getItem(COMMISSION_DRAFT_STORAGE_KEY) || 'null')
+    if (!draft || draft.version !== COMMISSION_DRAFT_VERSION) return null
+    if (!['artworkType', 'size', 'usage', 'deadline', 'idea', 'referenceText'].every((key) => typeof draft[key] === 'string')) return null
+    return draft
+  } catch {
+    return null
+  }
+}
+
+function saveDraft() {
+  const storage = draftStorage()
+  if (!storage) {
+    draftMessage.value = tr('浏览器暂不允许保存本地草稿。', 'This browser cannot save a local draft right now.', 'このブラウザーではローカル下書きを保存できません。')
+    return
+  }
+  const draft = {
+    version: COMMISSION_DRAFT_VERSION,
+    artworkType: String(form.artworkType),
+    size: String(form.size),
+    usage: String(form.usage),
+    deadline: String(form.deadline),
+    idea: String(form.idea),
+    referenceText: String(referenceText.value),
+  }
+  try {
+    storage.setItem(COMMISSION_DRAFT_STORAGE_KEY, JSON.stringify(draft))
+    savedDraftAvailable.value = true
+    draftMessage.value = tr('草稿已保存在此设备。', 'Draft saved on this device.', 'このデバイスに下書きを保存しました。')
+  } catch {
+    draftMessage.value = tr('本地保存失败；请检查浏览器存储空间或设置。', 'Local saving failed; check your browser storage settings.', 'ローカル保存に失敗しました。ブラウザーの設定をご確認ください。')
+  }
+}
+
+function resumeDraft() {
+  if (submitted.value || submitting.value) return
+  const draft = readSavedDraft()
+  if (!draft) {
+    draftMessage.value = tr('找不到可恢复的草稿，请清除后重新保存。', 'No usable draft was found. Clear it and save again.', '復元できる下書きがありません。削除してから保存し直してください。')
+    return
+  }
+  const matchingOption = (options, value, current) => options.some((option) => option.id === value) ? value : current
+  form.artworkType = matchingOption(props.pricing.artworkTypes, draft.artworkType, form.artworkType)
+  form.size = matchingOption(props.pricing.sizes, draft.size, form.size)
+  form.usage = matchingOption(props.pricing.usages, draft.usage, form.usage)
+  form.deadline = matchingOption(props.pricing.deadlines, draft.deadline, form.deadline)
+  form.idea = draft.idea.slice(0, 2000)
+  referenceText.value = draft.referenceText.slice(0, 1200)
+  referenceError.value = false
+  draftMessage.value = tr('已恢复草稿；不会自动提交，请检查后自行提交。', 'Draft restored; nothing was submitted. Review it and submit when ready.', '下書きを復元しました。自動送信されていません。確認してから送信してください。')
+}
+
+function clearDraft() {
+  const storage = draftStorage()
+  if (!storage) {
+    draftMessage.value = tr('无法访问浏览器存储，未能清除草稿。', 'Browser storage is unavailable; the draft was not cleared.', 'ブラウザーのストレージにアクセスできず、下書きを削除できませんでした。')
+    return
+  }
+  try {
+    storage.removeItem(COMMISSION_DRAFT_STORAGE_KEY)
+    savedDraftAvailable.value = false
+    draftMessage.value = tr('已清除此设备上的草稿。', 'Draft cleared from this device.', 'このデバイスの下書きを削除しました。')
+  } catch {
+    draftMessage.value = tr('清除失败；草稿仍保留在浏览器中。', 'Could not clear the draft; it remains in your browser.', '削除に失敗しました。下書きはブラウザーに残っています。')
+  }
+}
+
 function downloadBrief() {
   const brief = activeBrief.value
   const safeName = (brief.clientName || 'commission-brief').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60)
@@ -82,6 +176,7 @@ function downloadBrief() {
 }
 
 function submitBrief() {
+  if (submitting.value || submitted.value) return
   referenceError.value = references.value.some((reference) => {
     try {
       return !['http:', 'https:'].includes(new URL(reference).protocol)
@@ -90,9 +185,19 @@ function submitBrief() {
     }
   })
   if (referenceError.value) return
-  const brief = activeBrief.value
-  emit('submit', brief)
-  submitted.value = true
+  submitMessage.value = ''
+  submitting.value = true
+  emit('submit', activeBrief.value, (success) => {
+    submitting.value = false
+    if (!success) {
+      submitMessage.value = savedDraftAvailable.value
+        ? tr('提交失败；此前保存的草稿仍在，但本次修改未自动保存。若要之后恢复刚才的内容，请再次保存草稿。', 'Submission failed. The previously saved draft remains, but these latest edits were not saved automatically. Save again to keep them for later.', '送信に失敗しました。以前保存した下書きは残っていますが、今回の変更は自動保存されていません。後で使うには、もう一度保存してください。')
+        : tr('提交失败；当前页面内容仍在，但还没有已保存的草稿。若要之后恢复，请先保存草稿。', 'Submission failed. Your current page is intact, but there is no saved draft yet. Save a draft to resume later.', '送信に失敗しました。現在のページ内容は残っていますが、保存済みの下書きはありません。後で使うには下書きを保存してください。')
+      return
+    }
+    submitted.value = true
+    clearDraft()
+  })
 }
 </script>
 
@@ -214,7 +319,23 @@ function submitBrief() {
         <button type="button" class="download-button" data-testid="download-brief" @click="downloadBrief">
           <span aria-hidden="true">↓</span> {{ tr('下载需求简报 .md', 'Download brief .md', 'ブリーフをダウンロード .md') }}
         </button>
-        <p v-if="submitted" role="status" class="submit-status">{{ tr('已保存到画室收件箱。艺术家回复前，这只是需求简报与参考估价。', 'Saved to the studio inbox. This is a brief and estimate until the artist replies with a quote.', 'アトリエの受信箱に保存しました。アーティストから正式な見積もりが届くまでは、依頼内容と概算です。') }}</p>
+        <div class="commission-draft-controls">
+          <p class="draft-scope-copy">{{ tr('草稿只保存在此设备的这个浏览器中，不会同步；称呼、邮箱等联系方式不会保存。附件不会随草稿保存，恢复后需重新选择（当前表单仅支持参考链接）。公共设备使用后请清除草稿。', 'Drafts stay only in this browser on this device and are not synced. Names and email addresses are not saved. Attachments are not saved and must be selected again after resuming (this form currently accepts reference links only). Clear the draft after using a public device.', '下書きはこのデバイスのこのブラウザー内だけに保存され、同期されません。名前やメールアドレスなどの連絡先は保存されません。添付ファイルは保存されないため、復元後に選び直してください（現在のフォームは参考リンクのみ対応）。共有端末では使用後に下書きを削除してください。') }}</p>
+          <div class="draft-actions">
+            <button type="button" class="draft-button" data-testid="commission-save-draft" :disabled="submitted || submitting" @click="saveDraft">
+              {{ tr('保存本地草稿', 'Save local draft', 'ローカル下書きを保存') }}
+            </button>
+            <button v-if="savedDraftAvailable" type="button" class="draft-button" data-testid="commission-resume-draft" :disabled="submitted || submitting" @click="resumeDraft">
+              {{ tr('恢复草稿', 'Resume draft', '下書きを復元') }}
+            </button>
+            <button v-if="savedDraftAvailable" type="button" class="draft-button draft-clear-button" data-testid="commission-clear-draft" @click="clearDraft">
+              {{ tr('清除草稿', 'Clear draft', '下書きを削除') }}
+            </button>
+          </div>
+          <p v-if="draftMessage" class="draft-status" data-testid="commission-draft-status" role="status">{{ draftMessage }}</p>
+        </div>
+        <p v-if="submitMessage" role="alert" class="submit-status">{{ submitMessage }}</p>
+        <p v-if="submitted" role="status" class="submit-status" data-testid="commission-submit-status">{{ tr('已保存到画室收件箱。艺术家回复前，这只是需求简报与参考估价。', 'Saved to the studio inbox. This is a brief and estimate until the artist replies with a quote.', 'アトリエの受信箱に保存しました。アーティストから正式な見積もりが届くまでは、依頼内容と概算です。') }}</p>
       </aside>
     </form>
   </section>
@@ -272,6 +393,12 @@ function submitBrief() {
 .submit-button:disabled { opacity: .72; cursor: default; transform: none; }
 .download-button { display: flex; justify-content: center; align-items: center; gap: .5rem; width: 100%; padding: .8rem .5rem; margin-top: .8rem; border-radius: 12px; color: var(--c-primary-deep); background: var(--c-primary-soft); font-weight: 800; }
 .download-button:hover { filter: brightness(.97); }
+.commission-draft-controls { display: grid; gap: .55rem; margin-top: .85rem; padding-top: .9rem; border-top: 1px solid var(--c-line); }
+.draft-scope-copy, .draft-status { margin: 0; color: var(--c-muted); font-size: .78rem; line-height: 1.5; }
+.draft-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.draft-button { flex: 1 1 auto; min-height: 38px; padding: .5rem .7rem; border: 1px solid var(--c-line); border-radius: 10px; color: var(--c-primary-deep); background: var(--c-bg); font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
+.draft-button:disabled { cursor: default; opacity: .65; }
+.draft-clear-button { color: var(--c-muted); }
 .submit-status { margin-top: .9rem; color: var(--c-muted); font-size: .82rem; text-align: center; }
 @media (max-width: 850px) { .commission-layout { grid-template-columns: minmax(0, 1fr); } .estimate-card { position: static; grid-row: 1; } }
 @media (max-width: 620px) { .choice-grid { grid-template-columns: minmax(0, 1fr); } .choice-card { min-height: 3.7rem; } .select-grid, .contact-grid { grid-template-columns: minmax(0, 1fr); } }

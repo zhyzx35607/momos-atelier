@@ -25,7 +25,7 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
     await page.getByTestId('commission-email').fill(email)
     await page.getByTestId('commission-idea').fill('A moonlit traveler beneath pink cherry blossoms.')
     await page.getByTestId('submit-commission').click()
-    await expect(page.getByRole('status')).toContainText('Saved to the studio inbox')
+    await expect(page.getByTestId('commission-submit-status')).toContainText('Saved to the studio inbox')
   }
 
   await createCommission(clientName, 'deadlines@example.test')
