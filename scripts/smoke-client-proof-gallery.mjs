@@ -93,7 +93,7 @@ try {
   await creatorPage.getByTestId('commission-email').fill(clientEmail)
   await creatorPage.getByTestId('commission-idea').fill('绘制两张云端花园候选插画，请客户逐张校稿并选定最终作品。')
   await creatorPage.getByTestId('submit-commission').click()
-  await expect(creatorPage.getByRole('status')).toContainText('已保存')
+  await expect(creatorPage.getByTestId('commission-submit-status')).toContainText('已保存')
 
   await openCommissionInbox(creatorPage)
   const brief = creatorPage.getByTestId('commission-inbox-item').filter({ hasText: clientName })

@@ -6,8 +6,13 @@ import { tr } from '../i18n.js'
 
 const pricing = loadPricing()
 
-function submitBrief(brief) {
-  saveBrief(brief)
+function submitBrief(brief, onComplete) {
+  try {
+    saveBrief(brief)
+    onComplete?.(true)
+  } catch {
+    onComplete?.(false)
+  }
 }
 </script>
 

@@ -15,7 +15,7 @@ test('两组实际修订图片均支持并排查看和鼠标或触屏滑动对�
   await page.getByTestId('commission-email').fill('compare@example.test')
   await page.getByTestId('commission-idea').fill('请绘制花园插画，并依照校稿意见调整花朵与构图。')
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('已保存')
+  await expect(page.getByTestId('commission-submit-status')).toContainText('已保存')
 
   await page.getByRole('link', { name: /画室工作台/ }).click()
   await expect(page).toHaveURL(/#\/commission-inbox$/, { timeout: 20_000 })

@@ -17,7 +17,7 @@ test('保存并预览委托报价，客户确认后刷新核对金额', async ({
   await page.getByTestId('commission-email').fill(clientEmail)
   await page.getByTestId('commission-idea').fill(commissionIdea)
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('已保存到画室收件箱')
+  await expect(page.getByTestId('commission-submit-status')).toContainText('已保存到画室收件箱')
 
   await page.getByRole('link', { name: /画室工作台.*委托收件箱/ }).click()
   await expect(page).toHaveURL(/#\/commission-inbox$/, { timeout: 30_000 })

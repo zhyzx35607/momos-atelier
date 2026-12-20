@@ -40,7 +40,7 @@ test('委托修改意见关联校稿、更新状态并在移除作品后保留�
   await page.getByTestId('commission-email').fill('feedback@example.test')
   await page.getByTestId('commission-idea').fill('纯合成本地委托，用于检查校稿关联与修改意见，不含真实客户信息。')
   await page.getByTestId('submit-commission').click()
-  await expect(page.getByRole('status')).toContainText('已保存')
+  await expect(page.getByTestId('commission-submit-status')).toContainText('已保存')
 
   await page.getByRole('link', { name: /画室工作台/ }).click()
   await expect(page).toHaveURL(/#\/commission-inbox$/, { timeout: 30_000 })
