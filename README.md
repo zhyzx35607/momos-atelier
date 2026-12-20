@@ -325,7 +325,7 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 2. 点击“比较版本”，在“之前”和“之后”中选择需要核对的版本。选择项和图注会显示版本名称与上传时间，图注同时保留文件名，方便核对双方正在讨论的稿件。
 3. 同尺寸图片默认使用“滑动对比”。用鼠标或手指拖动分割线查看差异，通过缩放控件同步放大两张图片。点击“移动画面”后可拖动画面核对局部，点击“重置视图”恢复缩放、画面位置与分割线。
 4. 点击“并排查看”可同时查看两张完整图片。尺寸不同的版本会自动进入并排模式，并按各自原始比例显示。
-5. 点击“返回校稿”回到当前选中的校稿图片，继续查看或提交该版本的定位修改意见。
+5. 点击“返回校稿”回到当前选中的校稿图片。
 
 比较器直接读取当前委托或当前校稿画廊已有的可访问作品数据。客户从现有页面进入时，可选择已提供给自己的修订图片，继续使用原有页面地址与访问范围。
 
@@ -334,6 +334,24 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 ```bash
 npx playwright test e2e/artwork-version-compare.spec.js
 ```
+
+## 在作品图片上定位修改意见
+
+1. 从“委托”页顶部的“画室工作台 · 委托收件箱”链接进入 `/momos-atelier/#/commission-inbox`，在目标委托卡片的“作品修改请求”区域点击“上传作品”，再用“添加版本”上传后续图片。
+2. 在同一卡片的“客户报价门户”填写并发送报价，复制“客户分享链接”。本机试用时，在同一浏览器、同一站点打开该链接，进入客户门户的“作品修改请求”区域；这里才是客户的定位批注入口，校稿画廊的比较器和只读交付画廊不提供此批注面板。
+3. 客户先选择“作品版本”，再点击图片上的修改位置，填写说明并点击“发送请求”。图片会显示编号落点；点击落点或列表条目可查看讨论并回复。请求始终绑定提交时选择的版本，切换版本不会将意见移到新版图片。
+4. 创作者回到收件箱，选择对应版本和请求，查看讨论、发送回复并“标记为已处理”；需要继续调整时可“重新打开”。可按“待处理”“已处理”或“全部”筛选当前版本的意见，客户刷新门户后也可查看回复和状态。
+
+作品版本、定位意见及回复保存在当前浏览器的 localStorage 键 `momo-client-portals-v1` 中；共享校稿或交付 API 不会自动同步这些数据。链接本身不携带作品和意见，新浏览器或其他设备不会因此获得本机数据。它与下文人工整理的“客户修改意见”清单（`momo-client-feedback-v1`）是两套独立记录。
+
+在仓库根目录复现真实浏览器冒烟流程或查看帮助：
+
+```bash
+npm ci && npm run smoke:image-feedback
+npm run smoke:image-feedback -- --help
+```
+
+脚本自行启动本地 Vite，默认端口为 `4191`；端口占用时可设置 `IMAGE_FEEDBACK_PORT=4193`。默认使用 Playwright 的 Chromium，未安装时先运行 `npx playwright install --with-deps chromium`；也可设置 `CHROMIUM_PATH=/path/to/chromium` 复用系统浏览器。流程通过界面创建委托、上传两版图片，检查客户定位留言、创作者回复与处理、版本隔离、桌面与手机定位以及缩放。应用服务重启后的检查仍复用同一浏览器上下文，仅验证本机数据保留，不证明 API 持久化或跨设备同步。`npm run smoke:positioned-feedback` 是同一流程的包装别名，并非额外覆盖。
 
 ## 在委托中跟进客户修改意见
 
@@ -395,7 +413,7 @@ npm run smoke:commission-payments -- --help # 查看收款冒烟检查说明
 npm run smoke:artwork-revisions   # 作品修改意见的版本固定行为
 npm run smoke:image-feedback     # 点位批注、回复处理、版本归属与重启后保留
 npm run smoke:image-feedback -- --help
-npm run smoke:positioned-feedback # 定位修改意见、版本对比和客户画廊
+npm run smoke:positioned-feedback # smoke:image-feedback 的包装别名，执行同一流程
 
 # 检查作品集及项目入口、批量 ZIP 导出、水印和原图保留
 npm run smoke:watermarked-previews
