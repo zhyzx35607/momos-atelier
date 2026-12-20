@@ -1,0 +1,74 @@
+commit 517ec6d5d3b9ac6101f907b3399bcd83e413a453
+Author:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+AuthorDate: Sun Dec 20 07:04:59 2026 +0000
+Commit:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+CommitDate: Sun Dec 20 07:04:59 2026 +0000
+
+    feat(continuous_business_upgrades): 图片反馈失败后保留已填内容，直接重试
+
+diff --git a/README.md b/README.md
+index b26c921..801e868 100644
+--- a/README.md
++++ b/README.md
+@@ -364 +364 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev -- --host 12
+-2. 如果网络中断导致提交失败，页面会显示失败提示和重试操作；已加载的图片、当前选片及文字意见仍留在当前页面。请先不要刷新、关闭或离开页面。
++2. 如果网络中断导致提交失败，页面会显示“反馈未能提交：网络连接失败，请检查网络后重试。”及重试操作。已加载的图片仍可见，当前选片及文字意见保留在同一页面。请先不要刷新、关闭或离开页面。
+@@ -369 +369 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev -- --host 12
+-可运行 `npm run smoke:image-feedback-retry` 检查真实 API 下的断网失败、页内内容保留、手动重试及独立客户会话中的正常提交。脚本自行启动临时 API 与前端，不使用已有浏览器数据，也不改变默认只读发布行为。也可直接运行等价的 Node 命令并指定证据目录：
++可运行 `npm run smoke:image-feedback-retry` 检查真实 API 下的断网失败提示、失败后图片实际可见、选片与文字保留、联网后手动重试及独立客户会话中的正常提交，并核对现有成功提示。脚本全程使用简体中文界面，自行启动临时 API 与前端，不使用已有浏览器数据，也不改变默认只读发布行为。也可直接运行等价的 Node 命令并指定证据目录：
+@@ -470,0 +471,2 @@ node scripts/smoke_gallery_portfolio_export.mjs
++node scripts/smoke-unsaved-work-recovery.mjs
++node scripts/smoke-work-backup-restore.mjs
+@@ -474 +476,6 @@ npm run smoke:commission-invoices
+-npm run test:e2e
++npm run test:e2e -- --shard=1/6 --workers=1
++npm run test:e2e -- --shard=2/6 --workers=1
++npm run test:e2e -- --shard=3/6 --workers=1
++npm run test:e2e -- --shard=4/6 --workers=1
++npm run test:e2e -- --shard=5/6 --workers=1
++npm run test:e2e -- --shard=6/6 --workers=1
+diff --git a/scripts/smoke-image-feedback-retry.mjs b/scripts/smoke-image-feedback-retry.mjs
+index ecf509f..c5c989d 100644
+--- a/scripts/smoke-image-feedback-retry.mjs
++++ b/scripts/smoke-image-feedback-retry.mjs
+@@ -191 +191 @@ async function uploadArtwork(context) {
+-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
++  await page.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
+@@ -196 +196 @@ async function uploadArtwork(context) {
+-  await expect(page.getByRole('status').filter({ hasText: 'Saved to the studio inbox' })).toBeVisible()
++  await expect(page.getByRole('status').filter({ hasText: '已保存到画室收件箱。艺术家回复前，这只是需求简报与参考估价。' })).toBeVisible()
+@@ -244 +244 @@ async function openGallery(context, delivery) {
+-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
++  await page.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
+@@ -286 +286 @@ async function expectSuccessfulFeedback(page, decision, feedback) {
+-  await expect(page.getByTestId('delivery-feedback-status')).toHaveText(decision === 'approved' ? 'Approved' : 'Changes requested')
++  await expect(page.getByTestId('delivery-feedback-status')).toHaveText(decision === 'approved' ? '已确认成品' : '需要修改')
+@@ -291 +291 @@ async function expectSuccessfulFeedback(page, decision, feedback) {
+-  await expect(page.getByRole('status').filter({ hasText: decision === 'approved' ? 'Delivery approved.' : 'Your change request has been sent to the artist.' })).toBeVisible()
++  await expect(page.getByRole('status').filter({ hasText: decision === 'approved' ? '已确认成品，感谢你的委托。' : '修改意见已发送给艺术家。' })).toBeVisible()
+@@ -340 +340 @@ try {
+-  await expect(retryPage.getByTestId('delivery-feedback-error')).toContainText('Feedback could not be submitted')
++  await expect(retryPage.getByTestId('delivery-feedback-error')).toHaveText('反馈未能提交：网络连接失败，请检查网络后重试。')
+@@ -341,0 +342 @@ try {
++  await expect(retryPage.getByTestId('delivery-feedback-retry')).toHaveText('重试提交反馈')
+@@ -343,0 +345,4 @@ try {
++  const preservedImage = retryPage.getByTestId('delivery-image-preview').locator('img')
++  await expect(preservedImage).toBeVisible()
++  await preservedImage.evaluate(element => element.decode())
++  assert.ok(await preservedImage.evaluate(element => element.complete && element.naturalWidth > 0), 'The client image remains loaded after a failed submission')
+diff --git a/scripts/smoke-image-feedback.mjs b/scripts/smoke-image-feedback.mjs
+index 547b34b..ac1233c 100644
+--- a/scripts/smoke-image-feedback.mjs
++++ b/scripts/smoke-image-feedback.mjs
+@@ -245,0 +246 @@ try {
++  await expect(clientReview).toBeVisible({ timeout: 30_000 })
+diff --git a/src/features/delivery-gallery/DeliveryGalleryView.vue b/src/features/delivery-gallery/DeliveryGalleryView.vue
+index d15c29d..d0b6297 100644
+--- a/src/features/delivery-gallery/DeliveryGalleryView.vue
++++ b/src/features/delivery-gallery/DeliveryGalleryView.vue
+@@ -137 +137,4 @@ async function sendDeliveryFeedback(decision) {
+-      feedbackError.value = tr(`反馈未能提交：${error.message}`, `Feedback could not be submitted: ${error.message}`, `フィードバックを送信できませんでした：${error.message}`)
++      const reason = error instanceof TypeError
++        ? tr('网络连接失败，请检查网络后重试。', 'Network connection failed. Check your connection and try again.', 'ネットワーク接続に失敗しました。接続を確認して、もう一度お試しください。')
++        : error.message
++      feedbackError.value = tr(`反馈未能提交：${reason}`, `Feedback could not be submitted: ${reason}`, `フィードバックを送信できませんでした：${reason}`)

@@ -1,5 +1,6 @@
+#!/usr/bin/env node
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -10,9 +11,10 @@ import { chromium, expect as playwrightExpect } from '@playwright/test'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log([
-    '图片反馈失败重试真实浏览器冒烟检查',
+    '图片反馈失败重试浏览器回归检查（临时 API 测试夹具）',
     '用法：npm run smoke:image-feedback-retry',
-    '启动临时 Vite 与真实交付 API，通过创作者上传和选图生成可反馈的 API 测试画廊，不改变只读发布默认。',
+    '启动临时 Vite 与交付 API，上传仓库 SVG 示例，再由脚本直接 POST readOnly: false 创建测试画廊。',
+    '不使用正式本地应用、客户真实图片或已有客户链接，不能代替正式入口验收；不改变只读发布默认。',
     '验证断网提交后保留图片选择和文字、不自动重试、恢复网络后手动重试，以及独立浏览器上下文中的正常提交。',
     '截图和脱敏 results.json 写入 IMAGE_FEEDBACK_RETRY_EVIDENCE_DIR（默认 $TMPDIR/image-feedback-retry）。',
     '运行目录使用系统临时目录；复用 Playwright 已安装的 Chromium，或通过 CHROMIUM_PATH 指定现有浏览器。',
@@ -35,6 +37,11 @@ const services = []
 const result = {
   status: 'running',
   startedAt: new Date().toISOString(),
+  commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
+  trackedWorktreeDirty: Boolean(execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: root, encoding: 'utf8' }).trim()),
+  verificationScope: 'temporary-api-fixture-only',
+  validatesFormalEntry: false,
+  artworkSource: 'repository-svg-fixtures',
   usesRealApi: true,
   usesNetworkMocks: false,
   preservesReadOnlyDefault: true,
@@ -191,7 +198,7 @@ async function uploadArtwork(context) {
   await page.getByLabel(/语言|Language|言語/).selectOption('zh-CN')
   await page.getByTestId('commission-name').fill('图片反馈重试冒烟客户')
   await page.getByTestId('commission-email').fill('image-feedback-retry@example.test')
-  await page.getByTestId('commission-idea').fill('为真实图片反馈失败重试验证准备一幅月光下的画室插画。')
+  await page.getByTestId('commission-idea').fill('使用仓库示例插画验证临时 API 夹具的反馈重试，不代表客户真实图片验收。')
   await page.getByTestId('submit-commission').click()
   await expect(page.getByRole('status').filter({ hasText: '已保存到画室收件箱。艺术家回复前，这只是需求简报与参考估价。' })).toBeVisible()
   await page.goto(`${baseUrl}#/commission-inbox`)

@@ -366,14 +366,18 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev -- --host 12
 
 失败恢复只保留当前页面内的图片上下文与未提交文字，不新增浏览器持久化或云存储；刷新、关闭或离开页面后不能依赖这些未提交内容恢复。成功提交仍使用现有共享 API。
 
-可运行 `npm run smoke:image-feedback-retry` 检查真实 API 下的断网失败提示、失败后图片实际可见、选片与文字保留、联网后手动重试及独立客户会话中的正常提交，并核对现有成功提示。脚本全程使用简体中文界面，自行启动临时 API 与前端，不使用已有浏览器数据，也不改变默认只读发布行为。也可直接运行等价的 Node 命令并指定证据目录：
+**回归测试范围：**`npm run smoke:image-feedback-retry` 使用简体中文界面，自行启动临时 API 与前端，上传仓库中的 SVG 示例，再由脚本直接向 API 提交 `readOnly: false` 创建测试画廊。它检查断网失败提示、图片实际可见、选片与文字保留、手动重试及独立会话正常提交。虽然请求由真实 API 处理，但这是测试夹具，不是通过正式发布入口生成的可反馈客户链接，也没有使用客户真实图片；不能将此脚本通过视为正式应用重试验收通过。它不使用已有浏览器数据，也不改变默认只读发布行为。可运行以下等价的 Node 命令并指定证据目录：
 
 ```bash
 node scripts/smoke-image-feedback-retry.mjs --help
 IMAGE_FEEDBACK_RETRY_EVIDENCE_DIR="${TMPDIR:-/tmp}/image-feedback-retry" node scripts/smoke-image-feedback-retry.mjs
 ```
 
-证据目录默认是系统临时目录下的 `image-feedback-retry/`（设置 `TMPDIR` 时位于该目录下）。查看 `failed-preserved.png`、`retry-success.png`、`normal-success.png` 和脱敏的 `results.json`，核对失败保留、重试成功及正常提交结果。GitHub Actions 的 `delivery-smokes` 会额外保存 `ci-console.log`，并无论检查成败都尝试上传 `image-feedback-retry-<提交 SHA>` artifact，可在对应运行的 Artifacts 区域下载查看。
+脚本带有 Node shebang 和可执行权限，也可在仓库根目录直接运行 `./scripts/smoke-image-feedback-retry.mjs --help`。上述命令需要先安装依赖和 Playwright Chromium（`npx playwright install --with-deps chromium`）。
+
+证据目录默认是系统临时目录下的 `image-feedback-retry/`（设置 `TMPDIR` 时位于该目录下）。查看 `failed-preserved.png`、`retry-success.png`、`normal-success.png` 和脱敏的 `results.json`，核对**夹具回归**结果。结果包含运行提交 SHA、已跟踪工作区是否有修改及 `validatesFormalEntry: false`，避免与正式验收混淆。GitHub Actions 的 `delivery-smokes` 会额外保存 `ci-console.log`，并无论检查成败都尝试上传 `image-feedback-retry-<提交 SHA>` artifact，可在对应运行的 Artifacts 区域下载查看。
+
+**正式验收前置条件与阻塞：**当前编辑器默认 `readOnly: true`，没有切换为可反馈链接的界面入口。正式验收需要额外提供同一版本共享应用中已有且获授权的非只读客户链接和真实图片；不得改写浏览器存储、篡改发布请求或直接调用 API 创建可反馈夹具来冒充该入口。如果没有这些前置条件，应报告“正式重试验收阻塞”，不能把只读页面审计记为重试成功或已满足目标的 `NO_OP`。取得入口后，须在同一提交启动的上述应用中，分别保存正常提交成功、断网失败后图片/选片/文字保留、联网后手动重试成功的截图、实际请求结果和提交 SHA；本轮核查说明及前两次提交的完整差异见 [第三轮核查记录](docs/image-feedback-retry-round-3-review.md)。
 
 ## 制作可打印选图册
 
