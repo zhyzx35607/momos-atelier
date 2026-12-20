@@ -26,6 +26,7 @@
     "smoke:artwork-version-compare": "node scripts/smoke-artwork-version-compare.mjs",
     "smoke:artwork-palettes": "node scripts/smoke-artwork-palettes.mjs",
     "smoke:image-feedback": "node scripts/smoke-image-feedback.mjs",
+    "smoke:image-feedback-retry": "node scripts/smoke-image-feedback-retry.mjs",
     "smoke:delivery-gallery": "node scripts/smoke-delivery-gallery.mjs",
     "smoke:client-proof-gallery": "node scripts/smoke-client-proof-gallery.mjs",
     "smoke:watermarked-previews": "node scripts/smoke-watermarked-previews.mjs",

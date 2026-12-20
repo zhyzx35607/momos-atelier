@@ -149,6 +149,19 @@ jobs:
       - run: npm run smoke:image-feedback
       - run: npm run smoke:delivery-gallery
       - run: npm run smoke:client-proof-gallery
+      - name: 验证图片反馈失败重试
+        env:
+          IMAGE_FEEDBACK_RETRY_EVIDENCE_DIR: ${{ runner.temp }}/image-feedback-retry
+        run: |
+          set -o pipefail
+          mkdir -p "$IMAGE_FEEDBACK_RETRY_EVIDENCE_DIR"
+          npm run smoke:image-feedback-retry 2>&1 | tee "$IMAGE_FEEDBACK_RETRY_EVIDENCE_DIR/ci-console.log"
+      - name: 上传图片反馈失败重试证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-feedback-retry-${{ github.sha }}
+          path: ${{ runner.temp }}/image-feedback-retry/
 
   test-and-build:
     if: always()

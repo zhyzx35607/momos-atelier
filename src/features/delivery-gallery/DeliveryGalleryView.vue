@@ -15,6 +15,8 @@ const notice = ref('')
 const deliveryError = ref('')
 const deliveryLoading = ref(false)
 const feedbackSubmitting = ref(false)
+const feedbackError = ref('')
+const failedFeedbackDecision = ref('')
 const shortlist = ref(null)
 const selectedArtworkIds = ref([])
 const shortlistNote = ref('')
@@ -52,6 +54,10 @@ async function loadDelivery() {
   const loadId = ++deliveryLoadId
   closeImagePreview()
   onlySelected.value = false
+  notice.value = ''
+  feedbackError.value = ''
+  failedFeedbackDecision.value = ''
+  feedbackSubmitting.value = false
   const projectId = String(route.params.id ?? '')
   const token = String(route.query.token ?? '')
   deliveryError.value = ''
@@ -100,7 +106,7 @@ async function loadDelivery() {
 }
 
 async function sendDeliveryFeedback(decision) {
-  if (isReadOnly.value) return
+  if (isReadOnly.value || feedbackSubmitting.value) return
   const projectId = String(route.params.id ?? '')
   if (decision === 'changes-requested' && !deliveryFeedbackText.value.trim()) {
     notice.value = tr('请填写修改意见后再提交。', 'Add a note before requesting changes.', '修正依頼を送信する前に内容を記入してください。')
@@ -108,22 +114,29 @@ async function sendDeliveryFeedback(decision) {
   }
   const token = String(route.query.token ?? '')
   if (token) {
+    const loadId = deliveryLoadId
     feedbackSubmitting.value = true
+    notice.value = ''
     try {
       const shared = await submitSharedDeliveryFeedback(token, decision, deliveryFeedbackText.value)
+      if (loadId !== deliveryLoadId) return
       deliveryFeedback.value = {
         status: shared.status,
         feedback: String(shared.feedback || ''),
         submittedAt: String(shared.submittedAt || ''),
         submissions: Array.isArray(shared.submissions) ? shared.submissions : [],
       }
+      feedbackError.value = ''
+      failedFeedbackDecision.value = ''
       notice.value = decision === 'approved'
         ? tr('已确认成品，感谢你的委托。', 'Delivery approved. Thank you for your commission.', '納品を確認しました。ご依頼ありがとうございます。')
         : tr('修改意见已发送给艺术家。', 'Your change request has been sent to the artist.', '修正依頼をアーティストに送信しました。')
     } catch (error) {
-      notice.value = tr(`反馈未能提交：${error.message}`, `Feedback could not be submitted: ${error.message}`, `フィードバックを送信できませんでした：${error.message}`)
+      if (loadId !== deliveryLoadId) return
+      failedFeedbackDecision.value = decision
+      feedbackError.value = tr(`反馈未能提交：${error.message}`, `Feedback could not be submitted: ${error.message}`, `フィードバックを送信できませんでした：${error.message}`)
     } finally {
-      feedbackSubmitting.value = false
+      if (loadId === deliveryLoadId) feedbackSubmitting.value = false
     }
     return
   }
@@ -367,6 +380,13 @@ function downloadAll() {
         <button class="feedback-approve" data-testid="delivery-feedback-approve" type="button" :disabled="feedbackSubmitting" @click="sendDeliveryFeedback('approved')">{{ tr('确认成品', 'Approve delivery', '作品を確認する') }}</button>
         <button class="feedback-changes" data-testid="delivery-feedback-changes" type="button" :disabled="feedbackSubmitting" @click="sendDeliveryFeedback('changes-requested')">{{ tr('提交修改意见', 'Request changes', '修正を依頼する') }}</button>
       </div>
+      <div v-if="feedbackError" class="delivery-feedback-failure">
+        <p data-testid="delivery-feedback-error" role="alert">{{ feedbackError }}</p>
+        <p>{{ tr('当前选片和文字意见仍保留在此页面。恢复网络后，请手动重试。', 'Your selected artwork and note are still on this page. Reconnect, then retry manually.', '選択した作品とコメントはこのページに保持されています。接続を回復してから手動で再試行してください。') }}</p>
+        <div class="delivery-feedback-actions">
+          <button class="feedback-changes" data-testid="delivery-feedback-retry" type="button" :disabled="feedbackSubmitting" @click="sendDeliveryFeedback(failedFeedbackDecision)">{{ tr('重试提交反馈', 'Retry feedback', 'フィードバックを再送信') }}</button>
+        </div>
+      </div>
       <div v-if="deliveryFeedbackSubmissions.length" class="delivery-feedback-history" data-testid="delivery-feedback-history">
         <p>{{ tr(`共提交 ${deliveryFeedbackSubmissions.length} 次反馈`, `${deliveryFeedbackSubmissions.length} feedback submission(s)`, `フィードバック送信 ${deliveryFeedbackSubmissions.length} 回`) }}</p>
         <ol class="delivery-feedback-submissions">
@@ -450,6 +470,8 @@ function downloadAll() {
 .delivery-feedback-actions button:disabled { opacity: .6; cursor: wait; }
 .feedback-approve { background: var(--c-primary); color: white; }
 .feedback-changes { background: var(--c-bg-soft); color: var(--c-primary-deep); }
+.delivery-feedback-failure { display: grid; gap: .65rem; padding: .9rem; border: 1px solid var(--c-primary); border-radius: 14px; background: var(--c-bg-soft); }
+.delivery-feedback-failure p { margin: 0; color: var(--c-primary-deep); overflow-wrap: anywhere; }
 .delivery-feedback-history { display: grid; gap: .7rem; color: var(--c-muted); font-size: .82rem; }
 .delivery-feedback-history > p { margin: 0; font-weight: 800; }
 .delivery-feedback-submissions { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }

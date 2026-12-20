@@ -332,6 +332,12 @@ npx playwright test e2e/artwork-version-compare.spec.js
 
 共享 API 单次请求最多接收 20 MiB，限制按交付内容的 JSON 编码后大小计算，图片等文件编码后会比原文件更大。编辑页会显示本次内容的估算大小；若超过上限，请移除部分文件后分批交付。
 
+首次运行先在仓库根目录安装依赖；如果已运行未配置 API 的开发服务器，请先按 `Ctrl+C` 停止，再按下面的共享模式启动。
+
+```bash
+npm ci
+```
+
 在仓库根目录打开两个终端。第一个终端启动共享 API，默认监听 `127.0.0.1:4174`，数据写入 `.data/commission-approvals.json`。
 
 ```bash
@@ -341,7 +347,7 @@ node scripts/commission-approvals-api.mjs
 第二个终端将前端 API 地址指向该服务并启动开发应用。
 
 ```bash
-VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
+VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 在前端终端显示的地址打开“委托工作台”，发布交付页并复制客户链接。客户通过可访问该前端和 API 的浏览器打开完整链接，即可浏览和下载所选作品。
@@ -349,6 +355,25 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 供其他设备访问时，启动 API 的命令加上 `APPROVALS_API_HOST=0.0.0.0`，前端命令使用 `VITE_COMMISSION_APPROVALS_API_URL=http://你的服务器地址:4174 npm run dev -- --host 0.0.0.0`。将“你的服务器地址”替换为双方可访问的主机名或 IP，并使用该主机的前端地址打开工作台、发布页面。API 还支持 `APPROVALS_API_PORT`（端口）、`APPROVALS_DATA_FILE`（数据文件路径）和 `APPROVALS_CORS_ORIGIN`（允许访问的前端来源）。静态部署时，在构建命令前设置 `VITE_COMMISSION_APPROVALS_API_URL`，该地址会在构建时写入前端。
 
 共享内容写入 API 数据文件，重启服务后仍可读取。创作者的编辑资料与分享管理信息保存在创建时的浏览器中，请使用原浏览器继续编辑。
+
+### 图片反馈失败后手动重试
+
+此流程只适用于**已有且允许客户反馈的非只读交付链接**，不新增可反馈链接的发布入口或权限。默认发布的只读交付画廊仍只供查看和下载；作品审阅中的本地点位反馈也保持原样。
+
+1. 在上述共享模式下打开已有客户链接，查看图片或大图预览，按需选片并填写文字意见，再提交反馈。
+2. 如果网络中断导致提交失败，页面会显示失败提示和重试操作；已加载的图片、当前选片及文字意见仍留在当前页面。请先不要刷新、关闭或离开页面。
+3. 恢复网络后，手动点击失败提示中的重试按钮，等待提交成功。断网期间和网络恢复后都不会自动或在后台重试。
+
+失败恢复只保留当前页面内的图片上下文与未提交文字，不新增浏览器持久化或云存储；刷新、关闭或离开页面后不能依赖这些未提交内容恢复。成功提交仍使用现有共享 API。
+
+可运行 `npm run smoke:image-feedback-retry` 检查真实 API 下的断网失败、页内内容保留、手动重试及独立客户会话中的正常提交。脚本自行启动临时 API 与前端，不使用已有浏览器数据，也不改变默认只读发布行为。也可直接运行等价的 Node 命令并指定证据目录：
+
+```bash
+node scripts/smoke-image-feedback-retry.mjs --help
+IMAGE_FEEDBACK_RETRY_EVIDENCE_DIR="${TMPDIR:-/tmp}/image-feedback-retry" node scripts/smoke-image-feedback-retry.mjs
+```
+
+证据目录默认是系统临时目录下的 `image-feedback-retry/`（设置 `TMPDIR` 时位于该目录下）。查看 `failed-preserved.png`、`retry-success.png`、`normal-success.png` 和脱敏的 `results.json`，核对失败保留、重试成功及正常提交结果。GitHub Actions 的 `delivery-smokes` 会额外保存 `ci-console.log`，并无论检查成败都尝试上传 `image-feedback-retry-<提交 SHA>` artifact，可在对应运行的 Artifacts 区域下载查看。
 
 ## 制作可打印选图册
 
@@ -378,6 +403,7 @@ npm run smoke:commission-payments -- --help # 查看收款冒烟检查说明
 npm run smoke:artwork-revisions   # 作品修改意见的版本固定行为
 npm run smoke:image-feedback     # 点位批注、回复处理、版本归属与重启后保留
 npm run smoke:image-feedback -- --help
+npm run smoke:image-feedback-retry # 共享交付图片反馈断网保留、手动重试与独立会话正常提交
 npm run smoke:positioned-feedback # 定位修改意见、版本对比和客户画廊
 
 # 检查作品集及项目入口、批量 ZIP 导出、水印和原图保留
@@ -432,6 +458,7 @@ node scripts/smoke-artwork-palettes.mjs
 node scripts/smoke_draft_word_goal.mjs
 node scripts/smoke_draft_version_compare.mjs
 npm run smoke:image-feedback
+npm run smoke:image-feedback-retry
 npm run smoke:delivery-gallery
 npm run smoke:client-proof-gallery
 npm run smoke:gallery-keyboard-browse
