@@ -30,6 +30,7 @@
     "smoke:client-proof-gallery": "node scripts/smoke-client-proof-gallery.mjs",
     "smoke:watermarked-previews": "node scripts/smoke-watermarked-previews.mjs",
     "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",
+    "smoke:keyboard-primary-flow": "node scripts/smoke_keyboard_primary_flow.mjs",
     "smoke:gallery-keyboard-browse": "node scripts/smoke_gallery_keyboard_browse.mjs",
     "smoke:gallery-orientation-filter": "node scripts/smoke_gallery_orientation_filter.mjs",
     "smoke:gallery-favorites": "node scripts/smoke_gallery_favorites.mjs",

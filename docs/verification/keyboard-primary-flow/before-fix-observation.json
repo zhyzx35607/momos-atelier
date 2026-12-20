@@ -1,0 +1,149 @@
+{
+  "measuredAt": "2026-12-20T16:12:21.548Z",
+  "browser": "Playwright Chromium",
+  "path": "首页以 Tab 定位委托并 Enter 进入 /commission；Shift+Tab 仅用于继续记录首页后续两项后返回委托链接",
+  "homepageTabs": [
+    {
+      "tag": "a",
+      "text": "跳到正文",
+      "ariaLabel": null,
+      "href": "#main-content",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "饿饿的画室",
+      "ariaLabel": "回到首页",
+      "href": "#/",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "首页",
+      "ariaLabel": null,
+      "href": "#/",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "作品集",
+      "ariaLabel": null,
+      "href": "#/works",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "收藏夹",
+      "ariaLabel": null,
+      "href": "#/favorites",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "调色盘",
+      "ariaLabel": null,
+      "href": "#/artwork-palettes",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "手帐",
+      "ariaLabel": null,
+      "href": "#/blog",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "委托",
+      "ariaLabel": null,
+      "href": "#/commission",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "画板",
+      "ariaLabel": null,
+      "href": "#/sketchbook",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "作品审阅",
+      "ariaLabel": null,
+      "href": "#/artwork-review",
+      "id": null
+    }
+  ],
+  "returnedToCommissionFocus": {
+    "tag": "a",
+    "text": "委托",
+    "ariaLabel": null,
+    "href": "#/commission",
+    "id": null
+  },
+  "focusAfterRoute": {
+    "tag": "a",
+    "text": "委托",
+    "ariaLabel": null,
+    "href": "#/commission",
+    "id": null
+  },
+  "tabsUntilFirstFormOperation": [
+    {
+      "tag": "a",
+      "text": "画板",
+      "ariaLabel": null,
+      "href": "#/sketchbook",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "作品审阅",
+      "ariaLabel": null,
+      "href": "#/artwork-review",
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "关于",
+      "ariaLabel": null,
+      "href": "#/about",
+      "id": null
+    },
+    {
+      "tag": "select",
+      "text": "简体中文 English 日本語",
+      "ariaLabel": "语言",
+      "href": null,
+      "id": null
+    },
+    {
+      "tag": "button",
+      "text": "⌕",
+      "ariaLabel": "快速搜索",
+      "href": null,
+      "id": null
+    },
+    {
+      "tag": "button",
+      "text": "",
+      "ariaLabel": "切换到梦境夜模式",
+      "href": null,
+      "id": null
+    },
+    {
+      "tag": "a",
+      "text": "画室工作台 · 委托收件箱 →",
+      "ariaLabel": null,
+      "href": "#/commission-inbox",
+      "id": null
+    },
+    {
+      "tag": "input",
+      "text": "",
+      "ariaLabel": null,
+      "href": null,
+      "id": null
+    }
+  ]
+}
