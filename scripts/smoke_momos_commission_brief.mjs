@@ -14,10 +14,12 @@ const evidenceDirectory = path.resolve(
   process.env.COMMISSION_BRIEF_COPY_EVIDENCE_DIR || path.join(root, 'docs/verification/commission-brief-copy'),
 )
 const initialScreenshotPath = path.join(evidenceDirectory, 'commission-brief-preview-initial.png')
+const copiedScreenshotPath = path.join(evidenceDirectory, 'commission-brief-copy-success.png')
 const refreshedScreenshotPath = path.join(evidenceDirectory, 'commission-brief-preview-refreshed.png')
 const restoredScreenshotPath = path.join(evidenceDirectory, 'commission-brief-preview-restored.png')
 const canceledScreenshotPath = path.join(evidenceDirectory, 'commission-brief-preview-canceled.png')
 const clipboardResultPath = path.join(evidenceDirectory, 'clipboard-result.txt')
+const initialClipboardResultPath = path.join(evidenceDirectory, 'clipboard-initial-result.txt')
 const initialEntry = {
   artworkType: 'scene',
   size: 'small',
@@ -40,7 +42,7 @@ const contactDetails = {
 }
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.log('用法：node scripts/smoke_commission_brief_copy.mjs\n使用已安装的 Chromium 启动应用，验证委托需求单预览、复制、草稿恢复和取消预览。可通过 COMMISSION_BRIEF_COPY_EVIDENCE_DIR 指定证据目录。')
+  console.log('用法：node scripts/smoke_momos_commission_brief.mjs\n使用已安装的 Chromium 启动应用，验证委托需求单预览、复制、草稿恢复和取消预览。可通过 COMMISSION_BRIEF_COPY_EVIDENCE_DIR 指定证据目录。')
   process.exit(0)
 }
 
@@ -174,12 +176,22 @@ try {
   assert.ok(!initialPreview.includes('暂无') && !initialPreview.includes('未填写'), 'The initial preview does not invent answers for blank fields')
   assert.ok(!initialPreview.includes(contactDetails.clientName), 'The initial preview excludes the client name')
   assert.ok(!initialPreview.includes(contactDetails.email), 'The initial preview excludes the email address')
+  assert.ok(!initialPreview.includes('预算'), 'The initial preview does not invent a budget field')
+  const fieldsBeforeInitialCopy = await formSnapshot(page)
+  const storageBeforeInitialCopy = await localStorageSnapshot(page)
   await page.screenshot({ path: initialScreenshotPath, fullPage: true })
 
-  await previewButton.click()
-  await expect(preview).toHaveCount(0)
+  await page.getByTestId('copy-brief-preview').click()
+  const copyStatus = page.getByTestId('commission-copy-status')
+  await expect(copyStatus).toHaveText('需求单已复制。')
+  const initialClipboardText = await page.evaluate(() => navigator.clipboard.readText())
+  assert.equal(initialClipboardText, initialPreview, 'The first clipboard copy exactly matches the first preview')
+  assert.deepEqual(await formSnapshot(page), fieldsBeforeInitialCopy, 'Copying the first preview does not change the form')
+  assert.deepEqual(await localStorageSnapshot(page), storageBeforeInitialCopy, 'Copying the first preview does not change browser storage')
+  await writeFile(initialClipboardResultPath, initialClipboardText, 'utf8')
+  await page.screenshot({ path: copiedScreenshotPath, fullPage: true })
+
   await fillEntry(page, editedEntry)
-  await previewButton.click()
   await expect(preview).toBeVisible()
   const refreshedPreview = await preview.inputValue()
   assert.ok(refreshedPreview.includes(editedEntry.idea), 'The refreshed preview includes the edited idea')
@@ -191,13 +203,23 @@ try {
   }
   assert.ok(!refreshedPreview.includes(contactDetails.clientName), 'The refreshed preview excludes the client name')
   assert.ok(!refreshedPreview.includes(contactDetails.email), 'The refreshed preview excludes the email address')
+  assert.ok(!refreshedPreview.includes('预算'), 'The refreshed preview does not invent a budget field')
+  await expect(copyStatus).toHaveCount(0)
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), initialClipboardText, 'Editing the open preview does not replace the clipboard before another copy')
+  const fieldsBeforeRefreshedCopy = await formSnapshot(page)
+  const storageBeforeRefreshedCopy = await localStorageSnapshot(page)
   await page.screenshot({ path: refreshedScreenshotPath, fullPage: true })
 
   await page.getByTestId('copy-brief-preview').click()
-  await expect(page.getByTestId('commission-copy-status')).toBeVisible()
+  await expect(copyStatus).toHaveText('需求单已复制。')
   const clipboardText = await page.evaluate(() => navigator.clipboard.readText())
-  assert.equal(clipboardText, await preview.inputValue(), 'Clipboard text exactly matches the displayed preview')
+  assert.equal(clipboardText, refreshedPreview, 'The second clipboard copy exactly matches the refreshed preview')
+  assert.notEqual(clipboardText, initialClipboardText, 'The second clipboard copy replaces the first text')
+  assert.deepEqual(await formSnapshot(page), fieldsBeforeRefreshedCopy, 'Copying the refreshed preview does not change the form')
+  assert.deepEqual(await localStorageSnapshot(page), storageBeforeRefreshedCopy, 'Copying the refreshed preview does not change browser storage')
+  assert.equal(await page.getByTestId('commission-submit-status').count(), 0, 'Copying does not submit the commission')
   await writeFile(clipboardResultPath, clipboardText, 'utf8')
+  await page.screenshot({ path: copiedScreenshotPath, fullPage: true })
 
   await context.clearPermissions()
   await context.grantPermissions(['clipboard-read'], { origin: new URL(appUrl).origin })
@@ -259,7 +281,7 @@ try {
 
   assert.deepEqual(browserErrors, [], `The browser has no console errors, uncaught page errors, or HTTP 5xx responses: ${browserErrors.join('; ')}`)
   await context.close()
-  console.log(`委托需求单冒烟检查通过：已预览并修改后重预览、核对剪贴板文本、保存并恢复草稿，且取消预览未改动表单或本地存储。证据目录：${evidenceDirectory}`)
+  console.log(`委托需求单真实浏览器检查通过：初稿与修改稿均已复制并核对实际剪贴板；修改时预览即时更新且旧成功提示消失；复制未修改表单或本地存储、未提交；草稿已重新打开恢复，取消预览未更改数据。`)
 } finally {
   await browser?.close()
   await stopServer(serverProcess)

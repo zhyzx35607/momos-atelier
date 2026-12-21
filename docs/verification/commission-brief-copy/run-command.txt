@@ -1,0 +1,1 @@
+node scripts/smoke_momos_commission_brief.mjs

@@ -107,6 +107,9 @@ const briefPreviewRows = computed(() => briefPreview.value.split('\n').reduce((r
 const previewVisible = ref(false)
 const previewTextarea = ref(null)
 const briefCopyMessage = ref('')
+watch(briefPreview, () => {
+  briefCopyMessage.value = ''
+})
 
 function cancelBriefPreview() {
   previewVisible.value = false
