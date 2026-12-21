@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "evidenceDirectory": "/data/factory-workspaces/auto-20261222-momos-commission-draft-transfer/docs/verification/commission-draft-transfer",
+  "steps": [
+    "vite-ready",
+    "exported-and-whitelisted",
+    "invalid-file-preserved",
+    "cancel-import-preserved",
+    "isolated-context-imported",
+    "edited-and-refreshed",
+    "summary-copied"
+  ],
+  "message": "委托草稿文件迁移真实浏览器检查通过。"
+}
