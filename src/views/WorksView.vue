@@ -7,6 +7,7 @@ import WorkLightbox from '../components/WorkLightbox.vue'
 import WatermarkedPreviewDialog from '../features/watermarked-previews/WatermarkedPreviewDialog.vue'
 import { createArtworkPortfolioHtml } from '../features/artwork-portfolio/portfolioHtml.js'
 import { createSelectedArtworkZip } from '../features/selected-artworks/zip.js'
+import { resolveWorkReference } from '../features/commission-builder/workReference.js'
 import { createWorkCopy, getEditableWork, loadOriginalWorks, loadWorkCopies, restoreWorkBackup, serializeWorkBackup } from '../features/work-duplication/api.js'
 import { workCategories, localizedWork } from '../data/works.js'
 import { filterWorks, workOrientations } from '../lib/gallery.js'
@@ -51,6 +52,7 @@ const locale = computed(() => activeLocale.value)
 const allWorks = computed(() => [...originalWorks.value, ...workCopies.value, ...localWorks.value])
 const filtered = computed(() => filterWorks(allWorks.value, active.value, orientation.value))
 const selected = computed(() => allWorks.value.find((work) => work.id === selectedId.value) ?? null)
+const selectedReference = computed(() => resolveWorkReference(selected.value?.id))
 const comparisonWorks = computed(() => comparisonIds.value
   .map((id) => allWorks.value.find((work) => work.id === id))
   .filter(Boolean))
@@ -82,6 +84,17 @@ async function copyWork(work) {
 }
 function editWork(work) {
   router.push({ name: 'work-editor', params: { id: work.id } })
+}
+function commissionWork(work) {
+  const reference = resolveWorkReference(work.id)
+  if (!reference) return
+  const returnToken = Array.isArray(route.query.commissionReturn)
+    ? route.query.commissionReturn[0]
+    : route.query.commissionReturn
+  router.push({
+    name: 'commission',
+    query: { work: reference.id, ...(returnToken ? { return: returnToken } : {}) },
+  })
 }
 function downloadWorkBackup(work) {
   workBackupSuccess.value = ''
@@ -552,6 +565,7 @@ onBeforeUnmount(() => {
       :can-edit="!selected.imageUrl"
       :can-backup="!selected.imageUrl"
       :can-offline-export="!selected.imageUrl"
+      :can-commission="!!selectedReference"
       :copy-busy="copyingWorkId !== null"
       :copy-error="workCopyError"
       :backup-feedback="workBackupId === selected.id ? workBackupSuccess : ''"
@@ -566,6 +580,7 @@ onBeforeUnmount(() => {
       @edit="editWork(selected)"
       @backup="downloadWorkBackup(selected)"
       @offline-export="downloadWorkOfflinePage(selected, $event)"
+      @commission="commissionWork(selected)"
     />
     <WatermarkedPreviewDialog v-if="previewDialogOpen" :items="previewSelection" @close="previewDialogOpen = false" />
   </div>

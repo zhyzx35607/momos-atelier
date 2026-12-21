@@ -664,6 +664,14 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
+        <div v-if="brief.workReference" class="brief-work-reference" data-testid="commission-inbox-work-reference">
+          <strong>{{ tr('参考作品', 'Artwork reference', '参考作品') }}</strong>
+          <a :href="brief.workReference.url" target="_blank" rel="noopener noreferrer" data-testid="commission-inbox-work-reference-link">
+            <span>{{ brief.workReference.title }} ↗</span>
+            <small>{{ brief.workReference.url }}</small>
+          </a>
+        </div>
+
         <ul v-if="brief.references?.length" class="brief-references" :aria-label="tr('参考链接', 'Reference links', '参考リンク')">
           <li v-for="(reference, index) in brief.references" :key="`${reference}-${index}`">
             <a :href="reference" target="_blank" rel="noopener noreferrer">{{ tr('参考链接', 'Reference', '参考') }} {{ index + 1 }} ↗</a>
@@ -934,6 +942,10 @@ onBeforeUnmount(() => {
 .delivery-date-editor label { flex: 1 1 100%; color: var(--c-muted); font-size: .78rem; font-weight: 800; }
 .delivery-date-editor input { min-height: 42px; padding: .5rem .7rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-card); color: var(--c-text); font: inherit; }
 .delivery-date-save { min-height: 42px; padding: .5rem .85rem; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-primary-soft); color: var(--c-primary-deep); font: inherit; font-weight: 900; cursor: pointer; }
+.brief-work-reference { display: grid; gap: .35rem; margin-top: .8rem; padding: .75rem .85rem; border-radius: 14px; background: var(--c-secondary-soft); overflow-wrap: anywhere; }
+.brief-work-reference > strong { color: var(--c-muted); font-size: .75rem; }
+.brief-work-reference a { display: grid; gap: .2rem; color: var(--c-text); font-size: .85rem; font-weight: 800; }
+.brief-work-reference small { color: var(--c-muted); font-size: .75rem; font-weight: 500; }
 .brief-references { display: flex; flex-wrap: wrap; list-style: none; gap: .5rem; margin-top: .8rem; }
 .brief-references a { display: inline-flex; padding: .25rem .65rem; border-radius: 999px; background: var(--c-secondary-soft); color: var(--c-text); font-size: .8rem; font-weight: 800; }
 .brief-bottomline { align-items: end; margin-top: 1rem; }

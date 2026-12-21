@@ -18,6 +18,7 @@ const props = defineProps({
   canEdit: { type: Boolean, default: false },
   canBackup: { type: Boolean, default: false },
   canOfflineExport: { type: Boolean, default: false },
+  canCommission: { type: Boolean, default: false },
   copyBusy: { type: Boolean, default: false },
   copyError: { type: String, default: '' },
   backupFeedback: { type: String, default: '' },
@@ -26,7 +27,7 @@ const props = defineProps({
   offlineError: { type: String, default: '' },
   collection: { type: Array, default: () => works },
 })
-const emit = defineEmits(['close', 'select', 'previous', 'next', 'copy', 'edit', 'backup', 'offline-export'])
+const emit = defineEmits(['close', 'select', 'previous', 'next', 'copy', 'edit', 'backup', 'offline-export', 'commission'])
 const dialog = ref(null)
 const art = ref(null)
 const viewport = ref(null)
@@ -205,6 +206,9 @@ function exportOfflineWork() {
 
         <div class="lightbox-details">
           <p>{{ workText.desc }}</p>
+          <button v-if="canCommission" class="btn-pill work-commission-button" type="button" data-testid="work-reference-commission" @click="emit('commission')">
+            {{ tr('以此作品为参考', 'Use this artwork as a reference', 'この作品を参考に依頼する') }}
+          </button>
           <div v-if="canCopy || canEdit || canBackup || canOfflineExport || work.imageUrl" class="work-copy-actions">
             <p v-if="canCopy || canEdit">{{ tr('创建独立副本，自由修改而不影响原作。', 'Make an independent copy to edit without changing the original.', '独立したコピーを作成して、元の作品を変えずに編集できます。') }}</p>
             <p id="work-detail-backup-hint" data-testid="work-backup-notice">{{ tr('JSON 备份只包含当前单件作品已保存的数据，不含未保存草稿、账号和应用配置。外部图片不会打包，临时图片无法备份。', 'A JSON backup contains only one artwork’s saved data, not unsaved drafts, accounts, or app settings. External images are not bundled, and temporary images cannot be backed up.', 'JSON バックアップには1件の作品の保存済みデータのみ含まれます。未保存の下書き、アカウント、アプリ設定は含まれません。外部画像は同梱されず、一時画像はバックアップできません。') }}</p>
@@ -315,6 +319,7 @@ function exportOfflineWork() {
 .lightbox-details dl { padding: 13px 0; }
 .lightbox-details dt, .lightbox-details h3 { font-weight: bold; }
 .lightbox-details dd { margin: 0; }
+.work-commission-button { margin-top: 16px; }
 .work-copy-actions { margin: 16px 0; padding: 14px; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-bg-soft); }
 .work-copy-actions p { margin: 0 0 10px; font-size: .86rem; }
 .work-copy-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
