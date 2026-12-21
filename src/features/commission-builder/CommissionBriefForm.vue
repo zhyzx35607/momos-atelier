@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { locale, tr } from '../../i18n.js'
 import { defaultPricing, estimateCommission } from './pricing.js'
 
@@ -33,10 +33,85 @@ const activeBrief = computed(() => ({
   references: references.value,
   estimate: activeEstimate.value,
 }))
+const briefOptionLabels = {
+  artworkTypes: {
+    portrait: ['Portrait', '人像'],
+    character: ['Character illustration', '角色插画'],
+    scene: ['Full scene', '完整场景'],
+  },
+  sizes: {
+    small: ['Small', '小尺寸'],
+    medium: ['Medium', '中尺寸'],
+    large: ['Large', '大尺寸'],
+  },
+  usages: {
+    personal: ['Personal use', '个人用途'],
+    commercial: ['Commercial use', '商业用途'],
+  },
+  deadlines: {
+    standard: ['Flexible schedule', '时间灵活'],
+    rush: ['Rush', '加急'],
+  },
+}
+const briefPreview = computed(() => {
+  const lines = ['委托需求简报']
+  const addField = (label, value) => {
+    const content = String(value ?? '')
+    if (content.trim()) lines.push(`${label}：${content}`)
+  }
+  const selectedLabel = (field, options, id) => {
+    const option = options.find((item) => item.id === id)
+    if (!option) return ''
+    const [defaultLabel, chineseLabel] = briefOptionLabels[field]?.[id] ?? []
+    return option.label === defaultLabel ? chineseLabel : option.label.trim()
+  }
 
-function money(amount, currency = activeEstimate.value.currency) {
+  addField('画作类型', selectedLabel('artworkTypes', props.pricing.artworkTypes, form.artworkType))
+  addField('画布尺寸', selectedLabel('sizes', props.pricing.sizes, form.size))
+  addField('使用方式', selectedLabel('usages', props.pricing.usages, form.usage))
+  addField('期望交付时间', selectedLabel('deadlines', props.pricing.deadlines, form.deadline))
+
+  const idea = String(form.idea)
+  if (idea.trim()) lines.push('', `创意说明：\n${idea}`)
+
+  if (references.value.length) lines.push('', `参考链接：\n${references.value.join('\n')}`)
+
+  addField(
+    '参考估价（非正式报价）',
+    money(activeEstimate.value.total, activeEstimate.value.currency, 'zh-CN'),
+  )
+  return lines.join('\n')
+})
+const briefPreviewRows = computed(() => briefPreview.value.split('\n').reduce((rows, line) => {
+  return rows + Math.max(1, Math.ceil(Array.from(line).length / 22))
+}, 0))
+const previewVisible = ref(false)
+const previewTextarea = ref(null)
+const briefCopyMessage = ref('')
+
+function cancelBriefPreview() {
+  previewVisible.value = false
+  briefCopyMessage.value = ''
+}
+
+async function copyBriefPreview() {
+  briefCopyMessage.value = ''
   try {
-    return new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(amount)
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+    await navigator.clipboard.writeText(briefPreview.value)
+    briefCopyMessage.value = '需求单已复制。'
+  } catch {
+    previewVisible.value = true
+    briefCopyMessage.value = '无法自动复制，文本已选中；请按 Ctrl+C（Mac 按 ⌘C）。'
+    await nextTick()
+    previewTextarea.value?.focus()
+    previewTextarea.value?.select()
+  }
+}
+
+function money(amount, currency = activeEstimate.value.currency, formatLocale = locale.value) {
+  try {
+    return new Intl.NumberFormat(formatLocale, { style: 'currency', currency }).format(amount)
   } catch {
     return `${currency} ${amount}`
   }
@@ -319,6 +394,31 @@ function submitBrief() {
         <button type="button" class="download-button" data-testid="download-brief" @click="downloadBrief">
           <span aria-hidden="true">↓</span> {{ tr('下载需求简报 .md', 'Download brief .md', 'ブリーフをダウンロード .md') }}
         </button>
+        <button type="button" class="download-button brief-preview-toggle" data-testid="preview-commission-brief" :aria-expanded="previewVisible" @click="previewVisible = !previewVisible">
+          {{ previewVisible ? '收起需求单预览' : '预览需求单' }}
+        </button>
+        <section v-if="previewVisible" class="brief-preview" aria-labelledby="brief-preview-heading">
+          <div class="brief-preview-heading">
+            <h3 id="brief-preview-heading">需求单预览</h3>
+            <p>仅包含作品需求与参考估价，不含联系方式。</p>
+          </div>
+          <textarea
+            ref="previewTextarea"
+            class="brief-preview-text"
+            data-testid="commission-brief-preview"
+            aria-label="委托需求简报预览"
+            :value="briefPreview"
+            readonly
+            :rows="Math.max(12, briefPreviewRows)"
+          ></textarea>
+          <button type="button" class="download-button brief-copy-button" data-testid="copy-brief-preview" @click="copyBriefPreview">
+            复制需求单
+          </button>
+          <p v-if="briefCopyMessage" class="draft-status" data-testid="commission-copy-status" role="status">{{ briefCopyMessage }}</p>
+          <button type="button" class="draft-button brief-preview-cancel" data-testid="cancel-commission-preview" @click="cancelBriefPreview">
+            取消预览
+          </button>
+        </section>
         <div class="commission-draft-controls">
           <p class="draft-scope-copy">{{ tr('草稿只保存在此设备的这个浏览器中，不会同步；称呼、邮箱等联系方式不会保存。附件不会随草稿保存，恢复后需重新选择（当前表单仅支持参考链接）。公共设备使用后请清除草稿。', 'Drafts stay only in this browser on this device and are not synced. Names and email addresses are not saved. Attachments are not saved and must be selected again after resuming (this form currently accepts reference links only). Clear the draft after using a public device.', '下書きはこのデバイスのこのブラウザー内だけに保存され、同期されません。名前やメールアドレスなどの連絡先は保存されません。添付ファイルは保存されないため、復元後に選び直してください（現在のフォームは参考リンクのみ対応）。共有端末では使用後に下書きを削除してください。') }}</p>
           <div class="draft-actions">
@@ -391,8 +491,14 @@ function submitBrief() {
 .estimate-note span { color: var(--c-primary-deep); font-size: 1.15rem; }
 .submit-button { display: flex; width: 100%; justify-content: center; margin-top: .3rem; }
 .submit-button:disabled { opacity: .72; cursor: default; transform: none; }
-.download-button { display: flex; justify-content: center; align-items: center; gap: .5rem; width: 100%; padding: .8rem .5rem; margin-top: .8rem; border-radius: 12px; color: var(--c-primary-deep); background: var(--c-primary-soft); font-weight: 800; }
+.download-button { display: flex; justify-content: center; align-items: center; gap: .5rem; width: 100%; padding: .8rem .5rem; margin-top: .8rem; border-radius: 12px; color: var(--c-primary-deep); background: var(--c-primary-soft); font-weight: 800; cursor: pointer; }
 .download-button:hover { filter: brightness(.97); }
+.brief-preview { display: grid; gap: .5rem; margin-top: .95rem; padding-top: .95rem; border-top: 1px solid var(--c-line); }
+.brief-preview-heading h3 { margin: 0; font-size: 1rem; }
+.brief-preview-heading p { margin: .2rem 0 0; color: var(--c-muted); font-size: .78rem; line-height: 1.45; }
+.brief-preview-text { width: 100%; min-height: 12rem; padding: .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg); color: var(--c-text); font: inherit; font-size: .82rem; line-height: 1.5; resize: vertical; }
+.brief-preview-text:focus { border-color: var(--c-primary); outline: 2px solid color-mix(in srgb, var(--c-primary) 30%, transparent); }
+.brief-copy-button { margin-top: 0; cursor: pointer; }
 .commission-draft-controls { display: grid; gap: .55rem; margin-top: .85rem; padding-top: .9rem; border-top: 1px solid var(--c-line); }
 .draft-scope-copy, .draft-status { margin: 0; color: var(--c-muted); font-size: .78rem; line-height: 1.5; }
 .draft-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

@@ -70,6 +70,19 @@ jobs:
         with:
           name: commission-draft-resume-${{ github.sha }}
           path: ${{ runner.temp }}/commission-draft-resume/
+      - name: 验证委托需求单预览与复制
+        env:
+          COMMISSION_BRIEF_COPY_EVIDENCE_DIR: ${{ runner.temp }}/commission-brief-copy
+        run: |
+          set -o pipefail
+          mkdir -p "$COMMISSION_BRIEF_COPY_EVIDENCE_DIR"
+          npm run smoke:commission-brief-copy 2>&1 | tee "$COMMISSION_BRIEF_COPY_EVIDENCE_DIR/ci-console.log"
+      - name: 上传委托需求单预览与复制证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: commission-brief-copy-${{ github.sha }}
+          path: ${{ runner.temp }}/commission-brief-copy/
       - run: npm run smoke:commission-invoices
       - name: 验证键盘委托主流程
         env:
