@@ -12,6 +12,7 @@
 - **单件离线网页与批量 HTML 作品集**：可从作品详情下载该作品的独立 HTML，也可在作品集中选择多件作品批量导出；HTML 内嵌作品图片并保留标题和已有说明，下载后可离线打开或分享，无需启动画室或安装额外软件。
 - **作品集原图批量下载**：在作品集勾选多张作品的“原图”复选框，即可下载包含原始 SVG 的 ZIP；压缩包中的文件名保留作品辨识信息。未选作品或原图不可读取时，页面会反馈相应原因。
 - **可打印选图册**：从作品列表或委托项目挑选多张作品，拖动调整次序，为每张作品填写标题与备注。可选每页四张或九张、完整显示或裁切铺满；项目名和可选署名会一起打印。预览后可用浏览器打印或另存为 PDF，原作品文件保持不变。
+- **作品转委托**：从作品详情点击“以此作品为参考”，进入现有委托表单；表单展示作品名称和返回详情的链接，并支持修改或移除参考。已有表单内容或本地草稿时，需明确选择是否采用新参考，其他需求内容保持不变；所选作品会随简报预览、实际复制、Markdown 下载、提交和本地草稿一起保留。
 - **委托需求简报与收集**：客户可填写委托类型、尺寸、用途、期望时间、创意说明和联系方式，实时查看参考估价，预览并复制简报后发送给画师，也可下载 Markdown 简报；空白字段不会写入简报。客户还可手动保存一份仅限当前浏览器的本地草稿，恢复后不会自动提交。创作者可按委托类型配置客户问题，为具体委托生成可分享的填写页面；客户提交后，回答会显示在项目详情中，创作者可保存仅供内部查看的备注。
 - **分项报价单**：从委托详情打开报价编辑器，为基础费用和附加项目分别填写名称、数量与单价，设置折扣、定金和备注，并即时查看小计、总额与尾款。草稿保存在本机；生成的报价版本可预览、打印或另存为 PDF。客户通过方案确认页面确认后，委托卡片会持续显示已确认金额；后续修改并生成新版本不会覆盖原报价。
 - **方案分享与客户确认**：在委托工作台为项目选定方案和报价版本，生成客户查看链接。客户可查看对应版本并确认或提交修改意见；工作台会记录处理状态、确认时间和意见。
@@ -29,35 +30,50 @@
 
 ## 安装与一键运行
 
-需要 Node.js 22 和 npm。在仓库根目录运行下面这一条命令即可安装依赖并启动开发服务器，这是在当前浏览器本机体验完整界面的最短路径：
+需要 Node.js **22.22.2 或更新的 22.x 版本**和 npm，与持续集成使用的 Node.js 22 主版本一致；当前锁定的 jsdom 依赖要求至少使用该补丁版本。项目使用 `package-lock.json` 锁定依赖，请在仓库根目录运行下面这一条命令，按锁文件安装并启动开发服务器：
 
 ```bash
 npm ci && npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-打开 `http://127.0.0.1:5173/momos-atelier/` 即可使用；按 `Ctrl+C` 停止。本地默认存储的数据和客户链接仅在创建它们的浏览器中可用；要跨设备分享校稿或交付等客户页面，请另外启动共享 API 并配置可从双方设备访问的地址，具体见对应功能说明。常用检查命令如下：
+打开 `http://127.0.0.1:5173/momos-atelier/` 即可使用；按 `Ctrl+C` 停止。本地默认存储的数据和客户链接仅在创建它们的浏览器中可用；要跨设备分享校稿或交付等客户页面，请另外启动共享 API 并配置可从双方设备访问的地址，具体见对应功能说明。需要重新安装干净的依赖时，单独运行 `npm ci` 即可。
+
+## 类型检查、功能测试与生产预览
+
+安装依赖后，可分别运行以下检查；命令均定义在 `package.json` 中：
 
 ```bash
-npm run lint       # ESLint
+npm run lint       # ESLint 代码检查
 npm run typecheck  # Vue / TypeScript 类型检查
-npm test           # Vitest
-npm run build      # 生产构建
+npm test           # Vitest 单元测试
+npm run build      # 生产构建，产物写入 dist/
 ```
 
-需要单独重建干净的依赖安装时，可在仓库根目录运行 `npm ci`。运行浏览器端到端检查前，先安装 Playwright 使用的 Chromium：
+运行真实浏览器功能测试前，先安装 Playwright 使用的 Chromium：
 
 ```bash
 npx playwright install --with-deps chromium
 npm run test:e2e
 ```
 
-Linux 浏览器依赖安装可能需要 `sudo` 权限。端口占用、数据保护、Pages 红灯排查，以及从真实委托详情进入校稿画廊的脱敏截图与复制即跑验证，见[持续集成诊断与校稿恢复手册](docs/ci-proof-gallery-recovery.md)。
+Playwright 会自动启动独立的 Vite 服务，默认使用端口 `4190`，并分别以桌面 Chromium 和手机视口 Chromium 运行 `e2e/` 中的测试，不需要另行启动开发服务器。端口被占用时，可通过 `PLAYWRIGHT_TEST_PORT` 指定其他端口。Linux 浏览器依赖安装可能需要 `sudo` 权限。
+
+要查看生产构建，而不是开发服务器，可运行：
+
+```bash
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+打开 `http://127.0.0.1:4173/momos-atelier/`，按 `Ctrl+C` 停止预览。预览命令用于本机核对 `dist/`，正式部署方式见“静态站点部署”。开发和生产预览地址都需保留 `/momos-atelier/` 前缀。
+
+端口占用、数据保护、Pages 构建失败排查，以及从委托详情进入校稿画廊的脱敏截图与验证命令，见[持续集成诊断与校稿恢复手册](docs/ci-proof-gallery-recovery.md)。
 
 ## 键盘进入作品
 
 预期键盘路径：首次按 `Tab` 聚焦“跳到正文”，按 `Enter` 将焦点移至正文且不改变当前路由；再按 `Tab` 聚焦首页“直接看作品”。
 
-2026 年 12 月 20 日使用 Chromium、桌面视口 `1440 × 1000` 实测首页 Tab 顺序为：“跳到正文” → Logo → 首页 → 作品集 → 收藏夹 → 调色盘 → 手帐 → 委托。选择“委托”并按 `Enter` 后，页面路由切换完成会将焦点移至 `main#main-content`；之后按两次 `Tab` 依次到“画室工作台 · 委托收件箱”和“画作类型”。上一轮的阻断是路由切换后焦点仍在导航，需要额外按 8 次 `Tab` 才能到第一个单选项；现在无需逐个越过画板、作品审阅、关于、语言、搜索、主题和收件箱导航控件。
+2026 年 12 月 20 日使用 Chromium、桌面视口 `1440 × 1000` 实测首页 Tab 顺序为：“跳到正文” → Logo → 首页 → 作品集 → 收藏夹 → 调色盘 → 手帐 → 委托。选择“委托”并按 `Enter` 后，页面路由切换完成会将焦点移至 `main#main-content`；之后按两次 `Tab` 依次到“画室工作台 · 委托收件箱”和“画作类型”，无需逐个越过后续导航控件。
 
 从“画作类型”开始继续按 `Tab`，实际顺序为：画作类型 → 画布尺寸 → 使用方式 → 期望交付时间 → 创意说明 → 参考链接 → 称呼 → 邮箱 → 提交委托需求。单选项用方向键切换，三个下拉项用方向键选择，之后用 `Enter` 提交；实测在本地委托收件箱新增 1 条 `new` 状态记录，估价为 `2860`。验证命令为 `npm run smoke:keyboard-primary-flow`，脚本仅用 Chromium 键盘推进导航及表单，并检查路由焦点、Tab 顺序、保存记录和估价。脱敏 JSON 与关键焦点截图保存在 `docs/verification/keyboard-primary-flow-round-2/`；证据保留合成数据已核验的标记，不含合成称呼或邮箱。
 
@@ -94,7 +110,7 @@ node scripts/smoke_gallery_orientation_filter.mjs
 
 可运行 `npm run smoke:work-copy`（或 `node scripts/smoke-work-copy.mjs`），通过独立 Chromium 浏览器上下文从首页进入作品集，验证复制非默认 SVG 场景、编辑标题／描述／调色板、保存后关闭重开及刷新持久化，同时确认原作保持不变，并检查控制台、页面异常和 HTTP 5xx 响应。脚本会自动启动和清理本地 Vite 服务，不使用现有浏览器的本地数据。
 
-完整实现差异、既有测试完整性核对及本轮实际执行日志见[作品复制第二轮审查证据](docs/work-copy-round-2-review.md)。
+实现差异、既有测试核对及执行日志见[作品复制审查记录](docs/work-copy-round-2-review.md)。
 
 ## 编辑原作与恢复未保存的作品修改
 
@@ -194,14 +210,28 @@ npm ci && node scripts/smoke-draft-recovery.mjs
 3. 输入正文时，编辑区下方和实时预览都会即时显示当前字数；设置目标后，实时预览还会显示目标进度和进度条，方便对照目标调整内容。
 4. 点击“保存手帐”后，正文和目标会一起保存在当前浏览器中。之后在同一浏览器重新打开这篇手帐时，会读取上次保存的正文和目标并重新计算进度；未保存的修改可按“恢复未保存的手帐草稿”一节恢复，不会自动同步到其他浏览器或设备。
 
+## 以作品为参考发起委托
+
+1. 进入“作品集”，打开想参考的作品详情，再点击“以此作品为参考”。应用会带着该作品的 ID 进入现有委托页面，路由为 `/commission?work=作品ID`，无需另建一份委托表单。
+2. 表单中的参考作品区域会显示具体作品名称，点击名称可返回这件作品的详情。可以修改所选作品，也可以移除参考；移除不会删除作品，也不会清空委托需求。
+3. 已经填写过表单或保存过本地草稿时，页面会先要求明确选择是否采用新参考，选择前不会改写已保存草稿。确认采用时，若有草稿，会先载入草稿中的其他需求字段，再只替换参考作品；若只有当前填写内容，则保留当前其他字段和联系方式，只替换参考作品。选择保留或取消时，当前参考不变，已保存草稿也不变。
+4. 继续填写需求后，点击“预览需求单”检查作品名称与链接。“复制需求单”复制的实际文本、下载的 Markdown 简报以及提交到委托收件箱的记录都会包含该参考，便于画师回看原作。作品参考不会把作品图片当作附件上传，也不会替代需要自行填写的创意说明。
+5. 在同一标签页从作品详情和委托表单之间往返时，当前填写内容（包括联系方式）会暂存在内存中；刷新或关闭标签页后，这些未保存内容会丢失，再次进入表单时需明确选择恢复已保存的本地草稿。草稿 v1 保存参考作品 ID 和其他需求字段，不保存作品名称、链接、图片或联系方式；恢复不会自动提交。草稿只保存在当前浏览器，若参考的是本机作品副本，其他浏览器或设备不会因此获得该副本。
+
+作品转委托的专项浏览器检查命令如下（也可直接运行 `node scripts/smoke_work_to_commission.mjs`）。默认验收记录、截图与剪贴板文本保存在 `docs/verification/work-to-commission/`；CI 会将相同证据上传为 `work-to-commission-<commit-sha>` artifact：
+
+```bash
+npm run smoke:work-to-commission
+```
+
 ## 填写并提交委托需求简报
 
 1. 打开“委托”页面，选择画作类型、尺寸、用途和期望交付时间，填写创意说明、称呼与邮箱。页面会即时更新参考估价；创意说明需为 10–2000 个字符，参考链接可选、每行一个且须以 `http://` 或 `https://` 开头。
 2. 点击“预览需求单”检查将要发送的内容；没有填写的字段会从需求单中省略。确认无误后点击“复制需求单”，再粘贴到邮件或聊天工具发送给画师。若浏览器阻止自动写入剪贴板，可在预览内容中手动选择并复制。
 3. “参考链接”只接受以 `http://` 或 `https://` 开头的网址。表单不上传本地图片；设备中的图片文件不是可分享链接，如需提供图片，请先上传到可访问的图片服务，再将其网址填入参考链接。
 4. 也可点击“下载需求简报 .md”保存 Markdown 文件；点击“提交委托需求”会将需求保存到画室收件箱。页面显示的估价仅供沟通参考，不是正式报价。
-5. 如需稍后继续填写，点击“保存本地草稿”。草稿只保存在此设备的此浏览器中，包含画作类型、尺寸、用途、期望时间、创意说明和参考链接，不包含称呼与邮箱等联系方式；再次打开页面后点击“恢复草稿”可载入内容，但不会自动提交，联系方式需重新填写。保存新草稿会覆盖此前这一份草稿；也可点击“清除草稿”将其删除。公共设备使用后请清除草稿。
-6. 委托提交成功后，本地草稿会自动清除；提交失败时已保存的快照会保留，但本次修改不会自动保存，若要之后恢复最新修改请再次保存。草稿不保存附件；当前表单没有图片上传项，只能填写参考链接。
+5. 如需稍后继续填写，点击“保存本地草稿”。草稿只保存在此设备的此浏览器中，包含画作类型、尺寸、用途、期望时间、创意说明、参考链接和所选参考作品 ID，不保存作品名称、作品链接、作品图片或称呼与邮箱等联系方式；再次打开页面后点击“恢复草稿”可载入内容，但不会自动提交，联系方式需重新填写。同一标签页在作品详情与表单间往返时，当前内容（包括联系方式）仅在内存中保留；刷新后需主动恢复草稿，未保存的最新修改不会自动保留。保存新草稿会覆盖此前这一份草稿；也可点击“清除草稿”将其删除。公共设备使用后请清除草稿。
+6. 委托提交成功后，本地草稿会自动清除；提交失败时已保存的快照会保留，但本次修改不会自动保存，若要之后恢复最新修改请再次保存。草稿不保存附件；当前表单没有图片上传项，可填写参考链接，或从作品详情带入作品参考。
 
 本地草稿不会同步到其他浏览器或设备，浏览器存储不可用时也无法保证保存或恢复。
 
@@ -343,7 +373,7 @@ npx playwright test e2e/artwork-version-compare.spec.js
 
 删除关联的校稿作品不会删除或清空意见正文，项目详情中仍可查看并继续更新该意见。可运行 `npm run smoke:client-feedback`，在真实浏览器中检查新增意见、作品关联、状态更新及刷新后的保留情况。
 
-该功能已经实现在 `src/features/client-feedback/ClientFeedbackPanel.vue` 和 `src/features/client-feedback/store.js`，由 `src/features/commission-builder/CommissionInbox.vue` 挂载，本轮无需重复开发业务功能。人工整理的修改意见以 `momo-client-feedback-v1` 为键保存在当前浏览器的 localStorage 中，不会因配置共享校稿 API 而自动跨设备同步。`e2e/client-feedback.spec.js` 不拦截请求、不注入业务数据：通过真实表单创建委托、上传作品并生成校稿画廊，再录入两条意见，检查默认待处理、三种状态切换及重新打开、两处未完成数量、打开关联校稿、刷新保留，以及移除校稿后正文和状态仍保留。
+人工整理的修改意见以 `momo-client-feedback-v1` 为键保存在当前浏览器的 localStorage 中，不会因配置共享校稿 API 而自动跨设备同步。`e2e/client-feedback.spec.js` 通过真实表单创建委托、上传作品并生成校稿画廊，再录入两条意见，检查默认待处理、三种状态切换及重新打开、两处未完成数量、打开关联校稿、刷新保留，以及移除校稿后正文和状态仍保留；测试不拦截请求，也不预先注入业务数据。
 
 ## 跨设备分享交付画廊
 
@@ -384,6 +414,7 @@ npm run smoke:work-copy # 复制作品、独立编辑保存、重新打开与刷
 npm run smoke:unsaved-work-recovery # 作品草稿刷新与关闭重开恢复、对象隔离和保存清理
 node scripts/smoke_draft_version_compare.mjs # 手帐已保存版本对比、返回编辑与未保存内容保留
 npm run smoke:commission-builder  # 委托需求提交、简报下载与工作台流程
+node scripts/smoke_work_to_commission.mjs # 真实作品带入、明确替换、保留已有需求与草稿及简报复制
 npm run smoke:commission-quotes   # 从委托需求编辑报价、预览、客户确认并刷新核对金额
 npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托详情状态
 npm run smoke:commission-deliverables # 发布最终作品交付页、客户下载和项目状态
@@ -434,15 +465,26 @@ CHROMIUM_PATH=/path/to/chromium node scripts/smoke_gallery_ci_recovery.mjs
 node scripts/smoke_gallery_ci_recovery.mjs --output-dir .tmp/gallery-ci-recovery
 ```
 
-GitHub Actions 在 Node.js 22 上分组执行以下检查；作品集检查包含 `npm run smoke:work-copy`，验证独立副本的保存重开、刷新保留及原作不变。`npm run test:e2e` 会在 Chromium 中执行包括报价草稿保存重开、生成预览、客户确认及刷新后查看确认金额在内的真实浏览器流程。需求收集冒烟流程也会启动临时 API 和 Vite，并实际创建表单、提交客户回答，再检查项目详情与内部备注：
+GitHub Actions 使用 Node.js 22，分组执行质量检查、端到端测试，以及委托、作品、作品集和交付冒烟检查。端到端测试在 CI 中分为 6 片，每片使用 1 个工作进程，实际参数为 `--shard=1/6` 至 `--shard=6/6`，均附带 `--workers=1`；本地运行 `npm run test:e2e` 即可执行完整套件。下面列出与 `.github/workflows/ci.yml` 对应的检查命令，循环用于在本地依次复现 CI 的 6 个分片；其中 `poppler-utils` 用于 PDF 相关检查，安装示例适用于 Ubuntu。所有检查通过后，`main` 分支的推送才会构建并部署 GitHub Pages：
 
 ```bash
 npm ci
 npm run lint
 npm run typecheck
 npm test
+npm run build
 npx playwright install --with-deps chromium
+for shard in 1 2 3 4 5 6; do
+  npm run test:e2e -- --shard="$shard/6" --workers=1
+done
 npm run smoke:commission-milestones
+npm run smoke:client-feedback
+npm run smoke:commission-intake
+npm run smoke:commission-draft-resume
+npm run smoke:commission-brief-copy
+npm run smoke:work-to-commission
+npm run smoke:commission-invoices
+npm run smoke:keyboard-primary-flow
 sudo apt-get update && sudo apt-get install -y poppler-utils
 node scripts/smoke-artwork-export.mjs
 node scripts/smoke-watermarked-previews.mjs
@@ -459,17 +501,14 @@ npm run smoke:gallery-favorites
 npm run smoke:work-copy
 node scripts/smoke_gallery_compare.mjs
 node scripts/smoke_gallery_selected_artworks_zip.mjs
-node scripts/smoke_gallery_portfolio_export.mjs
-npm run smoke:client-feedback
-npm run smoke:commission-intake
-npm run smoke:commission-invoices
-npm run test:e2e
-npm run build
+npm run smoke:offline-showcase
+node scripts/smoke-unsaved-work-recovery.mjs
+node scripts/smoke-work-backup-restore.mjs
 ```
 
 ## 本地数据说明
 
-这是一个静态单页应用。委托项目、交付文件记录、报价草稿与版本、委托表单草稿、画廊、选片资料、作品收藏、作品副本、原作的本地编辑覆盖及按作品 ID 隔离的未保存作品草稿，均保存在当前浏览器的本地存储中，不会自动同步到其他浏览器或设备。委托表单草稿仅保存画作类型、尺寸、用途、期望时间、创意说明和参考链接，不保存称呼与邮箱；提交成功后会清除该草稿。刷新页面后，作品收藏与正式保存的标题、描述和调色板仍会保留；原作的本地覆盖不会改写项目静态素材，编辑副本不会改变原作。未保存草稿需重新进入对应编辑器确认恢复，恢复前不影响正式版；放弃只删除对应草稿，正式保存成功后也会清理该草稿。
+这是一个静态单页应用。委托项目、交付文件记录、报价草稿与版本、委托表单草稿、画廊、选片资料、作品收藏、作品副本、原作的本地编辑覆盖及按作品 ID 隔离的未保存作品草稿，均保存在当前浏览器的本地存储中，不会自动同步到其他浏览器或设备。委托表单草稿 v1 保存画作类型、尺寸、用途、期望时间、创意说明、参考链接和所选参考作品 ID，不保存参考作品名称、链接、图片或称呼与邮箱等联系方式；提交成功后会清除该草稿。同一标签页在作品详情与表单间往返时，当前填写内容（含联系方式）仅暂存在内存；刷新后需明确恢复已保存草稿，未保存内容不会恢复。参考作品的名称与链接会进入简报和提交记录，但不包含作品图片附件，也不会将本机副本同步到其他设备。刷新页面后，作品收藏与正式保存的标题、描述和调色板仍会保留；原作的本地覆盖不会改写项目静态素材，编辑副本不会改变原作。未保存草稿需重新进入对应编辑器确认恢复，恢复前不影响正式版；放弃只删除对应草稿，正式保存成功后也会清理该草稿。
 
 本机存储不是云端备份或版本系统。更换浏览器或设备无法读取这里的数据，隐私浏览模式结束或清除站点数据可能使正式保存内容和恢复草稿丢失；浏览器拒绝写入时也不能保证恢复。要让客户跨设备查看已发布的交付画廊，请配置共享 API 并发送发布后的客户链接；该 API 不会同步作品编辑器的本机草稿。打印版可由创作者在浏览器中另存为 PDF。
 
@@ -491,7 +530,7 @@ npm run build
 
 可运行 `npm run smoke:work-backup-restore`（或 `node scripts/smoke-work-backup-restore.mjs`），通过真实 Chromium 浏览器验证单作品 JSON 下载、全新浏览器上下文中的文件恢复、独立编辑与刷新持久化、重复恢复不覆盖，以及无效文件不改动本地数据。脚本会自动启动和清理本地服务。
 
-真实浏览器冒烟流程和最近一次结果见[委托需求收集表冒烟记录](docs/commission-intake-smoke.md)、[最终作品交付页冒烟记录](docs/commission-deliverables-smoke.md)和[交付图库冒烟记录](docs/client-delivery-gallery-smoke.md)。
+真实浏览器冒烟流程与已有结果见[委托需求收集表冒烟记录](docs/commission-intake-smoke.md)和[交付图库冒烟记录](docs/client-delivery-gallery-smoke.md)。
 
 ## 设计系统
 
@@ -524,25 +563,32 @@ momos-atelier/
 
 ## 静态站点部署
 
-生产文件由 `npm run build` 生成在 `dist/`。部署到 Nginx 时，将站点根目录指向该目录，并为单页路由回退到 `index.html`：
+生产文件由 `npm run build` 生成在 `dist/`。当前 `vite.config.js` 将资源基础路径设为 `/momos-atelier/`，因此静态服务需要保留同名子路径。以 Nginx 为例，将 `dist/` 中的文件复制到 `/var/www/momos-atelier/`，使 `index.html` 位于 `/var/www/momos-atelier/index.html`，然后配置：
 
 ```nginx
 server {
     listen 80;
     server_name example.com;
-    root /var/www/momos-atelier;
+    root /var/www;
     index index.html;
 
-    location / {
-        try_files $uri $uri/ /index.html;
+    location = /momos-atelier {
+        return 301 /momos-atelier/;
     }
 
-    location /assets/ {
+    location /momos-atelier/ {
+        try_files $uri $uri/ /momos-atelier/index.html;
+    }
+
+    location /momos-atelier/assets/ {
+        try_files $uri =404;
         expires 30d;
         add_header Cache-Control "public, immutable";
     }
 }
 ```
+
+部署后访问 `/momos-atelier/`。如需部署到域名根路径，请先将 `vite.config.js` 的 `base` 改为 `/`，重新构建，并同步调整静态目录及回退路径。静态文件服务不会自动启动共享 API；需要跨设备使用客户页面时，仍须单独运行并配置该服务。
 
 ## 开源协议
 

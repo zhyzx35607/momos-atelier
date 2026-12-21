@@ -1,7 +1,9 @@
 <script setup>
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { locale, tr } from '../../i18n.js'
 import { defaultPricing, estimateCommission } from './pricing.js'
+import { resolveWorkReference } from './workReference.js'
 
 const props = defineProps({
   pricing: { type: Object, default: () => defaultPricing },
@@ -9,6 +11,9 @@ const props = defineProps({
 const emit = defineEmits(['submit'])
 const COMMISSION_DRAFT_STORAGE_KEY = 'momo-commission-brief-draft-v1'
 const COMMISSION_DRAFT_VERSION = 1
+const COMMISSION_SELECTOR_SNAPSHOT_PREFIX = 'momo-commission-selector-v1:'
+const route = useRoute()
+const router = useRouter()
 
 const form = reactive({
   artworkType: props.pricing.artworkTypes[0]?.id ?? '',
@@ -20,17 +25,27 @@ const form = reactive({
   idea: '',
 })
 const referenceText = ref('')
+const workReference = ref(null)
+const pendingWorkReference = ref(null)
 const submitted = ref(false)
 const submitting = ref(false)
 const referenceError = ref(false)
 const draftMessage = ref('')
 const submitMessage = ref('')
 const savedDraftAvailable = ref(hasStoredDraft())
+const initialOptions = {
+  artworkType: props.pricing.artworkTypes[0]?.id ?? '',
+  size: props.pricing.sizes[0]?.id ?? '',
+  usage: props.pricing.usages[0]?.id ?? '',
+  deadline: props.pricing.deadlines[0]?.id ?? '',
+}
+let handledRouteRequest = ''
 const activeEstimate = computed(() => estimateCommission(form, props.pricing))
 const references = computed(() => referenceText.value.split('\n').map((item) => item.trim()).filter(Boolean))
 const activeBrief = computed(() => ({
   ...form,
   references: references.value,
+  workReference: workReference.value,
   estimate: activeEstimate.value,
 }))
 const briefOptionLabels = {
@@ -75,6 +90,10 @@ const briefPreview = computed(() => {
   if (idea.trim()) lines.push('', `创意说明：\n${idea}`)
 
   if (references.value.length) lines.push('', `参考链接：\n${references.value.join('\n')}`)
+
+  if (workReference.value) {
+    lines.push('', `参考作品：${workReference.value.title}`, `作品链接：${workReference.value.url}`)
+  }
 
   addField(
     '参考估价（非正式报价）',
@@ -138,6 +157,11 @@ function markdownFor(brief) {
     `## ${tr('参考链接', 'Reference links', '参考リンク')}`,
     references,
     '',
+    `## ${tr('参考作品', 'Artwork reference', '参考作品')}`,
+    brief.workReference
+      ? `- [${brief.workReference.title}](${brief.workReference.url})`
+      : `- ${tr('暂无', 'None provided', 'なし')}`,
+    '',
     `## ${tr('预估明细', 'Indicative estimate', '概算の内訳')}`,
     ...estimate.lineItems.map((item) => `- ${item.label}: ${money(item.amount, estimate.currency)}`),
     `- **${tr('预估合计', 'Estimated total', '概算合計')}: ${money(estimate.total, estimate.currency)}**`,
@@ -176,6 +200,7 @@ function readSavedDraft() {
     const draft = JSON.parse(storage.getItem(COMMISSION_DRAFT_STORAGE_KEY) || 'null')
     if (!draft || draft.version !== COMMISSION_DRAFT_VERSION) return null
     if (!['artworkType', 'size', 'usage', 'deadline', 'idea', 'referenceText'].every((key) => typeof draft[key] === 'string')) return null
+    if (Object.hasOwn(draft, 'workReferenceId') && typeof draft.workReferenceId !== 'string') return null
     return draft
   } catch {
     return null
@@ -196,6 +221,7 @@ function saveDraft() {
     deadline: String(form.deadline),
     idea: String(form.idea),
     referenceText: String(referenceText.value),
+    ...(workReference.value ? { workReferenceId: workReference.value.id } : {}),
   }
   try {
     storage.setItem(COMMISSION_DRAFT_STORAGE_KEY, JSON.stringify(draft))
@@ -213,6 +239,12 @@ function resumeDraft() {
     draftMessage.value = tr('找不到可恢复的草稿，请清除后重新保存。', 'No usable draft was found. Clear it and save again.', '復元できる下書きがありません。削除してから保存し直してください。')
     return
   }
+  applyDraft(draft)
+  referenceError.value = false
+  draftMessage.value = tr('已恢复草稿；不会自动提交，请检查后自行提交。', 'Draft restored; nothing was submitted. Review it and submit when ready.', '下書きを復元しました。自動送信されていません。確認してから送信してください。')
+}
+
+function applyDraft(draft) {
   const matchingOption = (options, value, current) => options.some((option) => option.id === value) ? value : current
   form.artworkType = matchingOption(props.pricing.artworkTypes, draft.artworkType, form.artworkType)
   form.size = matchingOption(props.pricing.sizes, draft.size, form.size)
@@ -220,8 +252,127 @@ function resumeDraft() {
   form.deadline = matchingOption(props.pricing.deadlines, draft.deadline, form.deadline)
   form.idea = draft.idea.slice(0, 2000)
   referenceText.value = draft.referenceText.slice(0, 1200)
+  workReference.value = resolveWorkReference(draft.workReferenceId)
+  pendingWorkReference.value = null
   referenceError.value = false
-  draftMessage.value = tr('已恢复草稿；不会自动提交，请检查后自行提交。', 'Draft restored; nothing was submitted. Review it and submit when ready.', '下書きを復元しました。自動送信されていません。確認してから送信してください。')
+}
+
+function hasFormContent() {
+  return Object.entries(initialOptions).some(([key, value]) => form[key] !== value)
+    || Boolean(form.clientName.trim() || form.email.trim() || form.idea.trim() || referenceText.value.trim())
+}
+
+function sameWorkReference(first, second) {
+  return first?.id === second?.id
+}
+
+function applySelectorSnapshot(snapshot) {
+  if (!snapshot || snapshot.version !== 1 || !snapshot.form || typeof snapshot.referenceText !== 'string') return false
+  for (const key of Object.keys(initialOptions)) {
+    if (typeof snapshot.form[key] === 'string') form[key] = snapshot.form[key]
+  }
+  for (const key of ['clientName', 'email', 'idea']) {
+    if (typeof snapshot.form[key] === 'string') form[key] = snapshot.form[key]
+  }
+  referenceText.value = snapshot.referenceText
+  workReference.value = resolveWorkReference(snapshot.workReferenceId)
+  referenceError.value = false
+  return true
+}
+
+function takeSelectorSnapshot(token) {
+  if (typeof token !== 'string' || !token) return null
+  try {
+    const storage = globalThis.sessionStorage
+    const key = `${COMMISSION_SELECTOR_SNAPSHOT_PREFIX}${token}`
+    const rawSnapshot = storage.getItem(key)
+    storage.removeItem(key)
+    const snapshot = JSON.parse(rawSnapshot || 'null')
+    return snapshot && Date.now() - Number(snapshot.createdAt) < 20 * 60 * 1000 ? snapshot : null
+  } catch {
+    return null
+  }
+}
+
+function handleRouteReference() {
+  if (route.name !== 'commission') return
+  const requestedId = Array.isArray(route.query.work) ? route.query.work[0] : route.query.work
+  const returnToken = Array.isArray(route.query.return) ? route.query.return[0] : route.query.return
+  const requestKey = `${requestedId || ''}\u0000${returnToken || ''}`
+  if (handledRouteRequest === requestKey) return
+  handledRouteRequest = requestKey
+
+  const requestedReference = resolveWorkReference(requestedId)
+  if (!requestedReference) return
+
+  const snapshot = takeSelectorSnapshot(returnToken)
+  const restoredSnapshot = applySelectorSnapshot(snapshot)
+  if (!restoredSnapshot) {
+    const draft = readSavedDraft()
+    if (draft) applyDraft(draft)
+    savedDraftAvailable.value = hasStoredDraft()
+  }
+
+  if (sameWorkReference(workReference.value, requestedReference)) {
+    pendingWorkReference.value = null
+    return
+  }
+
+  if (savedDraftAvailable.value || hasFormContent()) {
+    pendingWorkReference.value = requestedReference
+    return
+  }
+
+  workReference.value = requestedReference
+  pendingWorkReference.value = null
+}
+
+watch(() => [route.name, route.query.work, route.query.return], handleRouteReference, { immediate: true })
+
+function keepWorkReference() {
+  pendingWorkReference.value = null
+}
+
+function confirmWorkReference() {
+  if (!pendingWorkReference.value) return
+  workReference.value = pendingWorkReference.value
+  pendingWorkReference.value = null
+}
+
+function removeWorkReference() {
+  workReference.value = null
+  pendingWorkReference.value = null
+}
+
+function changeWorkReference() {
+  if (submitted.value || submitting.value) return
+  const storage = (() => {
+    try {
+      return globalThis.sessionStorage
+    } catch {
+      return null
+    }
+  })()
+  if (!storage) {
+    draftMessage.value = tr('无法暂存当前表单，请检查浏览器的会话存储设置。', 'Could not temporarily preserve this form; check your browser session storage settings.', 'フォームを一時保存できません。ブラウザーのセッションストレージ設定をご確認ください。')
+    return
+  }
+
+  const token = globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  const snapshot = {
+    version: 1,
+    createdAt: Date.now(),
+    form: { ...form },
+    referenceText: referenceText.value,
+    workReferenceId: workReference.value?.id || null,
+  }
+  try {
+    storage.setItem(`${COMMISSION_SELECTOR_SNAPSHOT_PREFIX}${token}`, JSON.stringify(snapshot))
+  } catch {
+    draftMessage.value = tr('无法暂存当前表单，请检查浏览器的会话存储空间。', 'Could not temporarily preserve this form; check your browser session storage space.', 'フォームを一時保存できません。ブラウザーのセッションストレージ容量をご確認ください。')
+    return
+  }
+  router.push({ name: 'works', query: { commissionReturn: token } })
 }
 
 function clearDraft() {
