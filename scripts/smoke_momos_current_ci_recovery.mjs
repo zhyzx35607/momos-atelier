@@ -229,13 +229,18 @@ try {
   const artworkCard = page.locator(`button[data-testid="work-card-${workId}"]`)
   await expect(artworkCard).toBeVisible()
   await artworkCard.click()
+  await page.waitForURL(url => {
+    if (url.hash.split('?')[0] !== '#/works') return false
+    return new URLSearchParams(url.hash.split('?')[1] || '').get('work') === workId
+  })
   const lightbox = page.getByTestId('work-lightbox')
   await expect(lightbox).toBeVisible()
   await expect(lightbox.locator('.lightbox-header h2')).toHaveText('樱花梦境')
+  const artworkDetailUrl = page.url()
   selectedWork = {
     id: workId,
     title: (await lightbox.locator('.lightbox-header h2').textContent()).trim(),
-    url: `${new URL(appUrl).origin}${appPath}#/works?work=${encodeURIComponent(workId)}`,
+    url: artworkDetailUrl,
   }
   await screenshot('01-gallery-artwork-detail.png')
   completedChecks.push('在运行中的 Vite 应用内打开作品集和作品详情')
@@ -249,7 +254,7 @@ try {
   const workReference = page.getByTestId('commission-work-reference')
   await expect(workReference).toBeVisible()
   await expect(workReference).toContainText(selectedWork.title)
-  assert.equal(await workReference.getByRole('link').getAttribute('href'), selectedWork.url, '委托表单应链接到所选作品详情')
+  assert.equal(new URL(await workReference.getByRole('link').getAttribute('href'), page.url()).href, selectedWork.url, '委托表单应链接回实际打开的作品详情')
   await fillEntry()
   await expectEntry()
   commissionRecordsBefore = await storageValue(commissionsStorageKey)
@@ -301,6 +306,7 @@ try {
   completedChecks.push('再次刷新后已清除的草稿仍不存在，且未提交委托')
 
   await delay(200)
+  assert.deepEqual(consoleErrors, [], '流程不应产生浏览器控制台错误')
   assert.deepEqual(pageErrors, [], '流程不应产生未捕获的页面错误')
   assert.deepEqual(serverErrors, [], '流程不应产生 HTTP 5xx 响应')
 } catch (error) {

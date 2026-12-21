@@ -415,6 +415,7 @@ npm run smoke:unsaved-work-recovery # 作品草稿刷新与关闭重开恢复、
 node scripts/smoke_draft_version_compare.mjs # 手帐已保存版本对比、返回编辑与未保存内容保留
 npm run smoke:commission-builder  # 委托需求提交、简报下载与工作台流程
 node scripts/smoke_work_to_commission.mjs # 真实作品带入、明确替换、保留已有需求与草稿及简报复制
+node scripts/smoke_momos_current_ci_recovery.mjs # 作品带入委托、保存草稿、刷新恢复与清除
 npm run smoke:commission-quotes   # 从委托需求编辑报价、预览、客户确认并刷新核对金额
 npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托详情状态
 npm run smoke:commission-deliverables # 发布最终作品交付页、客户下载和项目状态
@@ -446,6 +447,8 @@ npx playwright test e2e/artwork-version-compare.spec.js
 npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
+
+该集成检查会使用已安装的 Chromium 打开真实 Vite 应用，验证从作品详情带入委托、填写并保存草稿、刷新后恢复全部字段和作品引用，以及清除草稿；它不会提交正式委托。截图、Vite 输出和 `result.json` 默认保存在 `docs/verification/momos-current-ci-recovery/`。
 
 需要单独检查本地画廊预览和委托收件箱时，可运行：
 
