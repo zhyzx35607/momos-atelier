@@ -83,6 +83,19 @@ jobs:
         with:
           name: commission-brief-copy-${{ github.sha }}
           path: ${{ runner.temp }}/commission-brief-copy/
+      - name: 验证委托草稿文件备份与恢复
+        env:
+          COMMISSION_DRAFT_TRANSFER_EVIDENCE_DIR: ${{ runner.temp }}/commission-draft-transfer
+        run: |
+          set -o pipefail
+          mkdir -p "$COMMISSION_DRAFT_TRANSFER_EVIDENCE_DIR"
+          node scripts/smoke_momos_draft_transfer.mjs 2>&1 | tee "$COMMISSION_DRAFT_TRANSFER_EVIDENCE_DIR/ci-console.log"
+      - name: 上传委托草稿文件迁移证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: commission-draft-transfer-${{ github.sha }}
+          path: ${{ runner.temp }}/commission-draft-transfer/
       - name: 验证作品参考带入委托
         env:
           WORK_TO_COMMISSION_EVIDENCE_DIR: ${{ runner.temp }}/work-to-commission

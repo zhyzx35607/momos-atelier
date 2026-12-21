@@ -33,6 +33,12 @@ const referenceError = ref(false)
 const draftMessage = ref('')
 const submitMessage = ref('')
 const savedDraftAvailable = ref(hasStoredDraft())
+const draftFileInput = ref(null)
+const pendingImportedDraft = ref(null)
+const pendingImportFileName = ref('')
+const draftImportStatus = ref('')
+const draftImportStatusIsError = ref(false)
+const pendingImportedWorkReference = computed(() => resolveWorkReference(pendingImportedDraft.value?.workReferenceId))
 const initialOptions = {
   artworkType: props.pricing.artworkTypes[0]?.id ?? '',
   size: props.pricing.sizes[0]?.id ?? '',
@@ -40,6 +46,7 @@ const initialOptions = {
   deadline: props.pricing.deadlines[0]?.id ?? '',
 }
 let handledRouteRequest = ''
+let draftImportRequest = 0
 const activeEstimate = computed(() => estimateCommission(form, props.pricing))
 const references = computed(() => referenceText.value.split('\n').map((item) => item.trim()).filter(Boolean))
 const activeBrief = computed(() => ({
@@ -210,29 +217,194 @@ function readSavedDraft() {
   }
 }
 
-function saveDraft() {
+function saveDraft(source) {
   const storage = draftStorage()
   if (!storage) {
     draftMessage.value = tr('浏览器暂不允许保存本地草稿。', 'This browser cannot save a local draft right now.', 'このブラウザーではローカル下書きを保存できません。')
-    return
+    return false
   }
   const draft = {
     version: COMMISSION_DRAFT_VERSION,
-    artworkType: String(form.artworkType),
-    size: String(form.size),
-    usage: String(form.usage),
-    deadline: String(form.deadline),
-    idea: String(form.idea),
-    referenceText: String(referenceText.value),
-    ...(workReference.value ? { workReferenceId: workReference.value.id } : {}),
+    ...draftForTransfer(source),
   }
   try {
     storage.setItem(COMMISSION_DRAFT_STORAGE_KEY, JSON.stringify(draft))
     savedDraftAvailable.value = true
     draftMessage.value = tr('草稿已保存在此设备。', 'Draft saved on this device.', 'このデバイスに下書きを保存しました。')
+    return true
   } catch {
     draftMessage.value = tr('本地保存失败；请检查浏览器存储空间或设置。', 'Local saving failed; check your browser storage settings.', 'ローカル保存に失敗しました。ブラウザーの設定をご確認ください。')
+    return false
   }
+}
+
+function draftForTransfer(source = {
+  ...form,
+  referenceText: referenceText.value,
+  workReferenceId: workReference.value?.id,
+}) {
+  return {
+    artworkType: String(source.artworkType),
+    size: String(source.size),
+    usage: String(source.usage),
+    deadline: String(source.deadline),
+    idea: String(source.idea),
+    referenceText: String(source.referenceText),
+    ...(source.workReferenceId ? { workReferenceId: String(source.workReferenceId) } : {}),
+  }
+}
+
+function exportDraft() {
+  if (submitted.value || submitting.value) return
+  const envelope = {
+    format: 'momo-commission-brief-draft',
+    version: COMMISSION_DRAFT_VERSION,
+    draft: draftForTransfer(),
+  }
+  const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = 'commission-brief-draft.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+  draftMessage.value = tr('草稿 JSON 已导出。', 'Draft JSON exported.', '下書き JSON を書き出しました。')
+}
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function assertTransferKeys(value, allowed, label) {
+  if (Object.keys(value).some((key) => !allowed.includes(key))) {
+    throw new Error(`${label}包含不支持的字段。`)
+  }
+}
+
+function validateImportedDraft(payload) {
+  if (!isPlainObject(payload)) throw new Error('导入文件必须是普通对象。')
+  assertTransferKeys(payload, ['format', 'version', 'draft'], '导入文件')
+  if (payload.format !== 'momo-commission-brief-draft') throw new Error('导入文件的格式不正确。')
+  if (payload.version !== COMMISSION_DRAFT_VERSION) throw new Error('导入文件的版本不受支持。')
+  if (!isPlainObject(payload.draft)) throw new Error('导入文件中的 draft 必须是普通对象。')
+
+  const requiredFields = ['artworkType', 'size', 'usage', 'deadline', 'idea', 'referenceText']
+  assertTransferKeys(payload.draft, [...requiredFields, 'workReferenceId'], 'draft')
+  for (const field of requiredFields) {
+    if (!Object.hasOwn(payload.draft, field)) throw new Error(`draft 缺少字段「${field}」。`)
+    if (typeof payload.draft[field] !== 'string') throw new Error(`draft 字段「${field}」必须是字符串。`)
+  }
+  if (Object.hasOwn(payload.draft, 'workReferenceId') && typeof payload.draft.workReferenceId !== 'string') {
+    throw new Error('draft 字段「workReferenceId」必须是字符串。')
+  }
+  for (const [field, options, label] of [
+    ['artworkType', props.pricing.artworkTypes, '画作类型'],
+    ['size', props.pricing.sizes, '画布尺寸'],
+    ['usage', props.pricing.usages, '使用方式'],
+    ['deadline', props.pricing.deadlines, '期望交付时间'],
+  ]) {
+    if (!options.some((option) => option.id === payload.draft[field])) {
+      throw new Error(`导入草稿的${label}选项不可用。`)
+    }
+  }
+  if (payload.draft.idea.length > 2000) throw new Error('draft 字段「idea」不能超过 2000 个字符。')
+  if (payload.draft.referenceText.length > 1200) throw new Error('draft 字段「referenceText」不能超过 1200 个字符。')
+
+  return { ...payload.draft }
+}
+
+async function readDraftFile(file) {
+  if (!file) throw new Error('请选择要导入的 JSON 文件。')
+  if (typeof file.text === 'function') {
+    const text = await file.text()
+    if (typeof text !== 'string') throw new Error('无法读取文件文本。')
+    return text
+  }
+  if (typeof FileReader === 'undefined') throw new Error('当前浏览器无法读取文件。')
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('无法读取文件文本。'))
+    reader.onabort = () => reject(new Error('文件读取已取消。'))
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') reject(new Error('无法读取文件文本。'))
+      else resolve(reader.result)
+    }
+    try {
+      reader.readAsText(file)
+    } catch {
+      reject(new Error('无法读取文件文本。'))
+    }
+  })
+}
+
+function openDraftFilePicker() {
+  if (submitted.value || submitting.value) return
+  draftImportRequest += 1
+  pendingImportedDraft.value = null
+  pendingImportFileName.value = ''
+  draftImportStatus.value = ''
+  draftImportStatusIsError.value = false
+  draftFileInput.value?.click()
+}
+
+async function handleDraftFileSelected(event) {
+  const input = event.currentTarget
+  const file = input?.files?.[0]
+  const request = ++draftImportRequest
+  pendingImportedDraft.value = null
+  pendingImportFileName.value = ''
+  draftImportStatus.value = ''
+  draftImportStatusIsError.value = false
+  try {
+    if (!file || submitted.value || submitting.value) return
+    const rawText = await readDraftFile(file)
+    if (request !== draftImportRequest || submitted.value || submitting.value) return
+    let payload
+    try {
+      payload = JSON.parse(rawText.replace(/^\uFEFF/, ''))
+    } catch {
+      throw new Error('文件内容不是有效的 JSON。')
+    }
+    const importedDraft = validateImportedDraft(payload)
+    pendingImportedDraft.value = importedDraft
+    pendingImportFileName.value = file.name || 'commission-brief-draft.json'
+    draftImportStatus.value = '文件已读取，请确认后导入。'
+  } catch (error) {
+    if (request !== draftImportRequest || submitted.value || submitting.value) return
+    draftImportStatus.value = error instanceof Error && error.message
+      ? error.message
+      : '导入文件失败，请检查文件内容。'
+    draftImportStatusIsError.value = true
+  } finally {
+    if (input) input.value = ''
+  }
+}
+
+function cancelDraftImport() {
+  draftImportRequest += 1
+  pendingImportedDraft.value = null
+  pendingImportFileName.value = ''
+  draftImportStatus.value = '已取消导入。'
+  draftImportStatusIsError.value = false
+}
+
+function confirmDraftImport() {
+  if (!pendingImportedDraft.value || submitted.value || submitting.value) return
+  const importedDraft = draftForTransfer({
+    ...pendingImportedDraft.value,
+    workReferenceId: pendingImportedWorkReference.value?.id,
+  })
+  if (!saveDraft(importedDraft)) {
+    draftImportStatus.value = '导入失败，未能保存草稿，请检查浏览器存储设置后重试。'
+    draftImportStatusIsError.value = true
+    return
+  }
+  applyDraft(importedDraft)
+  pendingImportedDraft.value = null
+  pendingImportFileName.value = ''
+  draftImportStatus.value = '草稿已导入并保存。'
+  draftImportStatusIsError.value = false
 }
 
 function resumeDraft() {
@@ -616,7 +788,7 @@ function submitBrief() {
         <div class="commission-draft-controls">
           <p class="draft-scope-copy">{{ tr('草稿只保存在此设备的这个浏览器中，不会同步；称呼、邮箱等联系方式不会保存。附件不会随草稿保存，恢复后需重新选择（当前表单仅支持参考链接）。公共设备使用后请清除草稿。', 'Drafts stay only in this browser on this device and are not synced. Names and email addresses are not saved. Attachments are not saved and must be selected again after resuming (this form currently accepts reference links only). Clear the draft after using a public device.', '下書きはこのデバイスのこのブラウザー内だけに保存され、同期されません。名前やメールアドレスなどの連絡先は保存されません。添付ファイルは保存されないため、復元後に選び直してください（現在のフォームは参考リンクのみ対応）。共有端末では使用後に下書きを削除してください。') }}</p>
           <div class="draft-actions">
-            <button type="button" class="draft-button" data-testid="commission-save-draft" :disabled="submitted || submitting" @click="saveDraft">
+            <button type="button" class="draft-button" data-testid="commission-save-draft" :disabled="submitted || submitting" @click="saveDraft()">
               {{ tr('保存本地草稿', 'Save local draft', 'ローカル下書きを保存') }}
             </button>
             <button v-if="savedDraftAvailable || hasFormContent()" type="button" class="draft-button" data-testid="commission-resume-draft" :disabled="!savedDraftAvailable || submitted || submitting" @click="resumeDraft">
@@ -627,6 +799,63 @@ function submitBrief() {
             </button>
           </div>
           <p v-if="draftMessage" class="draft-status" data-testid="commission-draft-status" role="status">{{ draftMessage }}</p>
+          <div class="commission-draft-transfer">
+            <p class="draft-scope-copy">JSON 文件可用于跨浏览器迁移草稿，包含画作选项、创意说明、参考链接与参考作品 ID。如有附件，请在迁移后重新选择。</p>
+            <div class="draft-actions">
+              <button type="button" class="draft-button" data-testid="commission-export-draft" :disabled="submitted || submitting" @click="exportDraft">
+                导出草稿
+              </button>
+              <button type="button" class="draft-button" data-testid="commission-import-draft" :disabled="submitted || submitting" @click="openDraftFilePicker">
+                导入草稿
+              </button>
+            </div>
+            <input
+              ref="draftFileInput"
+              type="file"
+              accept=".json,application/json"
+              data-testid="commission-draft-file-input"
+              aria-label="选择草稿 JSON 文件"
+              :disabled="submitted || submitting"
+              hidden
+              @change="handleDraftFileSelected"
+            />
+            <section v-if="pendingImportedDraft" class="commission-import-preview" data-testid="commission-import-preview" aria-labelledby="draft-import-heading">
+              <h3 id="draft-import-heading">导入预览</h3>
+              <p class="draft-import-filename">{{ pendingImportFileName }}</p>
+              <p class="draft-scope-copy">确认后将替换以下需求内容。联系方式由当前表单提供，如有附件请重新选择。</p>
+              <dl tabindex="0" aria-label="待导入的草稿内容">
+                <dt>画作类型</dt>
+                <dd>{{ optionLabel(pricing.artworkTypes, pendingImportedDraft.artworkType) }}</dd>
+                <dt>画布尺寸</dt>
+                <dd>{{ optionLabel(pricing.sizes, pendingImportedDraft.size) }}</dd>
+                <dt>使用方式</dt>
+                <dd>{{ optionLabel(pricing.usages, pendingImportedDraft.usage) }}</dd>
+                <dt>期望交付时间</dt>
+                <dd>{{ optionLabel(pricing.deadlines, pendingImportedDraft.deadline) }}</dd>
+                <dt>创意说明</dt>
+                <dd class="draft-import-text">{{ pendingImportedDraft.idea || '尚未填写' }}</dd>
+                <dt>参考链接</dt>
+                <dd class="draft-import-text">{{ pendingImportedDraft.referenceText || '尚未填写' }}</dd>
+                <dt>参考作品</dt>
+                <dd v-if="pendingImportedWorkReference" class="draft-import-artwork">
+                  <strong>{{ pendingImportedWorkReference.title }}</strong>
+                  <span>{{ pendingImportedWorkReference.id }}</span>
+                  <span>{{ pendingImportedWorkReference.url }}</span>
+                </dd>
+                <dd v-else-if="pendingImportedDraft.workReferenceId">作品 ID {{ pendingImportedDraft.workReferenceId }} 无法恢复，导入后将移除参考作品。</dd>
+                <dd v-else>未选择参考作品</dd>
+              </dl>
+              <div class="draft-actions">
+                <button type="button" class="draft-button" data-testid="commission-confirm-import" :disabled="submitted || submitting" @click="confirmDraftImport">
+                  确认替换当前草稿
+                </button>
+                <button type="button" class="draft-button" data-testid="commission-cancel-import" :disabled="submitted || submitting" @click="cancelDraftImport">
+                  取消导入
+                </button>
+              </div>
+            </section>
+            <p v-if="draftImportStatus" class="draft-status" :class="{ 'draft-import-error': draftImportStatusIsError }" data-testid="commission-draft-import-status" :role="draftImportStatusIsError ? 'alert' : 'status'">{{ draftImportStatus }}</p>
+          </div>
         </div>
         <p v-if="submitMessage" role="alert" class="submit-status">{{ submitMessage }}</p>
         <p v-if="submitted" role="status" class="submit-status" data-testid="commission-submit-status">{{ tr('已保存到画室收件箱。艺术家回复前，这只是需求简报与参考估价。', 'Saved to the studio inbox. This is a brief and estimate until the artist replies with a quote.', 'アトリエの受信箱に保存しました。アーティストから正式な見積もりが届くまでは、依頼内容と概算です。') }}</p>
@@ -705,6 +934,17 @@ function submitBrief() {
 .draft-button { flex: 1 1 auto; min-height: 38px; padding: .5rem .7rem; border: 1px solid var(--c-line); border-radius: 10px; color: var(--c-primary-deep); background: var(--c-bg); font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
 .draft-button:disabled { cursor: default; opacity: .65; }
 .draft-clear-button { color: var(--c-muted); }
+.commission-draft-transfer { display: grid; gap: .55rem; padding-top: .75rem; border-top: 1px dashed var(--c-line); }
+.commission-import-preview { display: grid; gap: .65rem; min-width: 0; padding: .8rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg-soft); }
+.commission-import-preview h3 { margin: 0; font-size: .95rem; }
+.draft-import-filename { margin: 0; overflow-wrap: anywhere; font-size: .78rem; font-weight: 800; }
+.commission-import-preview dl { display: grid; gap: .25rem; max-height: 22rem; margin: 0; padding-right: .25rem; overflow-y: auto; font-size: .78rem; }
+.commission-import-preview dl:focus { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.commission-import-preview dt { margin-top: .35rem; color: var(--c-muted); font-weight: 800; }
+.commission-import-preview dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.draft-import-text { white-space: pre-wrap; }
+.draft-import-artwork { display: grid; gap: .2rem; }
+.draft-import-error { color: var(--c-primary-deep); font-weight: 800; }
 .submit-status { margin-top: .9rem; color: var(--c-muted); font-size: .82rem; text-align: center; }
 @media (max-width: 850px) { .commission-layout { grid-template-columns: minmax(0, 1fr); } .estimate-card { position: static; grid-row: 1; } }
 @media (max-width: 620px) { .choice-grid { grid-template-columns: minmax(0, 1fr); } .choice-card { min-height: 3.7rem; } .select-grid, .contact-grid { grid-template-columns: minmax(0, 1fr); } }
