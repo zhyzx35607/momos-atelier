@@ -155,6 +155,13 @@ async function expectFormValues(page, fields = entry) {
   await expect(page.getByTestId('commission-references')).toHaveValue(fields.referenceText)
 }
 
+async function expectDraftTransferPickerOnly(page) {
+  const draftFileInput = page.getByTestId('commission-draft-file-input')
+  assert.equal(await page.locator('input[type="file"]').count(), 1, 'The reference-links-only form has only the draft-transfer file input')
+  await expect(draftFileInput).toBeHidden()
+  await expect(draftFileInput).toHaveAttribute('accept', '.json,application/json')
+}
+
 async function expectNoSensitiveDraftData(snapshot) {
   const candidate = findStoredDraft(snapshot)
   assert.ok(candidate, 'The saved commission draft exists in browser localStorage')
@@ -211,7 +218,7 @@ try {
 
   let submitButton = page.getByTestId('submit-commission')
   await expect(submitButton).toBeVisible()
-  assert.equal(await page.locator('input[type="file"]').count(), 0, 'The current reference-links-only commission form has no attachment picker to reselect')
+  await expectDraftTransferPickerOnly(page)
 
   await fillDraft(page)
   assert.equal(findStoredDraft(await localStorageSnapshot(page)), null, 'Typing without saving does not persist a draft')
@@ -271,7 +278,7 @@ try {
   assert.equal(findCommissionRecords(await localStorageSnapshot(page)).length, 0, 'Restoring a draft does not create a commission record')
   await expect(page.getByTestId('commission-name')).toHaveValue('')
   await expect(page.getByTestId('commission-email')).toHaveValue('')
-  assert.equal(await page.locator('input[type="file"]').count(), 0, 'The reference-links-only form exposes no attachment input after restoring a draft')
+  await expectDraftTransferPickerOnly(page)
   await expectNoSensitiveDraftData(await localStorageSnapshot(page))
   await page.screenshot({ path: screenshotPath, fullPage: true })
 

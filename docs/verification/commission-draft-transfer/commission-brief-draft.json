@@ -1,0 +1,12 @@
+{
+  "format": "momo-commission-brief-draft",
+  "version": 1,
+  "draft": {
+    "artworkType": "scene",
+    "size": "large",
+    "usage": "commercial",
+    "deadline": "rush",
+    "idea": "SMOKE-旧浏览器初稿：星光花园里的旅人正在读一本旧书。\n第二行要求：保留书页边缘的暖金色微光。",
+    "referenceText": "https://example.invalid/smoke-reference-one\nhttps://example.invalid/smoke-reference-two"
+  }
+}
