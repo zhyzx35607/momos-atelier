@@ -1,0 +1,14 @@
+{
+  "result": "通过",
+  "checks": [
+    "真实应用中多字段草稿保存到 localStorage",
+    "刷新和重新打开后保留默认表单，手动点击后才恢复草稿",
+    "刷新后手动恢复全部草稿字段",
+    "关闭 Chromium 持久化上下文并重新启动后手动恢复字段",
+    "重新打开后修改并再次保存，再重启浏览器核对修改内容",
+    "浏览器重启恢复后真实复制需求单，剪贴板与预览逐字一致且不修改表单、存储或提交委托",
+    "无 console.error、未捕获页面异常或 HTTP 5xx"
+  ],
+  "screenshot": "commission-draft-restored-after-reopen.png",
+  "clipboard": "commission-brief-after-reopen.txt"
+}
