@@ -1,4 +1,4 @@
 
-  VITE v8.4.0  ready in 1205 ms
+  VITE v8.4.0  ready in 3888 ms
 
-  ➜  Local:   http://127.0.0.1:35451/momos-atelier/
+  ➜  Local:   http://127.0.0.1:46135/momos-atelier/

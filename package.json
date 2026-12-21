@@ -21,7 +21,7 @@
     "smoke:commission-milestones": "node scripts/smoke-commission-milestones.mjs",
     "smoke:commission-intake": "node scripts/smoke-commission-intake.mjs",
     "smoke:commission-draft-resume": "node scripts/smoke_commission_draft_resume.mjs",
-    "smoke:commission-brief-copy": "node scripts/smoke_commission_brief_copy.mjs",
+    "smoke:commission-brief-copy": "node scripts/smoke_momos_commission_brief.mjs",
     "smoke:work-to-commission": "node scripts/smoke_work_to_commission.mjs",
     "smoke:commission-payments": "node scripts/smoke-commission-payments.mjs",
     "smoke:contact-sheets": "node scripts/smoke-contact-sheets.mjs",
