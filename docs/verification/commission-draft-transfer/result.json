@@ -1,14 +1,9 @@
 {
-  "status": "passed",
+  "status": "failed",
   "evidenceDirectory": "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/commission-draft-transfer",
   "steps": [
     "vite-ready",
-    "exported-and-whitelisted",
-    "invalid-file-preserved",
-    "cancel-import-preserved",
-    "isolated-context-imported",
-    "edited-and-refreshed",
-    "summary-copied"
+    "exported-and-whitelisted"
   ],
-  "message": "委托草稿文件迁移真实浏览器检查通过。"
+  "error": "page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:45111/momos-atelier/#/commission\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:45111/momos-atelier/#/commission\", waiting until \"domcontentloaded\"\u001b[22m\n\n    at configurePage (/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/scripts/smoke_momos_draft_transfer.mjs:178:14)\n    at async file:///data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/scripts/smoke_momos_draft_transfer.mjs:250:3"
 }
