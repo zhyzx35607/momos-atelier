@@ -124,6 +124,27 @@ function cancelBriefPreview() {
   briefCopyMessage.value = ''
 }
 
+async function focusPreviewField(testId) {
+  previewVisible.value = false
+  briefCopyMessage.value = ''
+  await nextTick()
+  const field = document.querySelector(`[data-testid="${testId}"]`)
+  if (!field) return
+  field.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  try {
+    field.focus({ preventScroll: true })
+  } catch {
+    field.focus()
+  }
+}
+
+function previewOptionLabel(field, options, id) {
+  const option = options.find((item) => item.id === id)
+  if (!option) return ''
+  const [defaultLabel, chineseLabel] = briefOptionLabels[field]?.[id] ?? []
+  return option.label === defaultLabel ? chineseLabel : option.label.trim()
+}
+
 async function copyBriefPreview() {
   briefCopyMessage.value = ''
   try {
@@ -774,6 +795,86 @@ function submitBrief() {
             <h3 id="brief-preview-heading">需求单预览</h3>
             <p>仅包含作品需求与参考估价，不含联系方式。</p>
           </div>
+          <div class="brief-preview-groups">
+            <section class="brief-preview-group" data-testid="group-commission-preview-artwork" aria-labelledby="commission-preview-artwork-heading">
+              <div class="brief-preview-group-heading">
+                <h4 id="commission-preview-artwork-heading">作品设置</h4>
+                <button type="button" class="draft-button brief-preview-edit" data-testid="edit-commission-preview-artwork" @click="focusPreviewField('commission-size')">
+                  编辑
+                </button>
+              </div>
+              <dl class="brief-preview-details">
+                <div>
+                  <dt>画作类型</dt>
+                  <dd>{{ previewOptionLabel('artworkTypes', pricing.artworkTypes, form.artworkType) || '尚未选择' }}</dd>
+                </div>
+                <div>
+                  <dt>画布尺寸</dt>
+                  <dd>{{ previewOptionLabel('sizes', pricing.sizes, form.size) || '尚未选择' }}</dd>
+                </div>
+                <div>
+                  <dt>使用方式</dt>
+                  <dd>{{ previewOptionLabel('usages', pricing.usages, form.usage) || '尚未选择' }}</dd>
+                </div>
+                <div>
+                  <dt>期望交付时间</dt>
+                  <dd>{{ previewOptionLabel('deadlines', pricing.deadlines, form.deadline) || '尚未选择' }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="brief-preview-group" data-testid="group-commission-preview-idea" aria-labelledby="commission-preview-idea-heading">
+              <div class="brief-preview-group-heading">
+                <h4 id="commission-preview-idea-heading">创意说明</h4>
+                <button type="button" class="draft-button brief-preview-edit" data-testid="edit-commission-preview-idea" @click="focusPreviewField('commission-idea')">
+                  编辑
+                </button>
+              </div>
+              <p class="brief-preview-value">{{ form.idea.trim() ? form.idea : '尚未填写' }}</p>
+            </section>
+
+            <section class="brief-preview-group" data-testid="group-commission-preview-references" aria-labelledby="commission-preview-references-heading">
+              <div class="brief-preview-group-heading">
+                <h4 id="commission-preview-references-heading">参考资料</h4>
+                <button type="button" class="draft-button brief-preview-edit" data-testid="edit-commission-preview-references" @click="focusPreviewField('commission-references')">
+                  编辑
+                </button>
+              </div>
+              <ul v-if="references.length" class="brief-preview-links">
+                <li v-for="reference in references" :key="reference">
+                  <a :href="reference" target="_blank" rel="noopener noreferrer">{{ reference }}</a>
+                </li>
+              </ul>
+              <p v-else class="brief-preview-value">尚未添加参考链接</p>
+              <div v-if="workReference" class="brief-preview-work-reference">
+                <span>参考作品</span>
+                <a :href="workReference.url" target="_blank" rel="noopener noreferrer">
+                  <strong>{{ workReference.title }}</strong>
+                  <small>{{ workReference.url }}</small>
+                </a>
+              </div>
+            </section>
+
+            <section class="brief-preview-group" data-testid="group-commission-preview-estimate" aria-labelledby="commission-preview-estimate-heading">
+              <div class="brief-preview-group-heading">
+                <h4 id="commission-preview-estimate-heading">预估明细</h4>
+                <button type="button" class="draft-button brief-preview-edit" data-testid="edit-commission-preview-estimate" @click="focusPreviewField('commission-size')">
+                  编辑
+                </button>
+              </div>
+              <div class="brief-preview-estimate-lines">
+                <div v-for="(item, index) in activeEstimate.lineItems" :key="`${item.label}-${index}`">
+                  <span>{{ item.label }}</span>
+                  <strong>{{ money(item.amount, activeEstimate.currency) }}</strong>
+                </div>
+              </div>
+              <div class="brief-preview-estimate-total">
+                <span>预估总额</span>
+                <strong>{{ money(activeEstimate.total, activeEstimate.currency) }}</strong>
+              </div>
+              <p class="brief-preview-estimate-note">{{ activeEstimate.note }}</p>
+            </section>
+          </div>
           <textarea
             ref="previewTextarea"
             class="brief-preview-text"
@@ -931,6 +1032,28 @@ function submitBrief() {
 .brief-preview { display: grid; gap: .5rem; margin-top: .95rem; padding-top: .95rem; border-top: 1px solid var(--c-line); }
 .brief-preview-heading h3 { margin: 0; font-size: 1rem; }
 .brief-preview-heading p { margin: .2rem 0 0; color: var(--c-muted); font-size: .78rem; line-height: 1.45; }
+.brief-preview-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.brief-preview-group { display: grid; gap: .65rem; min-width: 0; padding: .8rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg-soft); }
+.brief-preview-group-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; min-width: 0; }
+.brief-preview-group-heading h4 { margin: 0; font-size: .88rem; }
+.brief-preview-edit { flex: 0 0 auto; min-height: 32px; padding: .35rem .6rem; font-size: .72rem; }
+.brief-preview-details { display: grid; gap: .35rem; margin: 0; font-size: .78rem; }
+.brief-preview-details div { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; min-width: 0; }
+.brief-preview-details dt { color: var(--c-muted); }
+.brief-preview-details dd { margin: 0; overflow-wrap: anywhere; text-align: right; }
+.brief-preview-value, .brief-preview-estimate-note { min-width: 0; margin: 0; color: var(--c-text); font-size: .78rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.brief-preview-links { display: grid; gap: .35rem; min-width: 0; margin: 0; padding-left: 1.1rem; font-size: .78rem; }
+.brief-preview-links a, .brief-preview-work-reference a { min-width: 0; color: var(--c-primary-deep); overflow-wrap: anywhere; }
+.brief-preview-work-reference { display: grid; gap: .25rem; min-width: 0; padding-top: .45rem; border-top: 1px dashed var(--c-line); font-size: .75rem; }
+.brief-preview-work-reference span { color: var(--c-muted); font-weight: 800; }
+.brief-preview-work-reference a { display: grid; gap: .15rem; }
+.brief-preview-work-reference small { color: var(--c-muted); font-size: .7rem; font-weight: 500; overflow-wrap: anywhere; }
+.brief-preview-estimate-lines { display: grid; gap: .35rem; min-width: 0; font-size: .78rem; }
+.brief-preview-estimate-lines div, .brief-preview-estimate-total { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; min-width: 0; }
+.brief-preview-estimate-lines span { color: var(--c-muted); }
+.brief-preview-estimate-lines strong, .brief-preview-estimate-total strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.brief-preview-estimate-total { padding-top: .45rem; border-top: 1px dashed var(--c-line); font-weight: 800; }
+.brief-preview-estimate-total strong { color: var(--c-primary-deep); }
 .brief-preview-text { width: 100%; min-height: 12rem; padding: .75rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg); color: var(--c-text); font: inherit; font-size: .82rem; line-height: 1.5; resize: vertical; }
 .brief-preview-text:focus { border-color: var(--c-primary); outline: 2px solid color-mix(in srgb, var(--c-primary) 30%, transparent); }
 .brief-copy-button { margin-top: 0; cursor: pointer; }
@@ -953,5 +1076,5 @@ function submitBrief() {
 .draft-import-error { color: var(--c-primary-deep); font-weight: 800; }
 .submit-status { margin-top: .9rem; color: var(--c-muted); font-size: .82rem; text-align: center; }
 @media (max-width: 850px) { .commission-layout { grid-template-columns: minmax(0, 1fr); } .estimate-card { position: static; grid-row: 1; } }
-@media (max-width: 620px) { .choice-grid { grid-template-columns: minmax(0, 1fr); } .choice-card { min-height: 3.7rem; } .select-grid, .contact-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) { .choice-grid { grid-template-columns: minmax(0, 1fr); } .choice-card { min-height: 3.7rem; } .select-grid, .contact-grid { grid-template-columns: minmax(0, 1fr); } .brief-preview-groups { grid-template-columns: minmax(0, 1fr); } .brief-preview-details div { align-items: flex-start; flex-direction: column; gap: .12rem; } .brief-preview-details dd { text-align: left; } }
 </style>

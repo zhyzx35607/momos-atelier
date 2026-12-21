@@ -83,6 +83,19 @@ jobs:
         with:
           name: commission-brief-copy-${{ github.sha }}
           path: ${{ runner.temp }}/commission-brief-copy/
+      - name: 验证委托需求单预览审阅
+        env:
+          COMMISSION_REVIEW_EVIDENCE_DIR: ${{ runner.temp }}/commission-review
+        run: |
+          set -o pipefail
+          mkdir -p "$COMMISSION_REVIEW_EVIDENCE_DIR"
+          npm run smoke:commission-review 2>&1 | tee "$COMMISSION_REVIEW_EVIDENCE_DIR/ci-console.log"
+      - name: 上传委托需求单预览审阅证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: commission-review-${{ github.sha }}
+          path: ${{ runner.temp }}/commission-review/
       - name: 验证委托草稿文件备份与恢复
         env:
           COMMISSION_DRAFT_TRANSFER_EVIDENCE_DIR: ${{ runner.temp }}/commission-draft-transfer
