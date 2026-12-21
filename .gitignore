@@ -36,10 +36,14 @@ docs/verification/watermarked-previews/
 .task-*/node-compile-cache/
 .smoke-core-tmp/node-compile-cache/
 .t/**/node-compile-cache/
+node-compile-cache/
+**/node-compile-cache/
 # 浏览器配置与 Playwright 下载缓存
 .task-browser-home/
 .task-playwright-browsers/
 .task-*/playwright-download-*/
+**/.config/google-chrome-for-testing/
+**/Crash Reports/
 # 选图册浏览器烟测临时文件
 .contact-sheet-chromium-*/
 .contact-sheet-smoke-*/

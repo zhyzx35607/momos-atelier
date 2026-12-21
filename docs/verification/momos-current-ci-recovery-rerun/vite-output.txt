@@ -1,0 +1,6 @@
+
+  VITE v8.4.0  ready in 5132 ms
+
+  ➜  Local:   http://127.0.0.1:33783/momos-atelier/
+11:00:40 AM [vite] (client) [optimizer] scanning dependencies...
+11:01:02 AM [vite] (client) [optimizer] bundling dependencies...

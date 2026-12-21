@@ -415,6 +415,7 @@ npm run smoke:unsaved-work-recovery # 作品草稿刷新与关闭重开恢复、
 node scripts/smoke_draft_version_compare.mjs # 手帐已保存版本对比、返回编辑与未保存内容保留
 npm run smoke:commission-builder  # 委托需求提交、简报下载与工作台流程
 node scripts/smoke_work_to_commission.mjs # 真实作品带入、明确替换、保留已有需求与草稿及简报复制
+node scripts/smoke_momos_current_ci_recovery.mjs # 作品带入委托、保存草稿、刷新恢复与清除
 npm run smoke:commission-quotes   # 从委托需求编辑报价、预览、客户确认并刷新核对金额
 npm run smoke:commission-approvals # 方案分享、客户确认/意见和委托详情状态
 npm run smoke:commission-deliverables # 发布最终作品交付页、客户下载和项目状态
@@ -446,6 +447,8 @@ npx playwright test e2e/artwork-version-compare.spec.js
 npm run smoke:artwork-version-compare
 node scripts/smoke-delivery-gallery.mjs --help
 ```
+
+该集成检查会使用已安装的 Chromium 打开真实 Vite 应用，验证从作品详情带入委托、填写并保存草稿、刷新后恢复全部字段和作品引用，以及清除草稿；它不会提交正式委托。截图、Vite 输出和 `result.json` 默认保存在 `docs/verification/momos-current-ci-recovery/`。
 
 需要单独检查本地画廊预览和委托收件箱时，可运行：
 
@@ -510,7 +513,7 @@ node scripts/smoke-work-backup-restore.mjs
 
 这是一个静态单页应用。委托项目、交付文件记录、报价草稿与版本、委托表单草稿、画廊、选片资料、作品收藏、作品副本、原作的本地编辑覆盖及按作品 ID 隔离的未保存作品草稿，均保存在当前浏览器的本地存储中，不会自动同步到其他浏览器或设备。委托表单草稿 v1 保存画作类型、尺寸、用途、期望时间、创意说明、参考链接和所选参考作品 ID，不保存参考作品名称、链接、图片或称呼与邮箱等联系方式；提交成功后会清除该草稿。同一标签页在作品详情与表单间往返时，当前填写内容（含联系方式）仅暂存在内存；刷新后需明确恢复已保存草稿，未保存内容不会恢复。参考作品的名称与链接会进入简报和提交记录，但不包含作品图片附件，也不会将本机副本同步到其他设备。刷新页面后，作品收藏与正式保存的标题、描述和调色板仍会保留；原作的本地覆盖不会改写项目静态素材，编辑副本不会改变原作。未保存草稿需重新进入对应编辑器确认恢复，恢复前不影响正式版；放弃只删除对应草稿，正式保存成功后也会清理该草稿。
 
-本机存储不是云端备份或版本系统。更换浏览器或设备无法读取这里的数据，隐私浏览模式结束或清除站点数据可能使正式保存内容和恢复草稿丢失；浏览器拒绝写入时也不能保证恢复。要让客户跨设备查看已发布的交付画廊，请配置共享 API 并发送发布后的客户链接；该 API 不会同步作品编辑器的本机草稿。打印版可由创作者在浏览器中另存为 PDF。
+本机存储不是云端备份或版本系统。委托表单与作品草稿恢复仅适用于保存草稿的同一浏览器配置和相同来源（协议、主机名与端口）；更换浏览器或设备、隐私浏览模式结束、清除站点数据，或浏览器拒绝写入时，都不能保证正式保存内容或恢复草稿仍可用。排查问题时不要直接清除站点数据。要让客户跨设备查看已发布的交付画廊，请配置共享 API 并发送发布后的客户链接；该 API 不会同步作品编辑器的本机草稿。打印版可由创作者在浏览器中另存为 PDF。
 
 ## 单作品备份与恢复
 
