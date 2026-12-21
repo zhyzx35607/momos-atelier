@@ -20,7 +20,7 @@
     "smoke:client-feedback": "playwright test e2e/client-feedback.spec.js --project=desktop-chromium",
     "smoke:commission-milestones": "node scripts/smoke-commission-milestones.mjs",
     "smoke:commission-intake": "node scripts/smoke-commission-intake.mjs",
-    "smoke:commission-draft-resume": "node scripts/smoke_commission_draft_resume.mjs",
+    "smoke:commission-draft-resume": "node scripts/smoke_commission_draft_resume.mjs && node scripts/smoke_momos_draft_resume_recovery.mjs",
     "smoke:commission-brief-copy": "node scripts/smoke_momos_commission_brief.mjs",
     "smoke:commission-draft-transfer": "node scripts/smoke_momos_draft_transfer.mjs",
     "smoke:work-to-commission": "node scripts/smoke_work_to_commission.mjs",

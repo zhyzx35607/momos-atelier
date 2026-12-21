@@ -1,0 +1,11 @@
+{
+  "result": "通过",
+  "checks": [
+    "真实应用中多字段草稿保存到 localStorage",
+    "刷新后手动恢复全部草稿字段",
+    "关闭 Chromium 持久化上下文并重新启动后手动恢复字段",
+    "重新打开后修改并再次保存，再重启浏览器核对修改内容",
+    "无 console.error、未捕获页面异常或 HTTP 5xx"
+  ],
+  "screenshot": "commission-draft-restored-after-reopen.png"
+}

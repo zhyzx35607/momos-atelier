@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "evidenceDirectory": "/data/factory-workspaces/auto-20261222-momos-commission-draft-transfer/docs/verification/commission-draft-transfer",
+  "evidenceDirectory": "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/commission-draft-transfer",
   "steps": [
     "vite-ready",
     "exported-and-whitelisted",

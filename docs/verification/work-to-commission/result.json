@@ -1,37 +1,61 @@
 {
-  "status": "failed",
-  "startedAt": "2026-12-21T12:34:36.850Z",
-  "finishedAt": "2026-12-21T12:36:11.016Z",
-  "evidenceDirectory": "/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/docs/verification/work-to-commission",
+  "status": "passed",
+  "startedAt": "2026-12-21T18:24:44.112Z",
+  "finishedAt": "2026-12-21T18:29:08.026Z",
+  "evidenceDirectory": "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission",
   "artifacts": {
-    "clipboardText": "/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/docs/verification/work-to-commission/clipboard-result.txt",
-    "viteOutput": "/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/docs/verification/work-to-commission/vite-output.txt",
+    "clipboardText": "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/clipboard-result.txt",
+    "viteOutput": "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/vite-output.txt",
     "screenshots": [
-      "/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/docs/verification/work-to-commission/01-work-detail.png",
-      "/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/docs/verification/work-to-commission/02-reference-and-draft.png",
-      "/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/docs/verification/work-to-commission/failure.png"
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/01-work-detail.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/02-reference-and-draft.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/03-draft-restored.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/04-saved-draft-replacement-choice.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/05-saved-draft-kept.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/06-live-form-replacement-choice.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/07-preview-and-actual-clipboard.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/08-updated-reference-restored.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/09-reference-removed.png",
+      "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/10-draft-cleared-fields-kept.png"
     ],
-    "result": "/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/docs/verification/work-to-commission/result.json"
+    "result": "/data/factory-workspaces/auto-20261222-momos-draft-resume-ci-root-repair/docs/verification/work-to-commission/result.json"
   },
-  "appUrl": "http://127.0.0.1:46135/momos-atelier/",
-  "browserPath": "/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+  "appUrl": "http://127.0.0.1:40031/momos-atelier/",
+  "browserPath": "/usr/bin/google-chrome",
   "mockedNetwork": false,
   "browserInstallAttempted": false,
   "completedChecks": [
-    "Real home → artwork detail → existing commission form; named artwork link and version-1 local draft verified"
+    "Real home → artwork detail → existing commission form; named artwork link and version-1 local draft verified",
+    "Explicit draft restore recovers all saved fields and the artwork reference without saving contact details",
+    "A saved-draft-only entry requires an explicit keep/replace choice; both choices preserve all other saved fields and free links",
+    "Live unsaved options, multiline idea, free links, and contact fields survive gallery navigation, canceling, and confirmed reference replacement",
+    "Existing brief preview and actual Clipboard API output include the chosen artwork title/detail URL and preserve free links, while excluding contacts and the previous artwork",
+    "Updated reference restore, removal without data loss, restoration after removal, saved removal, and the original clear-draft behavior all remain functional"
   ],
   "artworks": {
     "initialWork": {
       "id": "cloud-tea",
       "title": "云端下午茶",
-      "url": "http://127.0.0.1:46135/momos-atelier/#/works?work=cloud-tea"
+      "url": "http://127.0.0.1:40031/momos-atelier/#/works?work=cloud-tea"
+    },
+    "replacementWork": {
+      "id": "sakura-dream",
+      "title": "樱花梦境",
+      "url": "http://127.0.0.1:40031/momos-atelier/#/works?work=sakura-dream"
     }
   },
-  "clipboardLength": 0,
+  "clipboardLength": 363,
   "screenshots": [
     "01-work-detail.png",
     "02-reference-and-draft.png",
-    "failure.png"
+    "03-draft-restored.png",
+    "04-saved-draft-replacement-choice.png",
+    "05-saved-draft-kept.png",
+    "06-live-form-replacement-choice.png",
+    "07-preview-and-actual-clipboard.png",
+    "08-updated-reference-restored.png",
+    "09-reference-removed.png",
+    "10-draft-cleared-fields-kept.png"
   ],
   "errors": {
     "console": [],
@@ -39,10 +63,7 @@
     "http5xx": [],
     "cleanup": []
   },
-  "failure": {
-    "message": "expect(locator).toBeChecked() failed\n\nLocator:  locator('input[name=\"artworkType\"][value=\"scene\"]')\nExpected: checked\nReceived: unchecked\nTimeout:  30000ms\n\nCall log:\n  - Expect \"toBeChecked\" locator('input[name=\"artworkType\"][value=\"scene\"]') with timeout 30000ms\n  - waiting for locator('input[name=\"artworkType\"][value=\"scene\"]')\n    54 × locator resolved to <input required=\"\" type=\"radio\" value=\"scene\" data-v-1d015066=\"\" name=\"artworkType\"/>\n       - unexpected value \"unchecked\"\n",
-    "stack": "Error: expect(locator).toBeChecked() failed\n\nLocator:  locator('input[name=\"artworkType\"][value=\"scene\"]')\nExpected: checked\nReceived: unchecked\nTimeout:  30000ms\n\nCall log:\n  - Expect \"toBeChecked\" locator('input[name=\"artworkType\"][value=\"scene\"]') with timeout 30000ms\n  - waiting for locator('input[name=\"artworkType\"][value=\"scene\"]')\n    54 × locator resolved to <input required=\"\" type=\"radio\" value=\"scene\" data-v-1d015066=\"\" name=\"artworkType\"/>\n       - unexpected value \"unchecked\"\n\n    at captureRawStack (/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/node_modules/playwright-core/lib/coreBundle.js:9551:17)\n    at callMatcherAsStep (/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/node_modules/playwright/lib/matchers/expect.js:13342:57)\n    at Object.toBeChecked (/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/node_modules/playwright/lib/matchers/expect.js:13334:23)\n    at expectEntry (/data/factory-workspaces/auto-20261222-momos-commission-brief-copy/scripts/smoke_work_to_commission.mjs:107:89)\n    at /data/factory-workspaces/auto-20261222-momos-commission-brief-copy/scripts/smoke_work_to_commission.mjs:320:9"
-  },
+  "failure": null,
   "cleanup": {
     "serverStopped": true
   }

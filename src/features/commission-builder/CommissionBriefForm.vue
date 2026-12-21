@@ -32,7 +32,8 @@ const submitting = ref(false)
 const referenceError = ref(false)
 const draftMessage = ref('')
 const submitMessage = ref('')
-const savedDraftAvailable = ref(hasStoredDraft())
+const storedDraftPresent = ref(hasStoredDraft())
+const savedDraftAvailable = ref(readSavedDraft() !== null)
 const draftFileInput = ref(null)
 const pendingImportedDraft = ref(null)
 const pendingImportFileName = ref('')
@@ -229,6 +230,7 @@ function saveDraft(source) {
   }
   try {
     storage.setItem(COMMISSION_DRAFT_STORAGE_KEY, JSON.stringify(draft))
+    storedDraftPresent.value = true
     savedDraftAvailable.value = true
     draftMessage.value = tr('草稿已保存在此设备。', 'Draft saved on this device.', 'このデバイスに下書きを保存しました。')
     return true
@@ -411,6 +413,8 @@ function resumeDraft() {
   if (submitted.value || submitting.value) return
   const draft = readSavedDraft()
   if (!draft) {
+    savedDraftAvailable.value = false
+    storedDraftPresent.value = hasStoredDraft()
     draftMessage.value = tr('找不到可恢复的草稿，请清除后重新保存。', 'No usable draft was found. Clear it and save again.', '復元できる下書きがありません。削除してから保存し直してください。')
     return
   }
@@ -485,7 +489,8 @@ function handleRouteReference() {
   if (!restoredSnapshot) {
     const draft = readSavedDraft()
     if (draft) applyDraft(draft)
-    savedDraftAvailable.value = hasStoredDraft()
+    savedDraftAvailable.value = draft !== null
+    storedDraftPresent.value = hasStoredDraft()
   }
 
   if (sameWorkReference(workReference.value, requestedReference)) {
@@ -558,6 +563,7 @@ function clearDraft() {
   }
   try {
     storage.removeItem(COMMISSION_DRAFT_STORAGE_KEY)
+    storedDraftPresent.value = false
     savedDraftAvailable.value = false
     draftMessage.value = tr('已清除此设备上的草稿。', 'Draft cleared from this device.', 'このデバイスの下書きを削除しました。')
   } catch {
@@ -794,7 +800,7 @@ function submitBrief() {
             <button v-if="savedDraftAvailable || hasFormContent()" type="button" class="draft-button" data-testid="commission-resume-draft" :disabled="!savedDraftAvailable || submitted || submitting" @click="resumeDraft">
               {{ tr('恢复草稿', 'Resume draft', '下書きを復元') }}
             </button>
-            <button v-if="savedDraftAvailable" type="button" class="draft-button draft-clear-button" data-testid="commission-clear-draft" @click="clearDraft">
+            <button v-if="storedDraftPresent" type="button" class="draft-button draft-clear-button" data-testid="commission-clear-draft" @click="clearDraft">
               {{ tr('清除草稿', 'Clear draft', '下書きを削除') }}
             </button>
           </div>

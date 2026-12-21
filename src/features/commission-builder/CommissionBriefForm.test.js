@@ -119,6 +119,53 @@ afterEach(() => {
 })
 
 describe('commission brief draft transfer', () => {
+  it('resumes a valid saved draft after mounting', async () => {
+    localStorage.setItem(storageKey, JSON.stringify({
+      version: 1,
+      artworkType: 'scene',
+      size: 'large',
+      usage: 'commercial',
+      deadline: 'rush',
+      idea: 'Saved commission idea',
+      referenceText: 'https://saved.example/reference',
+    }))
+    const { container } = await mountForm()
+
+    const resumeButton = byTestId(container, 'commission-resume-draft')
+    expect(resumeButton.disabled).toBe(false)
+    resumeButton.click()
+    await flush()
+
+    expect(currentEditableSnapshot(container)).toMatchObject({
+      artworkType: 'scene',
+      size: 'large',
+      usage: 'commercial',
+      deadline: 'rush',
+      idea: 'Saved commission idea',
+      referenceText: 'https://saved.example/reference',
+      name: '',
+      email: '',
+    })
+  })
+
+  it('keeps malformed stored drafts clearable without enabling resume', async () => {
+    localStorage.setItem(storageKey, '{not-json')
+    const { container } = await mountForm()
+
+    expect(byTestId(container, 'commission-resume-draft')).toBeNull()
+    expect(byTestId(container, 'commission-clear-draft')).not.toBeNull()
+
+    input(container, 'commission-idea', 'New unsaved content')
+    await flush()
+    expect(byTestId(container, 'commission-resume-draft').disabled).toBe(true)
+
+    byTestId(container, 'commission-clear-draft').click()
+    await flush()
+
+    expect(localStorage.getItem(storageKey)).toBeNull()
+    expect(byTestId(container, 'commission-clear-draft')).toBeNull()
+  })
+
   it('exports only editable commission content and uses the latest values', async () => {
     const { container } = await mountForm()
     chooseArtworkType(container, 'scene')
