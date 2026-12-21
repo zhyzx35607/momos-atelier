@@ -427,7 +427,7 @@ try {
   await screenshot('10-draft-cleared-fields-kept.png')
   await page.reload({ waitUntil: 'domcontentloaded' })
   assert.equal(await storedDraft(page), null, 'A cleared draft does not reappear after reloading')
-  await expect(page.getByTestId('commission-resume-draft')).toBeDisabled()
+  await expect(page.getByTestId('commission-resume-draft')).toHaveCount(0)
   completedChecks.push('Updated reference restore, removal without data loss, restoration after removal, saved removal, and the original clear-draft behavior all remain functional')
 
   await delay(250)
