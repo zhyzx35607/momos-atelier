@@ -499,6 +499,46 @@ function submitBrief() {
           </label>
         </section>
 
+        <section v-if="pendingWorkReference" class="form-card clay-card commission-reference-choice" data-testid="commission-reference-choice" aria-labelledby="reference-choice-heading" role="status">
+          <div class="form-section-heading">
+            <span class="step-mark" aria-hidden="true">↗</span>
+            <div>
+              <h2 id="reference-choice-heading">{{ tr('是否替换参考作品？', 'Replace the artwork reference?', '参考作品を変更しますか？') }}</h2>
+              <p>{{ tr('已保留当前填写内容。请选择是否将新作品作为参考。', 'Your current form content is preserved. Choose whether to use this artwork as the reference.', '入力内容は保持されています。この作品を参考にするか選んでください。') }}</p>
+              <p class="commission-reference-incoming">{{ pendingWorkReference.title }}</p>
+            </div>
+          </div>
+          <div class="draft-actions">
+            <button type="button" class="draft-button" data-testid="commission-confirm-work-reference" :disabled="submitted || submitting" @click="confirmWorkReference">
+              {{ tr('替换为此作品', 'Use this artwork', 'この作品に変更') }}
+            </button>
+            <button type="button" class="draft-button" data-testid="commission-keep-work-reference" :disabled="submitted || submitting" @click="keepWorkReference">
+              {{ tr('保留当前参考', 'Keep current reference', '現在の参考を保持') }}
+            </button>
+          </div>
+        </section>
+
+        <section v-if="workReference" class="form-card clay-card commission-reference-card" data-testid="commission-work-reference" aria-labelledby="commission-reference-heading">
+          <div class="form-section-heading">
+            <span class="step-mark" aria-hidden="true">✦</span>
+            <div class="commission-reference-details">
+              <h2 id="commission-reference-heading">{{ tr('参考作品', 'Artwork reference', '参考作品') }}</h2>
+              <a :href="workReference.url" target="_blank" rel="noopener noreferrer">
+                <strong>{{ workReference.title }}</strong>
+                <small>{{ workReference.url }}</small>
+              </a>
+            </div>
+          </div>
+          <div class="draft-actions">
+            <button type="button" class="draft-button" data-testid="commission-change-work-reference" :disabled="submitted || submitting" @click="changeWorkReference">
+              {{ tr('从作品集中选择', 'Choose from gallery', '作品一覧から選ぶ') }}
+            </button>
+            <button type="button" class="draft-button draft-clear-button" data-testid="commission-remove-work-reference" :disabled="submitted || submitting" @click="removeWorkReference">
+              {{ tr('移除参考作品', 'Remove artwork reference', '参考作品を削除') }}
+            </button>
+          </div>
+        </section>
+
         <section class="form-card clay-card" aria-labelledby="contact-heading">
           <div class="form-section-heading">
             <span class="step-mark">03</span>
@@ -576,7 +616,7 @@ function submitBrief() {
             <button type="button" class="draft-button" data-testid="commission-save-draft" :disabled="submitted || submitting" @click="saveDraft">
               {{ tr('保存本地草稿', 'Save local draft', 'ローカル下書きを保存') }}
             </button>
-            <button v-if="savedDraftAvailable" type="button" class="draft-button" data-testid="commission-resume-draft" :disabled="submitted || submitting" @click="resumeDraft">
+            <button v-if="savedDraftAvailable || hasFormContent()" type="button" class="draft-button" data-testid="commission-resume-draft" :disabled="!savedDraftAvailable || submitted || submitting" @click="resumeDraft">
               {{ tr('恢复草稿', 'Resume draft', '下書きを復元') }}
             </button>
             <button v-if="savedDraftAvailable" type="button" class="draft-button draft-clear-button" data-testid="commission-clear-draft" @click="clearDraft">
@@ -626,6 +666,12 @@ function submitBrief() {
 .field-hint { display: block; justify-self: end; color: var(--c-muted); font-size: .75rem; font-weight: 500; }
 .reference-error { color: var(--c-primary-deep); font-weight: 800; }
 .references-field { margin-top: 1rem; }
+.commission-reference-choice, .commission-reference-card { display: grid; gap: .65rem; }
+.commission-reference-choice .form-section-heading, .commission-reference-card .form-section-heading { margin-bottom: 0; }
+.commission-reference-incoming { margin-top: .4rem; color: var(--c-primary-deep); font-weight: 800; }
+.commission-reference-details { display: grid; gap: .35rem; min-width: 0; }
+.commission-reference-details a { display: grid; gap: .2rem; color: var(--c-primary-deep); overflow-wrap: anywhere; }
+.commission-reference-details small { color: var(--c-muted); font-size: .75rem; font-weight: 500; }
 .contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 .estimate-card { position: sticky; top: 6rem; overflow: hidden; padding: 1.6rem; border: 1px solid color-mix(in srgb, var(--c-primary) 24%, transparent); }
 .estimate-sticker { position: absolute; top: -14px; right: 16px; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--c-primary); color: #fff; font-size: 1.5rem; transform: rotate(12deg); box-shadow: var(--shadow-flat); }

@@ -87,7 +87,14 @@ function editWork(work) {
 }
 function commissionWork(work) {
   const reference = resolveWorkReference(work.id)
-  if (reference) router.push({ name: 'commission', query: { work: reference.id } })
+  if (!reference) return
+  const returnToken = Array.isArray(route.query.commissionReturn)
+    ? route.query.commissionReturn[0]
+    : route.query.commissionReturn
+  router.push({
+    name: 'commission',
+    query: { work: reference.id, ...(returnToken ? { return: returnToken } : {}) },
+  })
 }
 function downloadWorkBackup(work) {
   workBackupSuccess.value = ''
