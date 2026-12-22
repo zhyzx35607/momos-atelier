@@ -219,8 +219,11 @@ function downloadDeliveryAsset(asset) {
       </section>
 
       <CommissionStages
-        v-if="portal?.projectStages?.length"
-        :stages="portal.projectStages"
+        v-if="portal && (portal.projectStages?.length || portal.currentStage || portal.progressDescription || portal.nextStep)"
+        :stages="portal.projectStages || []"
+        :current-stage="portal.currentStage || ''"
+        :progress-description="portal.progressDescription || ''"
+        :next-step="portal.nextStep || ''"
       />
 
       <section v-if="portal?.milestones?.length" class="portal-card" aria-labelledby="milestones-title">

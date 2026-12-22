@@ -24,6 +24,9 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
   await editor.getByTestId('stage-note-1').fill('整理高分辨率文件并发送交付链接。')
   await editor.getByTestId('stage-up-1').click()
   await editor.getByTestId('stage-status-0').selectOption('complete')
+  await editor.getByTestId('current-stage-input').fill('线稿绘制中')
+  await editor.getByTestId('progress-description-input').fill('已完成构图和色彩方案，正在绘制角色线稿。')
+  await editor.getByTestId('next-step-input').fill('完成线稿后发给你确认')
   await editor.getByTestId('stage-save').click()
   await expect(editor.getByTestId('stage-save-state')).toContainText('阶段已同步到共享委托')
 
@@ -35,6 +38,9 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
   await expect(editor.getByTestId('stage-name-1')).toHaveValue('草稿')
   await expect(editor.getByTestId('stage-date-1')).toHaveValue('2027-03-05')
   await expect(editor.getByTestId('stage-note-1')).toHaveValue('完成首轮草图并发送客户确认。')
+  await expect(editor.getByTestId('current-stage-input')).toHaveValue('线稿绘制中')
+  await expect(editor.getByTestId('progress-description-input')).toHaveValue('已完成构图和色彩方案，正在绘制角色线稿。')
+  await expect(editor.getByTestId('next-step-input')).toHaveValue('完成线稿后发给你确认')
 
   await page.reload()
   const refreshedBrief = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
@@ -69,6 +75,9 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
     await expect(stageRows.locator('h3')).toHaveText(['最终交付', '草稿'])
     await expect(clientPage.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
     await expect(clientPage.getByTestId('stage-next-step')).toContainText('草稿')
+    await expect(clientPage.getByTestId('current-stage-value')).toHaveText('线稿绘制中')
+    await expect(clientPage.getByTestId('progress-description-value')).toHaveText('已完成构图和色彩方案，正在绘制角色线稿。')
+    await expect(clientPage.getByTestId('next-step-value')).toHaveText('完成线稿后发给你确认')
 
     const delivery = stageRows.nth(0)
     await expect(delivery).toContainText('已完成')

@@ -313,8 +313,16 @@ function saveMilestones(briefId, milestones) {
   portalRefresh.value += 1
 }
 
-function saveProjectStages(briefId, stages) {
-  emit('save-project-stages', { briefId, stages })
+function saveProjectStages(briefId, payload) {
+  const progress = Array.isArray(payload) ? {} : (payload || {})
+  const stages = Array.isArray(payload) ? payload : (progress.stages || [])
+  emit('save-project-stages', {
+    briefId,
+    stages,
+    currentStage: String(progress.currentStage ?? ''),
+    progressDescription: String(progress.progressDescription ?? ''),
+    nextStep: String(progress.nextStep ?? ''),
+  })
   portalRefresh.value += 1
 }
 
@@ -848,6 +856,9 @@ onBeforeUnmount(() => {
         />
         <CommissionStages
           :stages="portalFor(brief.id)?.projectStages || []"
+          :current-stage="portalFor(brief.id)?.currentStage || ''"
+          :progress-description="portalFor(brief.id)?.progressDescription || ''"
+          :next-step="portalFor(brief.id)?.nextStep || ''"
           editable
           :save-state="props.stageSaveStates[brief.id]"
           @save="saveProjectStages(brief.id, $event)"

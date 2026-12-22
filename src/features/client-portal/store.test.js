@@ -7,7 +7,9 @@ import {
   portals,
   readPortals,
   saveMilestones,
+  saveProjectStages,
   sendQuote,
+  updatePortal,
 } from './store.js'
 
 const brief = {
@@ -85,6 +87,50 @@ describe('client quote and milestone store', () => {
       quote: { estimate: 125, currency: 'USD', status: 'draft' },
       milestones: [{ id: 'milestone-1', amount: 125, status: 'pending' }],
       activity: [],
+      currentStage: '',
+      progressDescription: '',
+      nextStep: '',
+    })
+  })
+
+  it('persists progress fields and normalizes invalid patch values', () => {
+    updatePortal(brief.id, {
+      currentStage: 'Sketching',
+      progressDescription: 'Preparing the first draft.',
+      nextStep: 'Client review',
+    })
+
+    expect(getPortal(brief.id)).toMatchObject({
+      currentStage: 'Sketching',
+      progressDescription: 'Preparing the first draft.',
+      nextStep: 'Client review',
+    })
+
+    updatePortal(brief.id, { currentStage: 42, progressDescription: null })
+    expect(readPortals()[0]).toMatchObject({
+      currentStage: '',
+      progressDescription: '',
+      nextStep: 'Client review',
+    })
+  })
+
+  it('persists progress fields on the first project stage save', () => {
+    saveProjectStages(
+      brief.id,
+      [{ id: 'sketch', name: 'Sketch', date: '2027-04-10', description: 'First draft', status: 'complete' }],
+      brief,
+      {
+        currentStage: 'Sketch',
+        progressDescription: 'Preparing the first draft.',
+        nextStep: 'Client review',
+      },
+    )
+
+    expect(getPortal(brief.id)).toMatchObject({
+      projectStages: [{ id: 'sketch', status: 'complete' }],
+      currentStage: 'Sketch',
+      progressDescription: 'Preparing the first draft.',
+      nextStep: 'Client review',
     })
   })
 })

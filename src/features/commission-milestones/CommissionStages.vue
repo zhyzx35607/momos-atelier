@@ -13,15 +13,31 @@ const props = defineProps({
   stages: { type: Array, default: () => [] },
   editable: { type: Boolean, default: false },
   saveState: { type: Object, default: () => ({}) },
+  currentStage: { type: String, default: '' },
+  progressDescription: { type: String, default: '' },
+  nextStep: { type: String, default: '' },
 })
 
 const emit = defineEmits(['save'])
 const draft = ref([])
 const validationMessage = ref('')
+const currentStageDraft = ref('')
+const progressDescriptionDraft = ref('')
+const nextStepDraft = ref('')
 
 watch(() => JSON.stringify(props.stages), (stages) => {
   draft.value = normalizeProjectStages(JSON.parse(stages || '[]'))
 }, { immediate: true })
+
+watch(
+  () => [props.currentStage, props.progressDescription, props.nextStep],
+  ([currentStage, progressDescription, nextStep]) => {
+    currentStageDraft.value = String(currentStage ?? '')
+    progressDescriptionDraft.value = String(progressDescription ?? '')
+    nextStepDraft.value = String(nextStep ?? '')
+  },
+  { immediate: true },
+)
 
 const visibleStages = computed(() => props.editable ? draft.value : props.stages)
 const completeCount = computed(() => visibleStages.value.filter((stage) => stage.status === 'complete').length)
@@ -61,7 +77,12 @@ function saveStages() {
     return
   }
   validationMessage.value = ''
-  emit('save', draft.value.map((stage) => ({ ...stage, name: stage.name.trim(), description: stage.description.trim() })))
+  emit('save', {
+    stages: draft.value.map((stage) => ({ ...stage, name: stage.name.trim(), description: stage.description.trim() })),
+    currentStage: currentStageDraft.value.trim(),
+    progressDescription: progressDescriptionDraft.value.trim(),
+    nextStep: nextStepDraft.value.trim(),
+  })
 }
 </script>
 
@@ -81,6 +102,20 @@ function saveStages() {
 
     <template v-if="editable">
       <p class="stages-intro">添加并排序阶段，保存后客户可查看更新。</p>
+      <div class="progress-fields" data-testid="commission-progress-editor">
+        <label>
+          <span>当前制作阶段</span>
+          <input id="current-stage-input" v-model="currentStageDraft" data-testid="current-stage-input" type="text" maxlength="160" placeholder="例如：线稿绘制中" />
+        </label>
+        <label>
+          <span>进度说明</span>
+          <textarea id="progress-description-input" v-model="progressDescriptionDraft" data-testid="progress-description-input" rows="3" maxlength="2000" placeholder="向客户说明当前进展、已完成内容或需要等待的事项"></textarea>
+        </label>
+        <label>
+          <span>下一步安排</span>
+          <textarea id="next-step-input" v-model="nextStepDraft" data-testid="next-step-input" rows="2" maxlength="500" placeholder="例如：完成线稿后发给你确认"></textarea>
+        </label>
+      </div>
       <p v-if="nextStage" class="next-stage" data-testid="stage-next-step"><strong>下一步：</strong>{{ nextStage.name || '未命名阶段' }}<span v-if="nextStage.date"> · {{ dateLabel(nextStage.date) }}</span></p>
       <ol v-if="draft.length" class="stage-list stage-editor-list" data-testid="commission-stage-editor">
         <li v-for="(stage, index) in draft" :key="stage.id" class="stage-item" data-testid="stage-editor-row">
@@ -126,6 +161,20 @@ function saveStages() {
     </template>
 
     <template v-else>
+      <dl v-if="currentStage || progressDescription || nextStep" class="progress-summary" data-testid="commission-progress-summary">
+        <div v-if="currentStage" data-testid="current-stage-field">
+          <dt>当前制作阶段</dt>
+          <dd data-testid="current-stage-value">{{ currentStage }}</dd>
+        </div>
+        <div v-if="progressDescription" data-testid="progress-description-field">
+          <dt>进度说明</dt>
+          <dd data-testid="progress-description-value">{{ progressDescription }}</dd>
+        </div>
+        <div v-if="nextStep" data-testid="next-step-field">
+          <dt>下一步安排</dt>
+          <dd data-testid="next-step-value">{{ nextStep }}</dd>
+        </div>
+      </dl>
       <p v-if="nextStage" class="next-stage" data-testid="stage-next-step"><strong>下一步：</strong>{{ nextStage.name || '未命名阶段' }}<span v-if="nextStage.date"> · {{ dateLabel(nextStage.date) }}</span></p>
       <ol v-if="stages.length" class="stage-list client-stage-list" data-testid="project-stage-list">
         <li v-for="(stage, index) in stages" :key="stage.id" class="stage-item" :class="{ 'is-complete': stage.status === 'complete' }" data-testid="project-stage-row">
