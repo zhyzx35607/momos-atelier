@@ -282,7 +282,7 @@ try {
   await page.goto(`${appUrl}#/commission-inbox`)
   await page.reload()
   await selectEnglish(page)
-  await page.getByTestId('inbox-filter-new').click()
+  await page.getByTestId('inbox-filter-pending-confirmation').click()
   const artistBrief = page.getByTestId('commission-inbox-item').filter({ hasText: clientName })
   const reviewBoard = artistBrief.getByTestId('revision-pin-board')
   await reviewBoard.getByTestId('revision-filter-open').click()

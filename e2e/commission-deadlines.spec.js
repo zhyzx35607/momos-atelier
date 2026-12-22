@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 test('artist saves and changes commission deadlines, sorts projects, and filters delivery status', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
   const clientName = 'Deadline Client'
   const laterClientName = 'Later Deadline Client'
 
@@ -29,15 +31,15 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   }
 
   await createCommission(clientName, 'deadlines@example.test')
-  await page.goto('./#/commission-inbox')
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByRole('link', { name: /Artist workspace.*Commission inbox/ }).click()
+  await expect(page).toHaveURL(/#\/commission-inbox$/)
   const brief = page.getByTestId('commission-inbox-item').filter({ has: page.getByRole('heading', { name: clientName, exact: true }) })
   await expect(brief).toBeVisible()
 
-  await page.goto('./#/commission')
+  await page.getByRole('link', { name: /View client form/ }).click()
   await createCommission(laterClientName, 'later-deadlines@example.test')
-  await page.goto('./#/commission-inbox')
-  await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByRole('link', { name: /Artist workspace.*Commission inbox/ }).click()
+  await expect(page).toHaveURL(/#\/commission-inbox$/)
   const laterBrief = page.getByTestId('commission-inbox-item').filter({ has: page.getByRole('heading', { name: laterClientName, exact: true }) })
   await expect(laterBrief).toBeVisible()
 
@@ -95,6 +97,7 @@ test('artist saves and changes commission deadlines, sorts projects, and filters
   }, { id: projectId })
   await page.reload()
   await page.getByLabel(/语言|Language|言語/).selectOption('en-US')
+  await page.getByTestId('inbox-filter-completed').click()
   await page.getByTestId('delivery-filter-completed').click()
   await expect(brief).toBeVisible()
   await expect(deliveryStatus).toContainText('Completed')

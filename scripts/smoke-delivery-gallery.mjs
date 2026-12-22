@@ -149,7 +149,7 @@ try {
   await editorLink.waitFor({ state: 'visible' })
   briefId = (await editorLink.getAttribute('href')).split('/').at(-1)
   await brief.getByTestId(`inbox-status-${briefId}`).selectOption('accepted')
-  await creatorPage.getByTestId('inbox-filter-accepted').click()
+  await creatorPage.getByTestId('inbox-filter-in-progress').click()
   await creatorPage.getByTestId(`delivery-editor-${briefId}`).click()
   await creatorPage.getByTestId('delivery-editor').waitFor({ state: 'visible' })
   assert.match(await creatorPage.locator('.selected-deliverables').innerText(), /Select files from the project library/)

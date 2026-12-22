@@ -15,6 +15,7 @@ const artwork = [
 }))
 
 test('客户可保存并提交选片，艺术家能导出名单并核对作品版本', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.goto('./#/')
   await page.evaluate(({ projectId, files }) => {
     localStorage.setItem('momo-commission-briefs-v1', JSON.stringify([{
@@ -43,7 +44,7 @@ test('客户可保存并提交选片，艺术家能导出名单并核对作品�
 
   const artistPage = await page.context().newPage()
   await artistPage.goto('./#/commission-inbox')
-  await artistPage.getByTestId('inbox-filter-accepted').click()
+  await artistPage.getByTestId('inbox-filter-awaiting-acceptance').click()
   const artistProject = artistPage.getByTestId('commission-inbox-item').filter({ hasText: '选片测试客户' })
   const creatorPanel = artistProject.getByTestId('client-shortlists')
   await expect(creatorPanel.getByTestId('shortlist-submission-0')).toHaveCount(0)

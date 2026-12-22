@@ -10,6 +10,10 @@ describe('routes and navigation safety', () => {
     expect(routes.map(route => route.path)).toContain('/journal-editor/:id?')
     expect(routes.map(route => route.path)).toContain('/commission-invoices/:id')
     expect(routes.map(route => route.path)).toContain('/commission-invoices/:id/print')
+    expect(routes.map(route => route.path)).toContain('/commission-progress/:id')
+  })
+  it('keeps customer commission progress accessible without a login guard', () => {
+    expect(guardRoute({ name: 'commission-progress', params: { id: 'commission-123' } })).toBeUndefined()
   })
   it('accepts local journal ids and redirects unknown storage ids', () => {
     expect(guardRoute({ name: 'journal-editor', params: { id: 'local-abc-123' } })).toBeUndefined()

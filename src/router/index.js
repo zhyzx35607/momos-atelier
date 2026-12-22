@@ -21,6 +21,7 @@ export const routes = [
   { path: '/commission-payments/:id/print', name: 'commission-payments-print', component: () => import('../features/commission-payments/PaymentPrintView.vue'), meta: { labels: ['收款记录', 'Payment record', '入金記録'] } },
   { path: '/commission-invoices/:id', name: 'commission-invoice-editor', component: () => import('../features/commission-invoice/CommissionInvoiceView.vue'), meta: { labels: ['委托收款单', 'Commission invoice', '依頼の請求書'] } },
   { path: '/commission-invoices/:id/print', name: 'commission-invoice-print', component: () => import('../features/commission-invoice/InvoicePrintView.vue'), meta: { labels: ['收款单打印版', 'Commission invoice print view', '依頼の請求書印刷'] } },
+  { path: '/commission-progress/:id', name: 'commission-progress', component: () => import('../features/commission-builder/CommissionProgressPage.vue'), meta: { labels: ['委托进度', 'Commission progress', '依頼の進捗'] } },
   { path: '/client-portal/:id', name: 'client-portal', component: () => import('../features/client-portal/ClientPortalView.vue'), meta: { labels: ['客户委托页面', 'Client commission portal', '依頼者ポータル'] } },
   { path: '/delivery-editor/:id', name: 'delivery-editor', component: () => import('../features/delivery-gallery/DeliveryEditorView.vue'), meta: { labels: ['交付作品编辑器', 'Delivery editor', '納品エディター'] } },
   { path: '/proof-gallery-editor/:id', name: 'proof-gallery-editor', component: () => import('../features/client-proof-gallery/ProofGalleryEditorView.vue'), meta: { labels: ['创建校稿画廊', '创建校稿画廊', '创建校稿画廊'] } },

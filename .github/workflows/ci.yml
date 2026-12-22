@@ -5,7 +5,12 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -46,6 +51,10 @@ jobs:
   commission-smokes:
     timeout-minutes: 6
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [progress, drafts, workspace]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,21 +64,27 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: 验证委托制作进度与下一步安排
+        if: matrix.group == 'progress'
         env:
           COMMISSION_PROGRESS_EVIDENCE_DIR: ${{ runner.temp }}/commission-progress
         run: |
           set -o pipefail
           mkdir -p "$COMMISSION_PROGRESS_EVIDENCE_DIR"
           npm run smoke:commission-progress 2>&1 | tee "$COMMISSION_PROGRESS_EVIDENCE_DIR/ci-console.log"
+      - run: npm run smoke:commission-progress-filter
+        if: matrix.group == 'progress'
       - name: 上传委托制作进度证据
-        if: always()
+        if: always() && matrix.group == 'progress'
         uses: actions/upload-artifact@v4
         with:
           name: commission-progress-${{ github.sha }}
           path: ${{ runner.temp }}/commission-progress/
       - run: npm run smoke:client-feedback
+        if: matrix.group == 'progress'
       - run: npm run smoke:commission-intake
+        if: matrix.group == 'progress'
       - name: 验证委托草稿续填
+        if: matrix.group == 'drafts'
         env:
           COMMISSION_DRAFT_RESUME_EVIDENCE_DIR: ${{ runner.temp }}/commission-draft-resume
         run: |
@@ -77,12 +92,13 @@ jobs:
           mkdir -p "$COMMISSION_DRAFT_RESUME_EVIDENCE_DIR"
           npm run smoke:commission-draft-resume 2>&1 | tee "$COMMISSION_DRAFT_RESUME_EVIDENCE_DIR/ci-console.log"
       - name: 上传委托草稿续填证据
-        if: always()
+        if: always() && matrix.group == 'drafts'
         uses: actions/upload-artifact@v4
         with:
           name: commission-draft-resume-${{ github.sha }}
           path: ${{ runner.temp }}/commission-draft-resume/
       - name: 验证委托需求单预览与复制
+        if: matrix.group == 'drafts'
         env:
           COMMISSION_BRIEF_COPY_EVIDENCE_DIR: ${{ runner.temp }}/commission-brief-copy
         run: |
@@ -90,12 +106,13 @@ jobs:
           mkdir -p "$COMMISSION_BRIEF_COPY_EVIDENCE_DIR"
           npm run smoke:commission-brief-copy 2>&1 | tee "$COMMISSION_BRIEF_COPY_EVIDENCE_DIR/ci-console.log"
       - name: 上传委托需求单预览与复制证据
-        if: always()
+        if: always() && matrix.group == 'drafts'
         uses: actions/upload-artifact@v4
         with:
           name: commission-brief-copy-${{ github.sha }}
           path: ${{ runner.temp }}/commission-brief-copy/
       - name: 验证委托需求单预览审阅
+        if: matrix.group == 'drafts'
         env:
           COMMISSION_REVIEW_EVIDENCE_DIR: ${{ runner.temp }}/commission-review
         run: |
@@ -103,12 +120,13 @@ jobs:
           mkdir -p "$COMMISSION_REVIEW_EVIDENCE_DIR"
           npm run smoke:commission-review 2>&1 | tee "$COMMISSION_REVIEW_EVIDENCE_DIR/ci-console.log"
       - name: 上传委托需求单预览审阅证据
-        if: always()
+        if: always() && matrix.group == 'drafts'
         uses: actions/upload-artifact@v4
         with:
           name: commission-review-${{ github.sha }}
           path: ${{ runner.temp }}/commission-review/
       - name: 验证委托草稿文件备份与恢复
+        if: matrix.group == 'drafts'
         env:
           COMMISSION_DRAFT_TRANSFER_EVIDENCE_DIR: ${{ runner.temp }}/commission-draft-transfer
         run: |
@@ -116,12 +134,13 @@ jobs:
           mkdir -p "$COMMISSION_DRAFT_TRANSFER_EVIDENCE_DIR"
           node scripts/smoke_momos_draft_transfer.mjs 2>&1 | tee "$COMMISSION_DRAFT_TRANSFER_EVIDENCE_DIR/ci-console.log"
       - name: 上传委托草稿文件迁移证据
-        if: always()
+        if: always() && matrix.group == 'drafts'
         uses: actions/upload-artifact@v4
         with:
           name: commission-draft-transfer-${{ github.sha }}
           path: ${{ runner.temp }}/commission-draft-transfer/
       - name: 验证作品参考带入委托
+        if: matrix.group == 'workspace'
         env:
           WORK_TO_COMMISSION_EVIDENCE_DIR: ${{ runner.temp }}/work-to-commission
         run: |
@@ -129,13 +148,15 @@ jobs:
           mkdir -p "$WORK_TO_COMMISSION_EVIDENCE_DIR"
           npm run smoke:work-to-commission 2>&1 | tee "$WORK_TO_COMMISSION_EVIDENCE_DIR/ci-console.log"
       - name: 上传作品参考带入委托证据
-        if: always()
+        if: always() && matrix.group == 'workspace'
         uses: actions/upload-artifact@v4
         with:
           name: work-to-commission-${{ github.sha }}
           path: ${{ runner.temp }}/work-to-commission/
       - run: npm run smoke:commission-invoices
+        if: matrix.group == 'workspace'
       - name: 验证键盘委托主流程
+        if: matrix.group == 'workspace'
         env:
           KEYBOARD_PRIMARY_FLOW_EVIDENCE_DIR: ${{ runner.temp }}/keyboard-primary-flow
         run: |
@@ -143,7 +164,7 @@ jobs:
           mkdir -p "$KEYBOARD_PRIMARY_FLOW_EVIDENCE_DIR"
           npm run smoke:keyboard-primary-flow 2>&1 | tee "$KEYBOARD_PRIMARY_FLOW_EVIDENCE_DIR/ci-console.log"
       - name: 上传键盘委托主流程证据
-        if: always()
+        if: always() && matrix.group == 'workspace'
         uses: actions/upload-artifact@v4
         with:
           name: keyboard-primary-flow-${{ github.sha }}
@@ -171,6 +192,10 @@ jobs:
   gallery-smokes:
     timeout-minutes: 6
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [browse, sharing, recovery]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -180,12 +205,19 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke:gallery-keyboard-browse
+        if: matrix.group == 'browse'
       - run: npm run smoke:gallery-orientation-filter
+        if: matrix.group == 'browse'
       - run: npm run smoke:gallery-favorites
+        if: matrix.group == 'browse'
       - run: npm run smoke:work-copy
+        if: matrix.group == 'browse'
       - run: node scripts/smoke_gallery_compare.mjs
+        if: matrix.group == 'sharing'
       - run: node scripts/smoke_gallery_selected_artworks_zip.mjs
+        if: matrix.group == 'sharing'
       - name: 验证作品离线展示交付
+        if: matrix.group == 'sharing'
         env:
           OFFLINE_SHOWCASE_EVIDENCE_DIR: ${{ runner.temp }}/offline-showcase
         run: |
@@ -193,12 +225,13 @@ jobs:
           mkdir -p "$OFFLINE_SHOWCASE_EVIDENCE_DIR"
           npm run smoke:offline-showcase 2>&1 | tee "$OFFLINE_SHOWCASE_EVIDENCE_DIR/ci-console.log"
       - name: 上传作品离线展示证据
-        if: always()
+        if: always() && matrix.group == 'sharing'
         uses: actions/upload-artifact@v4
         with:
           name: offline-showcase-${{ github.sha }}
           path: ${{ runner.temp }}/offline-showcase/
       - name: Verify unsaved work recovery
+        if: matrix.group == 'recovery'
         env:
           UNSAVED_WORK_EVIDENCE_DIR: ${{ runner.temp }}/unsaved-work-recovery
         run: |
@@ -206,12 +239,13 @@ jobs:
           mkdir -p "$UNSAVED_WORK_EVIDENCE_DIR"
           node scripts/smoke-unsaved-work-recovery.mjs 2>&1 | tee "$UNSAVED_WORK_EVIDENCE_DIR/ci-console.log"
       - name: Upload unsaved work recovery evidence
-        if: always()
+        if: always() && matrix.group == 'recovery'
         uses: actions/upload-artifact@v4
         with:
           name: unsaved-work-recovery-${{ github.sha }}
           path: ${{ runner.temp }}/unsaved-work-recovery/
       - name: 验证作品备份与恢复
+        if: matrix.group == 'recovery'
         env:
           WORK_BACKUP_RESTORE_EVIDENCE_DIR: ${{ runner.temp }}/work-backup-restore
         run: |
@@ -219,7 +253,7 @@ jobs:
           mkdir -p "$WORK_BACKUP_RESTORE_EVIDENCE_DIR"
           node scripts/smoke-work-backup-restore.mjs 2>&1 | tee "$WORK_BACKUP_RESTORE_EVIDENCE_DIR/ci-console.log"
       - name: 上传作品备份与恢复证据
-        if: always()
+        if: always() && matrix.group == 'recovery'
         uses: actions/upload-artifact@v4
         with:
           name: work-backup-restore-${{ github.sha }}
@@ -256,7 +290,7 @@ jobs:
           DELIVERY_SMOKES_RESULT: ${{ needs.delivery-smokes.result }}
         run: |
           for result in "$QUALITY_RESULT" "$END_TO_END_RESULT" "$COMMISSION_SMOKES_RESULT" "$ARTWORK_SMOKES_RESULT" "$GALLERY_SMOKES_RESULT" "$DELIVERY_SMOKES_RESULT"; do
-            test "$result" = success
+            test "$result" = success || exit 1
           done
 
   deploy-pages:

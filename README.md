@@ -20,6 +20,7 @@
 - **委托收款单**：从委托详情生成简洁中文收款单，自动带入客户、项目名称、委托金额和阶段信息；可编辑编号、开单日期、项目说明、应收金额及付款备注，保存后可再次打开，并打印或另存为 PDF。
 - **委托交付日期**：在委托详情中设置或修改约定交付日期；项目列表显示剩余时间与交付状态，支持按即将到期、逾期和已完成筛选，并按交付日期排序。发布交付页后，创作者可在项目详情中标记项目已完成，工作台显示已发布或已完成状态。
 - **委托阶段进度**：创作者可在委托详情添加草稿、审核、交付等自定义阶段，为阶段填写日期和说明，随后编辑、调整顺序或标记完成。客户在对应委托页面也能查看相同的阶段安排与进度。
+- **按委托状态筛选并查看客户进度**：工作台提供“待确认”“制作中”“待验收”和“已完成”四类筛选；客户进度页展示当前自定义阶段、最近进展、下一步安排和阶段时间线。客户页由委托 ID 定位，并通过共享委托 API 读取数据；跨设备访问需要配置双方都能访问的 API。
 - **客户画廊与选片**：为项目准备画廊，客户可勾选作品、保存草稿、填写备注并提交选片；创作者可以查看提交记录、定位作品并打印或下载清单。
 - **委托校稿画廊**：从委托图片附件中挑选候选作品并生成客户浏览链接；客户逐张标记喜欢、需修改或最终选中，创作者可在委托详情查看状态数量、逐图反馈和提交时间。
 - **委托修改意见清单**：在项目详情集中记录客户提出的修改内容，可关联校稿作品，并逐条标记待处理、处理中或已完成。项目页显示尚未完成的意见数量，点击关联作品可直接打开校稿内容；即使删除关联作品，意见正文仍会保留。
@@ -326,9 +327,13 @@ VITE_COMMISSION_APPROVALS_API_URL=http://你的服务器地址:4174 npm run dev 
 
 1. 在“委托工作台”打开项目详情，在“委托阶段”区域点击“添加阶段”，填写名称、可选计划日期和客户可见的说明。可按项目需要自定义“草稿”“客户审核”“最终交付”等阶段。
 2. 用“上移”或“下移”排列阶段；编辑已有阶段的日期、说明或完成状态，也可删除不再需要的阶段。点击“保存阶段”后，创作者视图会更新完成数量、进度条和下一步安排。
-3. 在委托详情的“客户报价门户”复制客户分享链接并发送给客户。客户打开链接后，可查看相同顺序的阶段、日期、说明、完成状态和进度；客户无需注册。
+3. 在委托工作台的目标委托卡片点击“查看客户进度页”，打开该委托对应的客户进度页面 `/commission-progress/:id`。客户页按委托 ID 从共享委托 API 读取进展说明、下一步安排和阶段时间线；客户无需注册。
 
-客户设备通过共享委托 API 获取最新阶段。本机试用时，在两个终端分别启动 API 和前端：
+委托工作台的筛选类别是“待确认”“制作中”“待验收”和“已完成”，由委托状态、交付页是否发布及客户交付反馈决定：未接受的委托为“待确认”；已接受但交付页未发布为“制作中”；已接受且交付页已发布为“待验收”；委托已标记完成或客户交付反馈已确认则为“已完成”。筛选只影响列表显示，不会修改委托或阶段数据。客户页中的 `currentStage` 是创作者自定义的当前阶段说明（例如“线稿绘制”或“客户审核”），与这四类筛选状态相互独立，不能据此推断筛选结果。
+
+仓库中的 `examples/commission_progress_filter/commission-progress-samples.json` 有三份用于展示客户进度字段的合成记录，其中两份的 `currentStage` 为“线稿绘制”、一份为“客户审核”；它们不是筛选结果样例，也不覆盖四类筛选状态。样例不会自动导入应用，且不包含真实客户资料、邮箱或分享密钥。
+
+客户进度页通过共享委托 API 获取最新阶段。本机试用时，在两个终端分别启动 API 和前端；未配置 API 时，保存的数据只在本机，客户页无法通过共享服务读取，也不能跨设备访问：
 
 ```bash
 # 终端一：启动共享 API
@@ -338,7 +343,7 @@ node scripts/commission-approvals-api.mjs
 VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 ```
 
-如需让其他设备访问，将 API 和前端配置为双方都能访问的地址，并设置对应的 `APPROVALS_API_HOST`、`APPROVALS_CORS_ORIGIN` 与 `VITE_COMMISSION_APPROVALS_API_URL`。API 将记录保存到 `APPROVALS_DATA_FILE` 指定的数据文件，默认是 `.data/commission-approvals.json`。运行 `npm run smoke:commission-progress` 会启动临时共享 API 和桌面 Chromium，检查创作者更新持久化、客户新开/刷新/重开、阶段与进度展示、双委托隔离、页面运行时错误及客户 API 字段。
+如需让其他设备访问，将 API 和前端配置为双方都能访问的地址，并设置对应的 `APPROVALS_API_HOST`、`APPROVALS_CORS_ORIGIN` 与 `VITE_COMMISSION_APPROVALS_API_URL`。API 将记录保存到 `APPROVALS_DATA_FILE` 指定的数据文件，默认是 `.data/commission-approvals.json`。运行 `node scripts/smoke_momos_commission_progress.mjs` 会启动临时共享 API 和桌面 Chromium，检查创作者更新持久化、客户新开/刷新/重开、阶段与进度展示、双委托隔离、页面运行时错误及客户 API 字段。
 
 ### 验证进度保存与客户预览
 
@@ -348,8 +353,19 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 
 ```bash
 npm run smoke:commission-milestones # 真实共享 API 下检查客户新开/刷新/重开、双委托隔离和运行时错误
-npm run smoke:commission-progress   # 另核对 API 持久化记录及客户可见字段
+node scripts/smoke_momos_commission_progress.mjs # 另核对 API 持久化记录及客户可见字段
 ```
+
+## 运行与测试
+
+安装依赖并启动本地开发服务：
+
+```bash
+npm ci
+npm run dev
+```
+
+开发服务通常可在 `http://127.0.0.1:5173/momos-atelier/` 打开。运行 `npm test` 检查单元测试；运行 `node scripts/smoke_momos_commission_progress.mjs` 检查委托进度保存、阶段展示与客户共享页面的刷新/重开流程。客户跨设备访问还需按上面的步骤配置共享 API。
 
 ### 常见问题排查
 
@@ -471,7 +487,7 @@ npm run smoke:commission-deliverables # 发布最终作品交付页、客户下�
 npm run smoke:delivery-gallery # 只读交付画廊、大图预览、独立客户下载与刷新保留
 npm run smoke:client-proof-gallery # 创建校稿画廊、客户选稿及委托反馈汇总
 npm run smoke:client-feedback # 修改意见新增、作品关联、处理状态与刷新保留
-npm run smoke:commission-progress # 真实共享 API、创作者更新及客户新开/刷新/重开、双委托隔离和运行时错误
+node scripts/smoke_momos_commission_progress.mjs # 真实共享 API、创作者更新及客户新开/刷新/重开、双委托隔离和运行时错误
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
 npm run smoke:commission-invoices # 收款单数据带入、备注编辑、再次打开与打印预览
 npm run smoke:commission-payments -- --help # 查看收款冒烟检查说明
@@ -529,7 +545,7 @@ npx playwright install --with-deps chromium
 for shard in 1 2 3 4 5 6; do
   npm run test:e2e -- --shard="$shard/6" --workers=1
 done
-npm run smoke:commission-progress
+node scripts/smoke_momos_commission_progress.mjs
 npm run smoke:client-feedback
 npm run smoke:commission-intake
 npm run smoke:commission-draft-resume
