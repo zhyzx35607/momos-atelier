@@ -338,7 +338,7 @@ node scripts/commission-approvals-api.mjs
 VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 ```
 
-如需让其他设备访问，将 API 和前端配置为双方都能访问的地址，并设置对应的 `APPROVALS_API_HOST`、`APPROVALS_CORS_ORIGIN` 与 `VITE_COMMISSION_APPROVALS_API_URL`。API 将记录保存到 `APPROVALS_DATA_FILE` 指定的数据文件，默认是 `.data/commission-approvals.json`。运行 `npm run smoke:commission-progress` 会启动临时共享 API，并在独立客户浏览器会话中检查阶段顺序、日期、说明、完成状态和进度。
+如需让其他设备访问，将 API 和前端配置为双方都能访问的地址，并设置对应的 `APPROVALS_API_HOST`、`APPROVALS_CORS_ORIGIN` 与 `VITE_COMMISSION_APPROVALS_API_URL`。API 将记录保存到 `APPROVALS_DATA_FILE` 指定的数据文件，默认是 `.data/commission-approvals.json`。运行 `npm run smoke:commission-progress` 会启动临时共享 API 和桌面 Chromium，检查创作者更新持久化、客户新开/刷新/重开、阶段与进度展示、双委托隔离、页面运行时错误及客户 API 字段。
 
 ### 验证进度保存与客户预览
 
@@ -347,8 +347,8 @@ VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev
 可用以下命令自动验证真实 API 下的客户预览、刷新与重新打开持久化；两项脚本都会自行启动并清理临时服务：
 
 ```bash
-npm run smoke:commission-milestones # 独立客户会话读取最新委托阶段
-npm run smoke:commission-progress   # 保存进度、客户新开/刷新/重开及双委托隔离
+npm run smoke:commission-milestones # 真实共享 API 下检查客户新开/刷新/重开、双委托隔离和运行时错误
+npm run smoke:commission-progress   # 另核对 API 持久化记录及客户可见字段
 ```
 
 ### 常见问题排查
@@ -471,7 +471,7 @@ npm run smoke:commission-deliverables # 发布最终作品交付页、客户下�
 npm run smoke:delivery-gallery # 只读交付画廊、大图预览、独立客户下载与刷新保留
 npm run smoke:client-proof-gallery # 创建校稿画廊、客户选稿及委托反馈汇总
 npm run smoke:client-feedback # 修改意见新增、作品关联、处理状态与刷新保留
-npm run smoke:commission-progress # 真实共享 API、客户预览最新进度及刷新持久化
+npm run smoke:commission-progress # 真实共享 API、创作者更新及客户新开/刷新/重开、双委托隔离和运行时错误
 npm run smoke:commission-payments # 收款、退款、项目重开与打印明细
 npm run smoke:commission-invoices # 收款单数据带入、备注编辑、再次打开与打印预览
 npm run smoke:commission-payments -- --help # 查看收款冒烟检查说明

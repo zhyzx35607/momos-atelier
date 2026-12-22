@@ -33,6 +33,7 @@ async function expectFirstClientProgress(clientPage) {
 }
 
 test('创作者更新委托阶段后，独立客户会话从共享 API 读取最新进度', async ({ browser, page }) => {
+  test.setTimeout(120_000)
   test.skip(!process.env.VITE_COMMISSION_APPROVALS_API_URL, '需要委托共享 API；通过 npm run smoke:commission-milestones 实跑。')
   const runtimeErrors = []
   function trackRuntimeErrors(targetPage) {
