@@ -249,11 +249,32 @@ try {
   const desktopViewport = page.viewportSize()
   await page.setViewportSize({ width: 390, height: 844 })
   await check(preview).toBeVisible()
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await check.poll(async () => page.evaluate(() => {
+    const { clientWidth, scrollWidth } = document.documentElement
+    return scrollWidth <= clientWidth
+  }), { message: '窄屏需求单预览在视口重排后没有横向溢出' }).toBe(true)
   const narrowLayout = await page.evaluate(() => ({
+    innerWidth: window.innerWidth,
     viewportWidth: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
     bodyScrollWidth: document.body.scrollWidth,
+    matchesCompactNavigation: window.matchMedia('(max-width: 1160px)').matches,
+    navigation: (() => {
+      const nav = document.querySelector('nav.nav')
+      const links = document.querySelector('nav.nav .links')
+      if (!nav || !links) return null
+      const navStyle = getComputedStyle(nav)
+      const linksStyle = getComputedStyle(links)
+      return {
+        navWidth: nav.getBoundingClientRect().width,
+        navCssWidth: navStyle.width,
+        navMaxWidth: navStyle.maxWidth,
+        linksWidth: links.getBoundingClientRect().width,
+        linksCssPosition: linksStyle.position,
+        linksCssDisplay: linksStyle.display,
+        linksCssVisibility: linksStyle.visibility,
+      }
+    })(),
     overflowingElements: Array.from(document.querySelectorAll('body *'))
       .map(element => {
         const rect = element.getBoundingClientRect()
