@@ -1,0 +1,37 @@
+{
+  "result": "通过",
+  "projectId": "commission-613af132-035b-4149-92f8-b53f60d165b7",
+  "client": {
+    "name": "SMOKE-报价测试客户",
+    "email": "quote-smoke@example.test"
+  },
+  "checks": [
+    "提交合成委托并从工作台打开对应报价编辑器",
+    "保存第 1 版报价草稿，刷新后恢复明细、折扣、定金、备注和计算金额",
+    "生成并核对第 1 版报价打印页",
+    "核对打印页的委托需求摘要、创意说明和参考链接，并验证复制报价全文及隐私字段",
+    "逐项修改报价费用并验证实时小计、总额和尾款",
+    "修改报价草稿并刷新，确认第 1 版及原有金额和内容仍保留",
+    "生成第 2 版并刷新打印页，核对修改后的内容和金额",
+    "无 console.error、未捕获页面异常、请求失败或 HTTP 5xx"
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "subtotal": "¥1,250.00",
+      "total": "¥1,125.00",
+      "balance": "¥825.00"
+    },
+    {
+      "version": 2,
+      "subtotal": "¥1,550.00",
+      "total": "¥1,450.00",
+      "balance": "¥950.00"
+    }
+  ],
+  "screenshots": {
+    "firstVersion": "commission-quote-v1.png",
+    "preservedVersion": "commission-quote-v1-preserved-after-edit.png",
+    "secondVersion": "commission-quote-v2.png"
+  }
+}

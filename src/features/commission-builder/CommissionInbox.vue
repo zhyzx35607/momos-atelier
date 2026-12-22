@@ -716,7 +716,7 @@ onBeforeUnmount(() => {
             :to="`/commission-quotes/${encodeURIComponent(brief.id)}/print/${encodeURIComponent(latestQuotes.get(brief.id).id)}`"
             :data-testid="`quote-print-latest-${brief.id}`"
           >
-            {{ tr(`打印第 ${latestQuotes.get(brief.id).version} 版报价单`, `Print quote v${latestQuotes.get(brief.id).version}`, `第${latestQuotes.get(brief.id).version}版見積書を印刷`) }} →
+            {{ tr(`查看 / 复制第 ${latestQuotes.get(brief.id).version} 版报价单`, `View / copy quote v${latestQuotes.get(brief.id).version}`, `第${latestQuotes.get(brief.id).version}版見積書を表示 / コピー`) }} →
           </RouterLink>
           <RouterLink class="delivery-link quote-link" :to="`/commission-payments/${encodeURIComponent(brief.id)}`" data-testid="commission-payments-link">
             {{ tr('收款记录', 'Payment records', '入金記録') }} →

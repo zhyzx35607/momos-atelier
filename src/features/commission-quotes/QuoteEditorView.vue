@@ -190,7 +190,7 @@ function versionMoney(version) {
         <p v-if="savedMessage" class="quote-saved" role="status">{{ savedMessage }}</p>
         <div class="quote-form-actions">
           <button class="quote-save-button" type="submit" data-testid="quote-save-draft">保存报价草稿</button>
-          <button class="quote-generate-button" type="button" data-testid="quote-generate" :disabled="Boolean(validationMessage)" @click="generateVersion">确认并生成第 {{ versions.length + 1 }} 版报价单</button>
+          <button class="quote-generate-button" type="button" data-testid="quote-generate" :disabled="Boolean(validationMessage)" @click="generateVersion">生成并查看第 {{ versions.length + 1 }} 版报价单</button>
         </div>
       </form>
 
@@ -211,7 +211,7 @@ function versionMoney(version) {
         <li v-for="version in versions" :key="version.id" class="quote-version-card">
           <div><strong>第 {{ version.version }} 版</strong><time :datetime="version.createdAt">{{ dateLabel(version.createdAt) }}</time><p>{{ version.draft.note || '未填写备注' }}</p></div>
           <strong class="quote-version-total">{{ versionMoney(version) }}</strong>
-          <RouterLink :to="`/commission-quotes/${encodeURIComponent(projectId)}/print/${encodeURIComponent(version.id)}`">打印 / 查看 →</RouterLink>
+          <RouterLink :to="`/commission-quotes/${encodeURIComponent(projectId)}/print/${encodeURIComponent(version.id)}`">查看并复制报价内容 →</RouterLink>
         </li>
       </ol>
       <p v-else class="quote-no-versions">生成报价单后，版本和金额会保留在这里。</p>
