@@ -1,0 +1,20 @@
+{
+  "result": "通过",
+  "checks": [
+    "填写委托表单并核对完整预览中的选项、创意、参考链接与估价",
+    "四个预览分组编辑入口均关闭预览、聚焦对应字段且保持表单字段不变",
+    "取消预览返回编辑，修改字段后再次预览并移除旧内容",
+    "修改表单后清除复制成功提示，并验证窄屏预览无横向溢出",
+    "刷新页面后手动恢复本地草稿，联系方式保持为空",
+    "实际剪贴板文本与恢复后的预览逐字一致，复制不改动表单、存储或提交状态",
+    "无 console.error、未捕获页面异常、请求失败或 HTTP 5xx"
+  ],
+  "screenshots": {
+    "initialPreview": "commission-review-initial-preview.png",
+    "editedPreview": "commission-review-edited-preview.png",
+    "narrowPreview": "commission-review-narrow-preview.png",
+    "restoredPreview": "commission-review-restored-preview.png",
+    "copySuccess": "commission-review-copy-success.png"
+  },
+  "clipboard": "commission-review-clipboard.txt"
+}
