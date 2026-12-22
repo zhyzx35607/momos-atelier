@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('创作者更新委托阶段后，独立客户会话从共享 API 读取最新进度', async ({ browser, page }) => {
-  test.skip(!process.env.VITE_COMMISSION_APPROVALS_API_URL, '需要委托共享 API；通过 npm run smoke:commission-milestones 实跑。')
+  test.skip(!process.env.VITE_COMMISSION_APPROVALS_API_URL, '需要委托共享 API；通过 npm run smoke:commission-progress 实跑。')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/commission-inbox')
   await page.getByTestId('add-quote-example').click()
@@ -69,25 +69,32 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
     await expect(clientPage.getByTestId('client-portal')).toBeVisible()
     await expect(clientPage.locator('#brief-title')).toHaveText('小满（示例客户）')
 
-    const customerStages = clientPage.getByTestId('project-stage-list')
-    const stageRows = customerStages.getByTestId('project-stage-row')
-    await expect(stageRows).toHaveCount(2)
-    await expect(stageRows.locator('h3')).toHaveText(['最终交付', '草稿'])
-    await expect(clientPage.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
-    await expect(clientPage.getByTestId('stage-next-step')).toContainText('草稿')
-    await expect(clientPage.getByTestId('current-stage-value')).toHaveText('线稿绘制中')
-    await expect(clientPage.getByTestId('progress-description-value')).toHaveText('已完成构图和色彩方案，正在绘制角色线稿。')
-    await expect(clientPage.getByTestId('next-step-value')).toHaveText('完成线稿后发给你确认')
+    async function expectLatestClientProgress() {
+      const customerStages = clientPage.getByTestId('project-stage-list')
+      const stageRows = customerStages.getByTestId('project-stage-row')
+      await expect(stageRows).toHaveCount(2)
+      await expect(stageRows.locator('h3')).toHaveText(['最终交付', '草稿'])
+      await expect(clientPage.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
+      await expect(clientPage.getByTestId('stage-next-step')).toContainText('草稿')
+      await expect(clientPage.getByTestId('current-stage-value')).toHaveText('线稿绘制中')
+      await expect(clientPage.getByTestId('progress-description-value')).toHaveText('已完成构图和色彩方案，正在绘制角色线稿。')
+      await expect(clientPage.getByTestId('next-step-value')).toHaveText('完成线稿后发给你确认')
 
-    const delivery = stageRows.nth(0)
-    await expect(delivery).toContainText('已完成')
-    await expect(delivery).toContainText('整理高分辨率文件并发送交付链接。')
-    await expect(delivery.locator('time')).toHaveAttribute('datetime', '2027-03-19')
+      const delivery = stageRows.nth(0)
+      await expect(delivery).toContainText('已完成')
+      await expect(delivery).toContainText('整理高分辨率文件并发送交付链接。')
+      await expect(delivery.locator('time')).toHaveAttribute('datetime', '2027-03-19')
 
-    const draft = stageRows.nth(1)
-    await expect(draft).toContainText('待进行')
-    await expect(draft).toContainText('完成首轮草图并发送客户确认。')
-    await expect(draft.locator('time')).toHaveAttribute('datetime', '2027-03-05')
+      const draft = stageRows.nth(1)
+      await expect(draft).toContainText('待进行')
+      await expect(draft).toContainText('完成首轮草图并发送客户确认。')
+      await expect(draft.locator('time')).toHaveAttribute('datetime', '2027-03-05')
+    }
+
+    await expectLatestClientProgress()
+    await clientPage.reload()
+    await expect(clientPage.getByTestId('client-portal')).toBeVisible()
+    await expectLatestClientProgress()
   } finally {
     await clientContext.close()
   }
