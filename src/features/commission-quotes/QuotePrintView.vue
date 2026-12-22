@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { briefs } from '../commission-builder/store.js'
 import { getQuoteVersion } from './model.js'
@@ -17,6 +17,19 @@ const quoteStatusLabel = computed(() => ({
   replaced: '已被新报价替代',
   pending: '等待客户确认',
 })[version.value?.status] || '报价草稿')
+const copyMessage = ref('')
+const requirementLabels = {
+  portrait: '肖像插画',
+  character: '角色插画',
+  scene: '完整场景插画',
+  small: '小尺寸',
+  medium: '中尺寸',
+  large: '大尺寸',
+  personal: '个人用途',
+  commercial: '商业用途',
+  standard: '常规排期',
+  rush: '加急',
+}
 
 const lines = computed(() => {
   const items = Array.isArray(quote.value.items) ? quote.value.items : []
@@ -30,6 +43,50 @@ const discountCents = computed(() => calculation.value.discountCents ?? Number(q
 const totalCents = computed(() => calculation.value.totalCents ?? Math.max(0, subtotalCents.value - discountCents.value))
 const depositCents = computed(() => calculation.value.depositCents ?? Number(quote.value.depositCents || 0))
 const balanceCents = computed(() => calculation.value.balanceCents ?? Math.max(0, totalCents.value - depositCents.value))
+const requirements = computed(() => [
+  ['画作类型', artworkLabel(brief.value?.artworkType)],
+  ['画布尺寸', requirementLabel(brief.value?.size)],
+  ['使用方式', requirementLabel(brief.value?.usage)],
+  ['期望交付时间', requirementLabel(brief.value?.deadline)],
+].filter(([, value]) => value))
+const references = computed(() => {
+  if (Array.isArray(brief.value?.references)) return brief.value.references.filter(reference => typeof reference === 'string' && reference.trim())
+  if (typeof brief.value?.referenceText === 'string') return brief.value.referenceText.split('\n').map(reference => reference.trim()).filter(Boolean)
+  return []
+})
+const formattedQuote = computed(() => {
+  if (!brief.value || !version.value) return ''
+
+  const text = [
+    `委托报价单 · 第 ${version.value.version} 版`,
+    `报价日期：${dateLabel(version.value.createdAt)}`,
+    `报价状态：${quoteStatusLabel.value}`,
+    '',
+    '创作者：饿饿的云端画室',
+    `客户：${brief.value.clientName || brief.value.name || '未填写姓名'}`,
+    '需求摘要',
+    ...requirements.value.map(([label, value]) => `${label}：${value}`),
+    `创意说明：${brief.value.idea || '未填写'}`,
+    ...references.value.map((reference, index) => `${index ? '' : '参考链接：'}${index ? `\n${reference}` : reference}`),
+    brief.value.workReference ? `参考作品：${brief.value.workReference.title}\n作品链接：${brief.value.workReference.url}` : null,
+    '',
+    '报价明细',
+    ...(lines.value.length
+      ? lines.value.map(line => `${line.name || '报价项目'} × ${line.quantity}，单价 ${money(line.unitPriceCents)}，金额 ${money(line.amountCents)}`)
+      : ['暂无报价项目']),
+    '',
+    `项目小计：${money(subtotalCents.value)}`,
+    `折扣：−${money(discountCents.value)}`,
+    `报价总额：${money(totalCents.value)}`,
+    `定金：${money(depositCents.value)}`,
+    `尾款：${money(balanceCents.value)}`,
+    quote.value.note ? `\n备注：\n${quote.value.note}` : null,
+    '',
+    `本报价单为第 ${version.value.version} 版，请以双方确认的版本为准。`,
+  ]
+
+  return text.filter(line => line !== null).join('\n')
+})
 
 function money(cents) {
   const amount = Number(cents || 0) / 100
@@ -47,11 +104,44 @@ function dateLabel(value) {
 }
 
 function artworkLabel(value) {
-  return ({ portrait: '肖像插画', character: '角色插画', scene: '完整场景插画' })[value] || value || '插画委托'
+  return requirementLabel(value) || value || '插画委托'
+}
+
+function requirementLabel(value) {
+  return requirementLabels[value] || value || ''
 }
 
 function printQuote() {
   window.print()
+}
+
+async function copyQuote() {
+  copyMessage.value = ''
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(formattedQuote.value)
+      copyMessage.value = '报价全文已复制，可粘贴到消息中发送给客户。'
+      return
+    }
+  } catch {}
+
+  const textArea = document.createElement('textarea')
+  textArea.value = formattedQuote.value
+  textArea.setAttribute('readonly', '')
+  textArea.style.position = 'fixed'
+  textArea.style.opacity = '0'
+  document.body.append(textArea)
+  textArea.select()
+
+  try {
+    copyMessage.value = document.execCommand('copy')
+      ? '报价全文已复制，可粘贴到消息中发送给客户。'
+      : '无法复制报价全文，请检查浏览器剪贴板权限后重试。'
+  } catch {
+    copyMessage.value = '无法复制报价全文，请检查浏览器剪贴板权限后重试。'
+  } finally {
+    textArea.remove()
+  }
 }
 </script>
 
@@ -59,7 +149,11 @@ function printQuote() {
   <main v-if="brief && version" class="quote-print-page">
     <div class="quote-print-actions" aria-label="报价单操作">
       <RouterLink class="quote-back" :to="`/commission-quotes/${encodeURIComponent(projectId)}`">返回报价编辑</RouterLink>
-      <button type="button" class="quote-print-button" @click="printQuote">打印 / 另存为 PDF</button>
+      <div class="quote-print-tools">
+        <p v-if="copyMessage" class="quote-copy-message" role="status">{{ copyMessage }}</p>
+        <button type="button" class="quote-copy-button" @click="copyQuote">复制报价全文</button>
+        <button type="button" class="quote-print-button" @click="printQuote">打印 / 另存为 PDF</button>
+      </div>
     </div>
 
     <article class="quote-paper" data-testid="quote-print-document">
@@ -82,10 +176,20 @@ function printQuote() {
       <section class="quote-client" aria-label="委托与客户信息">
         <div><span>创作者</span><strong>饿饿的云端画室</strong></div>
         <div><span>客户</span><strong>{{ brief.clientName || brief.name || '未填写姓名' }}</strong></div>
-        <div v-if="brief.email"><span>联系邮箱</span><strong>{{ brief.email }}</strong></div>
         <div><span>委托项目</span><strong>{{ artworkLabel(brief.artworkType) }}</strong></div>
       </section>
-      <p v-if="brief.idea" class="quote-brief"><span>需求概述</span>{{ brief.idea }}</p>
+      <section class="quote-requirements" aria-label="委托需求摘要">
+        <h2>需求摘要</h2>
+        <dl>
+          <div v-for="([label, value]) in requirements" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+        </dl>
+        <p v-if="brief.idea" class="quote-brief"><span>创意说明</span>{{ brief.idea }}</p>
+        <div v-if="references.length || brief.workReference" class="quote-references">
+          <h3>参考资料</h3>
+          <ul v-if="references.length"><li v-for="reference in references" :key="reference">{{ reference }}</li></ul>
+          <p v-if="brief.workReference">{{ brief.workReference.title }}<br />{{ brief.workReference.url }}</p>
+        </div>
+      </section>
 
       <table class="quote-lines">
         <thead>
@@ -133,7 +237,10 @@ function printQuote() {
 <style scoped>
 .quote-print-page { padding: 1.5rem 1rem 4rem; }
 .quote-print-actions { display: flex; justify-content: space-between; align-items: center; gap: .75rem; max-width: 860px; margin: 0 auto 1rem; }
+.quote-print-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+.quote-copy-message { margin: 0 .35rem 0 0; color: var(--c-primary-deep); font-size: .78rem; }
 .quote-back { color: var(--c-primary-deep); font-weight: 800; }
+.quote-copy-button { border: 1px solid var(--c-primary); border-radius: 999px; padding: .75rem 1.05rem; color: var(--c-primary-deep); background: #fff; font: inherit; font-weight: 900; cursor: pointer; }
 .quote-print-button { border: 0; border-radius: 999px; padding: .75rem 1.15rem; color: #fff; background: var(--c-primary); font: inherit; font-weight: 900; cursor: pointer; }
 .quote-paper { box-sizing: border-box; width: min(100%, 860px); min-height: 900px; margin: 0 auto; padding: clamp(2rem, 6vw, 4.25rem); color: #27252a; background: #fff; border: 1px solid #eadfe5; border-radius: 20px; box-shadow: 0 20px 60px #4c23351c; }
 .quote-header { display: flex; justify-content: space-between; align-items: start; gap: 2rem; padding-bottom: 1.8rem; border-bottom: 2px solid #e9c9d6; }
@@ -150,7 +257,16 @@ function printQuote() {
 .quote-client div { display: grid; gap: .3rem; min-width: 0; }
 .quote-client span, .quote-brief span { color: #887982; font-size: .8rem; font-weight: 800; }
 .quote-client strong { overflow-wrap: anywhere; }
+.quote-requirements { margin: 0 0 1.8rem; padding: 1.15rem 1.25rem; border-radius: 14px; background: #fff8fa; }
+.quote-requirements h2, .quote-references h3 { margin: 0 0 .75rem; color: #775c69; font-size: 1rem; }
+.quote-requirements dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem 1rem; margin: 0; }
+.quote-requirements dl div { display: grid; gap: .2rem; }
+.quote-requirements dt { color: #887982; font-size: .78rem; font-weight: 800; }
+.quote-requirements dd { margin: 0; font-weight: 700; }
 .quote-brief { display: grid; gap: .45rem; margin: 0 0 1.8rem; line-height: 1.7; white-space: pre-wrap; }
+.quote-references { margin-top: 1rem; overflow-wrap: anywhere; }
+.quote-references ul { margin: 0; padding-left: 1.2rem; }
+.quote-references p { margin: 0; line-height: 1.6; }
 .quote-lines { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .quote-lines th, .quote-lines td { padding: .9rem .65rem; border-bottom: 1px solid #eadfe5; text-align: right; }
 .quote-lines thead th { color: #775c69; background: #fff7fa; font-size: .8rem; }
@@ -176,6 +292,10 @@ function printQuote() {
 .quote-missing-card p { color: var(--c-muted); }
 
 @page { size: A4; margin: 16mm; }
+@media (max-width: 640px) {
+  .quote-print-actions { align-items: flex-start; flex-wrap: wrap; }
+  .quote-print-tools { justify-content: flex-start; }
+}
 @media print {
   :global(html), :global(body), :global(#app), :global(.app-shell), :global(.page-main) { min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #222 !important; }
   :global(.nav-wrap), :global(.footer), :global(.skip-link), :global(.sakura-fall), :global(.cursor-sparkles), :global(.quote-print-actions) { display: none !important; }
