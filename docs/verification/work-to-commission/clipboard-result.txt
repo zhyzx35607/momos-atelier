@@ -14,5 +14,5 @@ https://example.invalid/work-to-commission/palette
 https://example.invalid/work-to-commission/live-edit
 
 参考作品：云端下午茶
-作品链接：http://127.0.0.1:40031/momos-atelier/#/works?work=cloud-tea
+作品链接：http://127.0.0.1:39271/momos-atelier/#/works?work=cloud-tea
 参考估价（非正式报价）：¥1,100.00
