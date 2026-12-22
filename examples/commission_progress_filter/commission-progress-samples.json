@@ -1,0 +1,110 @@
+{
+  "description": "仅用于演示客户进度页展示的合成数据；currentStage 是自定义阶段名称，不是工作台筛选类别；不含真实客户资料、邮箱或分享密钥。",
+  "records": [
+    {
+      "briefId": "sample-commission-001",
+      "brief": {
+        "id": "sample-commission-001",
+        "clientName": "演示客户 A",
+        "idea": "温暖色调的角色立绘",
+        "artworkType": "character",
+        "size": "medium",
+        "usage": "personal",
+        "deadline": "2027-01-12"
+      },
+      "currentStage": "线稿绘制",
+      "progressDescription": "构图与配色方案已确认，正在整理角色线稿。",
+      "nextStep": "完成线稿后发送客户确认。",
+      "projectStages": [
+        {
+          "name": "需求确认",
+          "date": "2026-12-20",
+          "description": "确认画面方向与交付规格。",
+          "status": "complete"
+        },
+        {
+          "name": "线稿绘制",
+          "date": "2026-12-28",
+          "description": "完成首轮线稿并发送客户确认。",
+          "status": "pending"
+        },
+        {
+          "name": "最终交付",
+          "date": "2027-01-12",
+          "description": "整理高分辨率成品并交付。",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "briefId": "sample-commission-002",
+      "brief": {
+        "id": "sample-commission-002",
+        "clientName": "演示客户 B",
+        "idea": "春日主题的植物插画",
+        "artworkType": "illustration",
+        "size": "large",
+        "usage": "personal",
+        "deadline": "2027-01-18"
+      },
+      "currentStage": "客户审核",
+      "progressDescription": "首轮草稿已发送，等待客户确认构图。",
+      "nextStep": "收到意见后进入上色阶段。",
+      "projectStages": [
+        {
+          "name": "需求确认",
+          "date": "2026-12-18",
+          "description": "确认主题、画幅和用途。",
+          "status": "complete"
+        },
+        {
+          "name": "客户审核",
+          "date": "2026-12-26",
+          "description": "客户检查草稿并提供修改意见。",
+          "status": "pending"
+        },
+        {
+          "name": "最终交付",
+          "date": "2027-01-18",
+          "description": "完成配色并交付最终文件。",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "briefId": "sample-commission-003",
+      "brief": {
+        "id": "sample-commission-003",
+        "clientName": "演示客户 C",
+        "idea": "复古风格的头像插画",
+        "artworkType": "character",
+        "size": "small",
+        "usage": "personal",
+        "deadline": "2027-01-09"
+      },
+      "currentStage": "线稿绘制",
+      "progressDescription": "头像构图已完成，正在绘制细节线稿。",
+      "nextStep": "完成线稿后整理预览图。",
+      "projectStages": [
+        {
+          "name": "需求确认",
+          "date": "2026-12-19",
+          "description": "确认头像比例和参考方向。",
+          "status": "complete"
+        },
+        {
+          "name": "线稿绘制",
+          "date": "2026-12-27",
+          "description": "完成头像线稿并准备预览。",
+          "status": "pending"
+        },
+        {
+          "name": "最终交付",
+          "date": "2027-01-09",
+          "description": "输出并交付最终头像文件。",
+          "status": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { tr } from '../../i18n.js'
 import ArtistQuoteControls from '../client-portal/ArtistQuoteControls.vue'
 import CommissionApprovalManager from '../commission-approvals/CommissionApprovalManager.vue'
@@ -29,6 +29,8 @@ const props = defineProps({
   stageSaveStates: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['status-change', 'send-quote', 'save-milestones', 'save-project-stages', 'save-delivery-date'])
+const route = useRoute()
+const router = useRouter()
 const portalRefresh = ref(0)
 const quoteRefresh = ref(0)
 const feedbackRefresh = ref(0)
@@ -49,16 +51,47 @@ let feedbackTimer
 let intakeRequestId = 0
 let intakeTimer
 
-const filters = [
+const statuses = [
   { id: 'new', label: ['新请求', 'New', '新規'] },
   { id: 'discussing', label: ['沟通中', 'Discussing', '相談中'] },
   { id: 'accepted', label: ['已接受', 'Accepted', '受注済み'] },
   { id: 'completed', label: ['已完成', 'Completed', '完了'] },
 ]
-const activeFilter = ref('new')
+const phases = [
+  { id: 'pending-confirmation', label: ['待确认', 'Pending confirmation', '確認待ち'] },
+  { id: 'in-progress', label: ['制作中', 'In progress', '制作中'] },
+  { id: 'awaiting-acceptance', label: ['待验收', 'Awaiting acceptance', '納品確認待ち'] },
+  { id: 'completed', label: ['已完成', 'Completed', '完了'] },
+]
+const phaseIds = new Set(phases.map(phase => phase.id))
+const activeFilter = computed({
+  get() {
+    const requested = Array.isArray(route.query.phase) ? route.query.phase[0] : route.query.phase
+    return phaseIds.has(requested) ? requested : phases[0].id
+  },
+  set(phase) {
+    if (!phaseIds.has(phase) || route.query.phase === phase) return
+    void router.replace({ query: { ...route.query, phase } })
+  },
+})
 const activeDeliveryFilter = ref('all')
 const deliverySort = ref('asc')
-const statusFilteredBriefs = computed(() => props.briefs.filter(brief => (brief.status || 'new') === activeFilter.value))
+function phaseForBrief(brief) {
+  const status = brief.status || 'new'
+  if (status === 'completed' || deliveryFeedbackByBrief.value.get(brief.id)?.status === 'approved') return 'completed'
+  if (status === 'accepted') return commissionDelivery(brief.id)?.published ? 'awaiting-acceptance' : 'in-progress'
+  return 'pending-confirmation'
+}
+
+const phaseCounts = computed(() => {
+  const counts = new Map(phases.map(phase => [phase.id, 0]))
+  for (const brief of props.briefs) {
+    const phase = phaseForBrief(brief)
+    counts.set(phase, (counts.get(phase) || 0) + 1)
+  }
+  return counts
+})
+const statusFilteredBriefs = computed(() => props.briefs.filter(brief => phaseForBrief(brief) === activeFilter.value))
 const visibleBriefs = computed(() => {
   const filtered = statusFilteredBriefs.value.filter(brief => activeDeliveryFilter.value === 'all' || deliveryStatus(brief) === activeDeliveryFilter.value)
   return filtered.sort((left, right) => {
@@ -171,7 +204,7 @@ onBeforeUnmount(() => {
 })
 
 function statusLabel(status) {
-  const match = filters.find(filter => filter.id === status)
+  const match = statuses.find(filter => filter.id === status)
   return match ? tr(...match.label) : tr('新请求', 'New', '新規')
 }
 
@@ -549,9 +582,9 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <div class="inbox-tabs" role="tablist" :aria-label="tr('按进度筛选', 'Filter by status', 'ステータスで絞り込む')">
+    <div class="inbox-tabs" role="tablist" :aria-label="tr('按制作阶段筛选', 'Filter by production phase', '制作段階で絞り込む')">
       <button
-        v-for="filter in filters"
+        v-for="filter in phases"
         :key="filter.id"
         class="inbox-tab"
         :class="{ active: activeFilter === filter.id }"
@@ -562,7 +595,7 @@ onBeforeUnmount(() => {
         @click="activeFilter = filter.id"
       >
         {{ tr(...filter.label) }}
-        <span class="tab-count">{{ briefs.filter(brief => (brief.status || 'new') === filter.id).length }}</span>
+        <span class="tab-count">{{ phaseCounts.get(filter.id) }}</span>
       </button>
     </div>
 
@@ -596,6 +629,10 @@ onBeforeUnmount(() => {
         </select>
       </label>
     </div>
+
+    <p class="inbox-result-count" data-testid="commission-inbox-result-count" :data-count="visibleBriefs.length">
+      {{ tr(`当前显示 ${visibleBriefs.length} 条委托`, `Showing ${visibleBriefs.length} commission${visibleBriefs.length === 1 ? '' : 's'}`, `表示中の依頼: ${visibleBriefs.length} 件`) }}
+    </p>
 
     <div v-if="visibleBriefs.length" class="brief-list">
       <article v-for="brief in visibleBriefs" :key="brief.id" class="brief-card clay-card" data-testid="commission-inbox-item">
@@ -712,9 +749,12 @@ onBeforeUnmount(() => {
           <label class="status-control">
             <span>{{ tr('更新进度', 'Update status', 'ステータスを更新') }}</span>
             <select :value="brief.status || 'new'" :aria-label="`${tr('更新', 'Update status for', 'ステータスを更新')}: ${brief.clientName || brief.name || brief.id}`" :data-testid="`inbox-status-${brief.id}`" @change="updateStatus(brief, $event.target.value)">
-              <option v-for="filter in filters" :key="filter.id" :value="filter.id">{{ tr(...filter.label) }}</option>
+              <option v-for="filter in statuses" :key="filter.id" :value="filter.id">{{ tr(...filter.label) }}</option>
             </select>
           </label>
+          <RouterLink class="delivery-link quote-link" :to="`/commission-progress/${encodeURIComponent(brief.id)}`" :data-testid="`commission-progress-${brief.id}`">
+            {{ tr('查看客户进度页', 'Open client progress page', '依頼者向け進捗ページを開く') }} →
+          </RouterLink>
           <RouterLink class="delivery-link quote-link" :to="`/commission-quotes/${encodeURIComponent(brief.id)}`" :data-testid="`quote-editor-${brief.id}`">
             {{ draftQuotes.get(brief.id) ? tr('继续编辑报价草稿', 'Continue editing quote draft', '見積もりの下書きを編集') : tr('编辑分项报价', 'Edit itemized quote', '見積もりを作成') }} →
           </RouterLink>
@@ -878,8 +918,12 @@ onBeforeUnmount(() => {
     </div>
     <div v-else class="inbox-empty clay-card" data-testid="commission-inbox-empty">
       <span aria-hidden="true">✦</span>
-      <h3>{{ tr('这里暂时很安静', 'Nothing here yet', 'まだ依頼はありません') }}</h3>
-      <p>{{ tr('新的委托请求会出现在这个列表。', 'New commission requests will appear here.', '新しい依頼がここに表示されます。') }}</p>
+      <h3>{{ props.briefs.length
+        ? tr('没有符合筛选条件的委托', 'No commissions match these filters', '条件に合う依頼はありません')
+        : tr('这里暂时很安静', 'Nothing here yet', 'まだ依頼はありません') }}</h3>
+      <p>{{ props.briefs.length
+        ? tr('请尝试选择其他进度或交付状态。', 'Try another progress phase or delivery status.', '進捗または納期の条件を変更してください。')
+        : tr('新的委托请求会出现在这个列表。', 'New commission requests will appear here.', '新しい依頼がここに表示されます。') }}</p>
     </div>
   </section>
 </template>
@@ -891,6 +935,7 @@ onBeforeUnmount(() => {
 .inbox-heading p { max-width: 24rem; color: var(--c-muted); }
 .inbox-kicker { color: var(--c-primary-deep); font-size: .7rem; letter-spacing: .16em; font-weight: 900; }
 .inbox-tabs { display: flex; gap: .55rem; overflow-x: auto; }
+.inbox-result-count { margin: -.45rem 0 -.5rem; color: var(--c-muted); font-size: .82rem; font-weight: 800; }
 .delivery-controls { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
 .delivery-tabs { min-width: 0; }
 .delivery-sort-control { display: grid; flex: 0 0 auto; gap: .3rem; color: var(--c-muted); font-size: .78rem; font-weight: 800; }
