@@ -61,6 +61,7 @@ jobs:
           set -o pipefail
           mkdir -p "$COMMISSION_PROGRESS_EVIDENCE_DIR"
           npm run smoke:commission-progress 2>&1 | tee "$COMMISSION_PROGRESS_EVIDENCE_DIR/ci-console.log"
+      - run: npm run smoke:commission-progress-filter
       - name: 上传委托制作进度证据
         if: always()
         uses: actions/upload-artifact@v4

@@ -72,8 +72,30 @@ async function createCommission(page, record, index) {
   await page.getByTestId('commission-name').fill(record.brief.clientName)
   await page.getByTestId('commission-email').fill(`progress-filter-${index}@example.test`)
   await page.getByTestId('commission-idea').fill(record.brief.idea)
+  const invalidFields = await page.locator('form').evaluate(form => [...form.querySelectorAll(':invalid')].map(field => ({
+    field: field.name || field.getAttribute('data-testid') || field.tagName.toLowerCase(),
+    message: field.validationMessage,
+  })))
+  assert.deepEqual(invalidFields, [], `第 ${index} 份委托应通过浏览器表单校验：${JSON.stringify(invalidFields)}`)
   await page.getByTestId('submit-commission').click()
-  await check(page.getByTestId('commission-submit-status')).toContainText('已保存到画室收件箱')
+  const submitStatus = page.getByTestId('commission-submit-status')
+  try {
+    await check(submitStatus).toContainText('已保存到画室收件箱')
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      pageTitle: document.querySelector('h1')?.textContent?.trim() || '',
+      submitButton: document.querySelector('[data-testid="submit-commission"]')?.textContent?.trim() || '',
+      alerts: [...document.querySelectorAll('[role="alert"]')].map(alert => alert.textContent.trim()),
+      savedBriefCount: (() => {
+        try {
+          return JSON.parse(localStorage.getItem('momo-commission-briefs-v1') || '[]').length
+        } catch {
+          return null
+        }
+      })(),
+    }))
+    throw new Error(`第 ${index} 份委托提交状态未出现；页面诊断：${JSON.stringify(diagnostics)}；${error.message}`)
+  }
 }
 
 async function saveProgress(page, record) {
