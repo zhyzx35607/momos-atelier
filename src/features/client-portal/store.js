@@ -69,6 +69,15 @@ function normalizeBrief(brief = {}) {
   }
 }
 
+function normalizeProgressField(value) {
+  return typeof value === 'string' ? value : ''
+}
+
+function progressFieldValue(patch, existing, field) {
+  const hasPatchValue = patch && Object.prototype.hasOwnProperty.call(patch, field)
+  return normalizeProgressField(hasPatchValue ? patch[field] : existing?.[field])
+}
+
 function normalizePortal(portal = {}) {
   const briefId = String(portal.briefId || portal.brief?.id || '')
   if (!briefId) return null
@@ -78,6 +87,9 @@ function normalizePortal(portal = {}) {
     quote: normalizeQuote(portal.quote),
     milestones: Array.isArray(portal.milestones) ? portal.milestones.map(normalizeMilestone) : [],
     projectStages: normalizeProjectStages(portal.projectStages),
+    currentStage: normalizeProgressField(portal.currentStage),
+    progressDescription: normalizeProgressField(portal.progressDescription),
+    nextStep: normalizeProgressField(portal.nextStep),
     activity: Array.isArray(portal.activity) ? portal.activity.map(normalizeActivity) : [],
     revisionReview: portal.revisionReview ?? null,
     createdAt: String(portal.createdAt || ''),
@@ -115,12 +127,16 @@ export function updatePortal(briefId, patch) {
   const id = String(briefId || '')
   if (!id) return false
   const existing = getPortal(id)
+  const patchObject = patch && typeof patch === 'object' ? patch : {}
   const timestamp = now()
   const record = existing
     ? {
       ...existing,
-      ...patch,
-      projectStages: normalizeProjectStages(patch.projectStages ?? existing.projectStages),
+      ...patchObject,
+      projectStages: normalizeProjectStages(patchObject.projectStages ?? existing.projectStages),
+      currentStage: progressFieldValue(patchObject, existing, 'currentStage'),
+      progressDescription: progressFieldValue(patchObject, existing, 'progressDescription'),
+      nextStep: progressFieldValue(patchObject, existing, 'nextStep'),
       updatedAt: timestamp,
     }
     : {
@@ -129,11 +145,17 @@ export function updatePortal(briefId, patch) {
       quote: normalizeQuote(),
       milestones: [],
       projectStages: [],
+      currentStage: '',
+      progressDescription: '',
+      nextStep: '',
       activity: [],
       createdAt: timestamp,
       updatedAt: timestamp,
-      ...patch,
-      projectStages: normalizeProjectStages(patch.projectStages),
+      ...patchObject,
+      projectStages: normalizeProjectStages(patchObject.projectStages),
+      currentStage: progressFieldValue(patchObject, null, 'currentStage'),
+      progressDescription: progressFieldValue(patchObject, null, 'progressDescription'),
+      nextStep: progressFieldValue(patchObject, null, 'nextStep'),
     }
   persist([record, ...portals.filter((portal) => portal.briefId !== id)])
   return record
@@ -145,7 +167,18 @@ export function sendQuote(brief, quote) {
   const timestamp = now()
   const record = existing
     ? { ...existing, brief: briefSummary }
-    : { briefId: briefSummary.id, brief: briefSummary, quote: {}, milestones: [], projectStages: [], activity: [], createdAt: timestamp }
+    : {
+      briefId: briefSummary.id,
+      brief: briefSummary,
+      quote: {},
+      milestones: [],
+      projectStages: [],
+      currentStage: '',
+      progressDescription: '',
+      nextStep: '',
+      activity: [],
+      createdAt: timestamp,
+    }
   const previousCreatedAt = record.quote?.createdAt || timestamp
   record.quote = {
     ...normalizeQuote(quote),
@@ -207,19 +240,30 @@ export function saveMilestones(briefId, milestones) {
   return record
 }
 
-export function saveProjectStages(briefId, stages, brief = {}) {
+export function saveProjectStages(briefId, stages, brief = {}, progress = {}) {
   const id = String(briefId || '')
   if (!id) return false
   const timestamp = now()
   const existing = getPortal(id)
+  const progressPatch = progress && typeof progress === 'object' ? progress : {}
   const record = existing
-    ? { ...existing, activity: [...existing.activity], updatedAt: timestamp }
+    ? {
+      ...existing,
+      currentStage: progressFieldValue(progressPatch, existing, 'currentStage'),
+      progressDescription: progressFieldValue(progressPatch, existing, 'progressDescription'),
+      nextStep: progressFieldValue(progressPatch, existing, 'nextStep'),
+      activity: [...existing.activity],
+      updatedAt: timestamp,
+    }
     : {
       briefId: id,
       brief: normalizeBrief({ ...brief, id }),
       quote: normalizeQuote(),
       milestones: [],
       projectStages: [],
+      currentStage: progressFieldValue(progressPatch, null, 'currentStage'),
+      progressDescription: progressFieldValue(progressPatch, null, 'progressDescription'),
+      nextStep: progressFieldValue(progressPatch, null, 'nextStep'),
       activity: [],
       createdAt: timestamp,
       updatedAt: timestamp,
