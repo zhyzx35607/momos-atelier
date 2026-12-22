@@ -41,8 +41,8 @@
       "brief": {
         "id": "sample-commission-002",
         "clientName": "演示客户 B",
-        "idea": "春日主题的植物插画",
-        "artworkType": "illustration",
+        "idea": "春日主题的温暖植物插画",
+        "artworkType": "scene",
         "size": "large",
         "usage": "personal",
         "deadline": "2027-01-18"
@@ -76,7 +76,7 @@
       "brief": {
         "id": "sample-commission-003",
         "clientName": "演示客户 C",
-        "idea": "复古风格的头像插画",
+        "idea": "复古风格的彩色头像插画",
         "artworkType": "character",
         "size": "small",
         "usage": "personal",

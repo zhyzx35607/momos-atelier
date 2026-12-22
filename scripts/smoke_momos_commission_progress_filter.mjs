@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createServer } from 'node:net'
@@ -13,7 +13,7 @@ const appPath = '/momos-atelier/'
 const check = expect.configure({ timeout: 30_000 })
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.log('用法：node scripts/smoke_momos_commission_progress_filter.mjs\n启动临时共享 API、应用和真实 Chromium，使用合成委托验证按当前制作阶段筛选，并确认客户页面显示已保存进度。不会导入样例文件、模拟 API 或改写应用数据。')
+  console.log('用法：node scripts/smoke_momos_commission_progress_filter.mjs\n启动临时共享 API、应用和真实 Chromium，通过界面创建合成委托并发布交付，验证四类制作阶段、刷新恢复和独立客户进度页。业务流程不使用 Mock 或数据注入；仅在临时 API 文件中追加合成私密字段，验证客户响应严格脱敏。')
   process.exit(0)
 }
 
@@ -64,7 +64,11 @@ function monitor(page, errors) {
 }
 
 async function createCommission(page, record, index) {
-  await page.goto(new URL('#/commission', appUrl).href, { waitUntil: 'domcontentloaded' })
+  if (index === 1) {
+    await page.goto(new URL('#/commission', appUrl).href, { waitUntil: 'domcontentloaded' })
+  } else {
+    await page.getByRole('link', { name: /查看客户表单/ }).click()
+  }
   await page.locator(`input[name="artworkType"][value="${record.brief.artworkType}"]`).check()
   await page.getByTestId('commission-size').selectOption(record.brief.size)
   await page.getByTestId('commission-usage').selectOption(record.brief.usage)
@@ -99,7 +103,7 @@ async function createCommission(page, record, index) {
 }
 
 async function saveProgress(page, record) {
-  await page.goto(new URL('#/commission-inbox', appUrl).href, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('link', { name: /画室工作台.*委托收件箱/ }).click()
   const commission = page.getByTestId('commission-inbox-item').filter({ hasText: record.brief.clientName })
   await check(commission).toBeVisible()
   const editor = commission.getByTestId('commission-stages')
@@ -115,23 +119,107 @@ async function saveProgress(page, record) {
   }
   await editor.getByTestId('stage-save').click()
   await check(editor.getByTestId('stage-save-state')).toContainText('阶段已同步到共享委托')
-  return commission.getByTestId('share-link').inputValue()
+  const progressLink = commission.getByRole('link', { name: /查看客户进度页/ })
+  const progressUrl = new URL(await progressLink.getAttribute('href'), appUrl).href
+  const briefId = (await progressLink.getAttribute('data-testid')).slice('commission-progress-'.length)
+  assert.equal(new URL(progressUrl).search, '')
+  assert.equal(new URL(progressUrl).hash, `#/commission-progress/${encodeURIComponent(briefId)}`)
+  return { briefId, progressUrl }
 }
 
-async function expectCustomerProgress(browser, shareUrl, record) {
+async function assertPhase(page, phase, records) {
+  await check(page.getByTestId(`inbox-filter-${phase}`)).toHaveAttribute('aria-selected', 'true')
+  await check.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('phase')).toBe(phase)
+  const cards = page.getByTestId('commission-inbox-item')
+  await check(cards).toHaveCount(records.length)
+  await check(page.getByTestId('commission-inbox-result-count')).toHaveAttribute('data-count', String(records.length))
+  for (const sample of samples) {
+    await check(cards.filter({ hasText: sample.brief.clientName })).toHaveCount(records.includes(sample) ? 1 : 0)
+  }
+  if (!records.length) await check(page.getByTestId('commission-inbox-empty')).toBeVisible()
+}
+
+async function selectPhase(page, phase, records) {
+  await page.getByTestId(`inbox-filter-${phase}`).click()
+  await assertPhase(page, phase, records)
+}
+
+async function assertCounts(page, counts) {
+  for (const [phase, count] of Object.entries(counts)) {
+    await check(page.getByTestId(`inbox-filter-${phase}`).locator('.tab-count')).toHaveText(String(count))
+  }
+}
+
+async function verifyPublicPortals(projects) {
+  const records = JSON.parse(await readFile(dataFile, 'utf8'))
+  assert.equal(Object.keys(records.clientPortals).length, samples.length)
+  const privateValues = samples.map((record, index) => `progress-filter-${index + 1}@example.test`)
+  for (const [index, project] of projects.entries()) {
+    const portal = records.clientPortals[project.briefId]
+    assert.ok(portal?.editorKey, '创作者共享记录应包含仅供编辑的密钥')
+    const email = `private-progress-${index}@example.test`
+    const internalNote = `creator-only-progress-note-${index}`
+    const unknownField = `private-progress-extra-${index}`
+    privateValues.push(portal.editorKey, email, internalNote, unknownField)
+    Object.assign(portal, { email, internalNote, unknownField })
+    Object.assign(portal.brief, { email, internalNote, unknownField })
+    for (const stage of portal.projectStages) Object.assign(stage, { internalNote, unknownField })
+  }
+  await writeFile(dataFile, `${JSON.stringify(records)}\n`)
+
+  for (const [index, project] of projects.entries()) {
+    const response = await fetch(`${apiUrl}/api/client-portals/${encodeURIComponent(project.briefId)}`)
+    assert.equal(response.status, 200)
+    const body = await response.json()
+    assert.deepEqual(Object.keys(body), ['portal'])
+    const { portal } = body
+    assert.deepEqual(Object.keys(portal).sort(), ['briefId', 'brief', 'projectStages', 'currentStage', 'progressDescription', 'nextStep', 'updatedAt'].sort())
+    assert.deepEqual(Object.keys(portal.brief).sort(), ['id', 'clientName', 'idea', 'artworkType', 'size', 'usage', 'deadline'].sort())
+    assert.equal(portal.briefId, project.briefId)
+    assert.equal(portal.brief.id, project.briefId)
+    const sample = samples[index]
+    assert.equal(portal.brief.clientName, sample.brief.clientName)
+    for (const field of ['currentStage', 'progressDescription', 'nextStep']) assert.equal(portal[field], sample[field])
+    assert.deepEqual(portal.projectStages.map(({ name, date, description, status }) => ({ name, date, description, status })), sample.projectStages)
+    for (const stage of portal.projectStages) {
+      assert.deepEqual(Object.keys(stage).sort(), ['id', 'name', 'date', 'description', 'status'].sort())
+    }
+    for (const value of privateValues) assert.equal(JSON.stringify(body).includes(value), false, '客户 API 不得泄露私密值')
+  }
+  return privateValues
+}
+
+async function expectCustomerProgress(browser, progressUrl, record, privateValues) {
   const context = await browser.newContext()
   try {
     const page = await context.newPage()
-    await page.goto(shareUrl, { waitUntil: 'domcontentloaded' })
-    await check(page.getByTestId('client-portal')).toBeVisible()
-    await check(page.locator('#brief-title')).toHaveText(record.brief.clientName)
-    await check(page.getByTestId('current-stage-value')).toHaveText(record.currentStage)
-    await check(page.getByTestId('progress-description-value')).toHaveText(record.progressDescription)
-    await check(page.getByTestId('next-step-value')).toHaveText(record.nextStep)
-    const stageRows = page.getByTestId('project-stage-row')
-    await check(stageRows).toHaveCount(record.projectStages.length)
-    await check(stageRows.locator('h3')).toHaveText(record.projectStages.map(stage => stage.name))
-    await check(page.locator('body')).not.toContainText(`progress-filter-`)
+    monitor(page, browserErrors)
+    await page.goto(progressUrl, { waitUntil: 'domcontentloaded' })
+    for (const refreshed of [false, true]) {
+      if (refreshed) await page.reload({ waitUntil: 'domcontentloaded' })
+      await check(page.getByTestId('commission-progress-page')).toBeVisible()
+      const update = page.getByTestId('commission-progress-latest-update')
+      await check(update.locator('h2')).toHaveText(record.currentStage)
+      await check(update).toContainText(record.progressDescription)
+      await check(page.getByTestId('commission-progress-next-step')).toContainText(record.nextStep)
+      const stages = page.getByTestId('commission-progress-phase')
+      await check(stages).toHaveCount(record.projectStages.length)
+      await check(stages.locator('h3')).toHaveText(record.projectStages.map(stage => stage.name))
+      for (const [index, stage] of record.projectStages.entries()) {
+        await check(stages.nth(index)).toContainText(stage.description)
+        await check(stages.nth(index).locator('time')).toHaveAttribute('datetime', stage.date)
+        await check(stages.nth(index).locator('.phase-status')).toHaveText(stage.status === 'complete' ? '已完成' : '待进行')
+      }
+      for (const other of samples.filter(sample => sample !== record)) {
+        await check(update).not.toContainText(other.progressDescription)
+      }
+      const html = await page.content()
+      for (const value of [...privateValues, 'editorKey', 'internalNote', 'unknownField']) {
+        assert.equal(html.includes(value), false, '客户页面不得泄露内部字段或私密值')
+      }
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('momo-commission-briefs-v1') || '[]')), [])
+      assert.equal(await page.evaluate(() => localStorage.getItem('momo-client-portal-editor-keys-v1')), null)
+    }
   } finally {
     await context.close()
   }
@@ -187,35 +275,55 @@ try {
   monitor(page, browserErrors)
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
-  const shareUrls = []
+  const projects = []
   for (const [index, record] of samples.entries()) {
     await createCommission(page, record, index + 1)
-    shareUrls.push(await saveProgress(page, record))
+    projects.push(await saveProgress(page, record))
   }
 
-  await expectCustomerProgress(browser, shareUrls[0], samples[0])
-
-  await page.goto(new URL('#/commission-inbox', appUrl).href, { waitUntil: 'domcontentloaded' })
-  const stageFilter = page.getByLabel('按当前制作阶段筛选')
-  assert.equal(await stageFilter.count(), 1, '委托工作台必须提供可访问的“按当前制作阶段筛选”控件')
-  await check(stageFilter).toBeVisible()
-  await stageFilter.selectOption({ label: '线稿绘制' })
-  const commissionCards = page.getByTestId('commission-inbox-item')
-  await check(commissionCards).toHaveCount(2)
-  for (const record of samples.filter(item => item.currentStage === '线稿绘制')) {
-    await check(commissionCards.filter({ hasText: record.brief.clientName })).toHaveCount(1)
+  await check(page.getByRole('tablist', { name: '按制作阶段筛选', exact: true }).getByRole('tab')).toHaveCount(4)
+  await assertCounts(page, { 'pending-confirmation': 3, 'in-progress': 0, 'awaiting-acceptance': 0, completed: 0 })
+  await selectPhase(page, 'in-progress', [])
+  await selectPhase(page, 'pending-confirmation', samples)
+  await page.getByTestId(`inbox-status-${projects[0].briefId}`).selectOption('discussing')
+  await assertPhase(page, 'pending-confirmation', samples)
+  for (const project of projects.slice(0, 2)) {
+    await page.getByTestId(`inbox-status-${project.briefId}`).selectOption('accepted')
   }
-  await check(commissionCards.filter({ hasText: samples[1].brief.clientName })).toHaveCount(0)
+  await assertCounts(page, { 'pending-confirmation': 1, 'in-progress': 2, 'awaiting-acceptance': 0, completed: 0 })
+  await selectPhase(page, 'in-progress', samples.slice(0, 2))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await assertPhase(page, 'in-progress', samples.slice(0, 2))
+  await page.getByTestId('delivery-filter-completed').click()
+  await assertPhase(page, 'in-progress', [])
+  await page.getByTestId('delivery-filter-all').click()
+  await assertPhase(page, 'in-progress', samples.slice(0, 2))
 
-  await stageFilter.selectOption({ label: '客户审核' })
-  await check(commissionCards).toHaveCount(1)
-  await check(commissionCards.filter({ hasText: samples[1].brief.clientName })).toHaveCount(1)
-  await check(commissionCards.filter({ hasText: samples[0].brief.clientName })).toHaveCount(0)
+  await page.getByTestId(`delivery-editor-${projects[0].briefId}`).click()
+  await page.getByTestId('delivery-upload-input').setInputFiles(join(root, 'public/artwork-delivery-example.svg'))
+  await page.getByTestId('delivery-file-select').check()
+  await page.getByTestId('delivery-file-final').check()
+  await page.getByTestId('delivery-note').fill('合成委托交付，仅用于阶段筛选验收。')
+  await page.getByTestId('delivery-publish').click()
+  await check(page.getByRole('status')).toContainText(/已发布|已保存在此浏览器/)
+  await page.getByRole('link', { name: '返回工作台 →', exact: true }).click()
+  await assertCounts(page, { 'pending-confirmation': 1, 'in-progress': 1, 'awaiting-acceptance': 1, completed: 0 })
+  await selectPhase(page, 'pending-confirmation', [samples[2]])
+  await selectPhase(page, 'in-progress', [samples[1]])
+  await selectPhase(page, 'awaiting-acceptance', [samples[0]])
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await assertPhase(page, 'awaiting-acceptance', [samples[0]])
+  await page.getByTestId('commission-delivery-mark-complete').click()
+  await assertPhase(page, 'awaiting-acceptance', [])
+  await assertCounts(page, { 'pending-confirmation': 1, 'in-progress': 1, 'awaiting-acceptance': 0, completed: 1 })
+  await selectPhase(page, 'completed', [samples[0]])
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await assertPhase(page, 'completed', [samples[0]])
 
-  const allOption = (await stageFilter.locator('option').allTextContents()).find(label => /全部/.test(label))
-  assert.ok(allOption, '阶段筛选必须提供恢复全部委托的选项')
-  await stageFilter.selectOption({ label: allOption })
-  await check(commissionCards).toHaveCount(3)
+  const privateValues = await verifyPublicPortals(projects)
+  for (const [index, project] of projects.entries()) {
+    await expectCustomerProgress(browser, project.progressUrl, samples[index], privateValues)
+  }
 
   assert.deepEqual(browserErrors, [], `浏览器无 console.error、未捕获页面异常或 HTTP 5xx：${browserErrors.join('; ')}`)
   console.log(`委托阶段筛选冒烟通过：${JSON.stringify({
@@ -223,8 +331,14 @@ try {
     sharedApi: '真实临时 API',
     mocksUsed: false,
     sampleCommissionCount: samples.length,
-    stageCounts: { 线稿绘制: 2, 客户审核: 1 },
-    customerProgressPage: '已验证',
+    phaseCounts: { 'pending-confirmation': 1, 'in-progress': 1, 'awaiting-acceptance': 0, completed: 1 },
+    awaitingAcceptanceVerified: true,
+    filterRefreshPersistence: true,
+    emptyResultsVerified: true,
+    customerProgressPages: samples.length,
+    customerRefreshPersistence: true,
+    publicApiAllowlist: true,
+    privateFieldProbesPassed: true,
   })}`)
   await context.close()
 } catch (error) {

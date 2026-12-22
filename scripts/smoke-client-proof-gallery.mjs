@@ -102,10 +102,10 @@ try {
   const briefId = (await editorLink.getAttribute('data-testid')).slice('delivery-editor-'.length)
   const status = creatorPage.getByTestId(`inbox-status-${briefId}`)
   await status.selectOption('discussing')
-  await creatorPage.getByTestId('inbox-filter-discussing').click()
+  await creatorPage.getByTestId('inbox-filter-pending-confirmation').click()
   await expect(brief).toContainText('沟通中')
   await status.selectOption('accepted')
-  await creatorPage.getByTestId('inbox-filter-accepted').click()
+  await creatorPage.getByTestId('inbox-filter-in-progress').click()
 
   const stages = brief.getByTestId('commission-stages')
   await stages.getByTestId('stage-add').click()
@@ -119,7 +119,7 @@ try {
   await creatorPage.getByTestId('delivery-upload-input').setInputFiles(artworkPaths)
   await expect(creatorPage.getByTestId('delivery-file-select')).toHaveCount(2)
   await openCommissionInbox(creatorPage)
-  await creatorPage.getByTestId('inbox-filter-accepted').click()
+  await creatorPage.getByTestId('inbox-filter-in-progress').click()
   await creatorPage.getByTestId(`proof-gallery-create-${briefId}`).click()
 
   const artworkChoices = creatorPage.getByTestId(/^gallery-item-/)
@@ -137,7 +137,7 @@ try {
   assert.equal(shareUrl.includes('editorKey'), false)
 
   await openCommissionInbox(creatorPage)
-  await creatorPage.getByTestId('inbox-filter-accepted').click()
+  await creatorPage.getByTestId('inbox-filter-in-progress').click()
   const feedback = creatorPage.getByTestId(`proof-feedback-summary-${briefId}`)
   await expect(feedback).toBeVisible()
 
@@ -166,7 +166,7 @@ try {
   await expect(clientPage.getByTestId(`proof-status-${secondId}-changes-requested`)).toHaveAttribute('aria-pressed', 'true')
 
   await creatorPage.reload()
-  await creatorPage.getByTestId('inbox-filter-accepted').click()
+  await creatorPage.getByTestId('inbox-filter-in-progress').click()
   await expect(brief).toContainText(clientEmail)
   await expect(status).toHaveValue('accepted')
   await expect(stages.getByTestId('stage-name-0')).toHaveValue('客户校稿')
