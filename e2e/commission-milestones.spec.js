@@ -9,6 +9,9 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
   const brief = page.getByTestId('commission-inbox-item').filter({ hasText: '小满（示例客户）' })
   await expect(brief).toBeVisible()
   const editor = brief.getByTestId('commission-stages')
+  await editor.getByTestId('current-stage-input').fill('线稿绘制中')
+  await editor.getByTestId('progress-description-input').fill('已完成构图和色彩方案，正在绘制角色线稿。')
+  await editor.getByTestId('next-step-input').fill('完成线稿后发给你确认')
 
   await editor.getByTestId('stage-add').click()
   await editor.getByTestId('stage-name-0').fill('草稿')
@@ -62,6 +65,9 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
 
     await expect(clientPage.getByTestId('client-portal')).toBeVisible()
     await expect(clientPage.locator('#brief-title')).toHaveText('小满（示例客户）')
+    await expect(clientPage.getByTestId('current-stage-value')).toHaveText('线稿绘制中')
+    await expect(clientPage.getByTestId('progress-description-value')).toHaveText('已完成构图和色彩方案，正在绘制角色线稿。')
+    await expect(clientPage.getByTestId('next-step-value')).toHaveText('完成线稿后发给你确认')
 
     const customerStages = clientPage.getByTestId('project-stage-list')
     const stageRows = customerStages.getByTestId('project-stage-row')
@@ -81,5 +87,63 @@ test('创作者更新委托阶段后，独立客户会话从共享 API 读取最
     await expect(draft.locator('time')).toHaveAttribute('datetime', '2027-03-05')
   } finally {
     await clientContext.close()
+  }
+
+  const secondClientName = '林间旅人（示例客户）'
+  await page.goto('./#/commission')
+  await page.locator('input[name="artworkType"][value="character"]').check()
+  await page.getByTestId('commission-size').selectOption('medium')
+  await page.getByTestId('commission-usage').selectOption('personal')
+  await page.getByTestId('commission-deadline').selectOption('standard')
+  await page.getByTestId('commission-name').fill(secondClientName)
+  await page.getByTestId('commission-email').fill('lin@example.test')
+  await page.getByTestId('commission-idea').fill('为森林中的旅人绘制一张安静的原创插画。')
+  await page.getByTestId('submit-commission').click()
+  await expect(page.getByTestId('commission-submit-status')).toContainText('已保存到画室收件箱')
+
+  await page.goto('./#/commission-inbox')
+  const secondBrief = page.getByTestId('commission-inbox-item').filter({
+    has: page.getByRole('heading', { name: secondClientName, exact: true }),
+  })
+  await expect(secondBrief).toBeVisible()
+  const secondEditor = secondBrief.getByTestId('commission-stages')
+  await secondEditor.getByTestId('current-stage-input').fill('等待补充参考')
+  await secondEditor.getByTestId('progress-description-input').fill('已整理创作方向，正在等待客户补充配色参考。')
+  await secondEditor.getByTestId('next-step-input').fill('收到参考后开始构图草稿')
+  await secondEditor.getByTestId('stage-add').click()
+  await secondEditor.getByTestId('stage-name-0').fill('参考素材确认')
+  await secondEditor.getByTestId('stage-date-0').fill('2027-04-02')
+  await secondEditor.getByTestId('stage-note-0').fill('确认配色和氛围参考后开始草稿构图。')
+  await secondEditor.getByTestId('stage-save').click()
+  await expect(secondEditor.getByTestId('stage-save-state')).toContainText('阶段已同步到共享委托')
+
+  await page.reload()
+  const refreshedSecondBrief = page.getByTestId('commission-inbox-item').filter({
+    has: page.getByRole('heading', { name: secondClientName, exact: true }),
+  })
+  const refreshedSecondEditor = refreshedSecondBrief.getByTestId('commission-stages')
+  await expect(refreshedSecondEditor.getByTestId('current-stage-input')).toHaveValue('等待补充参考')
+  await expect(refreshedSecondEditor.getByTestId('progress-description-input')).toHaveValue('已整理创作方向，正在等待客户补充配色参考。')
+  await expect(refreshedSecondEditor.getByTestId('next-step-input')).toHaveValue('收到参考后开始构图草稿')
+  await expect(refreshedSecondEditor.getByTestId('stage-name-0')).toHaveValue('参考素材确认')
+  await expect(refreshedSecondEditor.getByTestId('stage-date-0')).toHaveValue('2027-04-02')
+  await expect(refreshedSecondEditor.getByTestId('stage-note-0')).toHaveValue('确认配色和氛围参考后开始草稿构图。')
+
+  const secondShareUrl = await refreshedSecondBrief.getByTestId('share-link').inputValue()
+  const secondClientContext = await browser.newContext()
+  try {
+    const secondClientPage = await secondClientContext.newPage()
+    await secondClientPage.goto(secondShareUrl)
+    await expect(secondClientPage.getByTestId('client-portal')).toBeVisible()
+    await expect(secondClientPage.locator('#brief-title')).toHaveText(secondClientName)
+    await expect(secondClientPage.getByTestId('current-stage-value')).toHaveText('等待补充参考')
+    await expect(secondClientPage.getByTestId('progress-description-value')).toHaveText('已整理创作方向，正在等待客户补充配色参考。')
+    await expect(secondClientPage.getByTestId('next-step-value')).toHaveText('收到参考后开始构图草稿')
+    const secondStageRows = secondClientPage.getByTestId('project-stage-row')
+    await expect(secondStageRows).toHaveCount(1)
+    await expect(secondStageRows.locator('h3')).toHaveText(['参考素材确认'])
+    await expect(secondStageRows).toContainText('确认配色和氛围参考后开始草稿构图。')
+  } finally {
+    await secondClientContext.close()
   }
 })
