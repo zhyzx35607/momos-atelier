@@ -42,8 +42,8 @@ const editedEntry = {
   referenceText: 'https://example.invalid/commission-review-edited',
 }
 const contactDetails = {
-  clientName: 'SMOKE-不会出现在预览中的姓名',
-  email: 'commission-review@example.invalid',
+  clientName: '[已脱敏姓名]',
+  email: 'redacted@example.invalid',
 }
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
@@ -249,11 +249,27 @@ try {
   const desktopViewport = page.viewportSize()
   await page.setViewportSize({ width: 390, height: 844 })
   await check(preview).toBeVisible()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const narrowLayout = await page.evaluate(() => ({
     viewportWidth: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+    overflowingElements: Array.from(document.querySelectorAll('body *'))
+      .map(element => {
+        const rect = element.getBoundingClientRect()
+        return {
+          tag: element.tagName,
+          testId: element.getAttribute('data-testid'),
+          className: typeof element.className === 'string' ? element.className : '',
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+        }
+      })
+      .filter(element => element.right > document.documentElement.clientWidth + 1)
+      .slice(0, 12),
   }))
-  assert.ok(narrowLayout.scrollWidth <= narrowLayout.viewportWidth, '窄屏需求单预览没有横向溢出')
+  assert.ok(narrowLayout.scrollWidth <= narrowLayout.viewportWidth, `窄屏需求单预览没有横向溢出：${JSON.stringify(narrowLayout)}`)
   await page.screenshot({ path: screenshotPaths.narrowPreview, fullPage: true })
   if (desktopViewport) await page.setViewportSize(desktopViewport)
 
