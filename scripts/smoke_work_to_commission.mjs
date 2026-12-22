@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { access, mkdir, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -34,6 +34,9 @@ const contactDetails = {
   clientName: 'SMOKE-private-commission-client',
   email: 'smoke-private-commission@example.invalid',
 }
+const originalTmpdir = process.env.TMPDIR
+
+let browserTemp
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node scripts/smoke_work_to_commission.mjs\n启动真实 Vite 应用，使用已安装的 Chromium 验证作品参考带入、显式替换、保留表单和草稿、预览与实际剪贴板，以及移除参考和清除草稿。用 WORK_TO_COMMISSION_EVIDENCE_DIR 指定证据目录（默认 docs/verification/work-to-commission/）；会生成截图、clipboard-result.txt 和 result.json。可用 CHROMIUM_PATH 指定现有浏览器；不会安装浏览器或模拟应用接口。')
@@ -91,6 +94,19 @@ async function stopServer(server) {
   if (!stopped) {
     server.kill('SIGKILL')
     await exited
+  }
+}
+
+async function launchBrowser(executablePath) {
+  const originalWorkingDirectory = process.cwd()
+  process.chdir(root)
+  try {
+    assert.equal(await realpath('/proc/self/cwd'), await realpath(root), 'Chromium temporary files stay in the workspace')
+    browserTemp = await mkdtemp('/proc/self/cwd/.work-to-commission-chromium-')
+    process.env.TMPDIR = browserTemp
+    return await chromium.launch({ executablePath, args: ['--no-sandbox'] })
+  } finally {
+    process.chdir(originalWorkingDirectory)
   }
 }
 
@@ -284,7 +300,7 @@ try {
   await waitForApp(appUrl, app)
   browserPath = process.env.CHROMIUM_PATH || chromium.executablePath()
   await access(browserPath)
-  browser = await chromium.launch({ executablePath: browserPath, args: ['--no-sandbox'] })
+  browser = await launchBrowser(browserPath)
   context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, locale: 'zh-CN' })
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(appUrl).origin })
   context.on('page', openedPage => {
@@ -448,6 +464,11 @@ try {
     ['browser context', () => context?.close()],
     ['browser', () => browser?.close()],
     ['Vite server', () => stopServer(app?.server)],
+    ['Chromium temp directory', async () => {
+      if (originalTmpdir === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = originalTmpdir
+      if (browserTemp) await rm(browserTemp, { recursive: true, force: true })
+    }],
   ]) {
     try {
       await close()
