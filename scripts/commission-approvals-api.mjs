@@ -10,6 +10,11 @@ const corsOrigin = process.env.APPROVALS_CORS_ORIGIN || '*'
 const maxBodyLength = 128 * 1024
 const maxIntakeAnswersBodyLength = 1024 * 1024
 const maxDeliveryBodyLength = 20 * 1024 * 1024
+const clientPortalProgressLimits = {
+  currentStage: 160,
+  progressDescription: 2000,
+  nextStep: 500,
+}
 
 function readRecords() {
   try {
@@ -246,6 +251,9 @@ function validClientPortal(value) {
   if (!value.brief || typeof value.brief !== 'object' || Array.isArray(value.brief) || value.brief.id !== value.briefId) return false
   const briefFields = ['clientName', 'idea', 'artworkType', 'size', 'usage', 'deadline']
   if (!briefFields.every(field => typeof value.brief[field] === 'string' && value.brief[field].length <= 4000)) return false
+  if (!Object.entries(clientPortalProgressLimits).every(([field, limit]) => (
+    value[field] === undefined || (typeof value[field] === 'string' && value[field].length <= limit)
+  ))) return false
   if (!Array.isArray(value.projectStages) || value.projectStages.length > 100) return false
   const stageIds = new Set()
   return value.projectStages.every(stage => {
@@ -269,9 +277,34 @@ function getClientPortals(records) {
 function publicClientPortal(portal) {
   return {
     briefId: portal.briefId,
-    brief: portal.brief,
-    projectStages: portal.projectStages,
+    brief: publicClientPortalBrief(portal.brief),
+    projectStages: publicClientPortalStages(portal.projectStages),
+    ...normalizeClientPortalProgress(portal),
     updatedAt: portal.updatedAt,
+  }
+}
+
+function publicClientPortalBrief(brief = {}) {
+  const fields = ['id', 'clientName', 'idea', 'artworkType', 'size', 'usage', 'deadline']
+  return Object.fromEntries(fields.map(field => [field, typeof brief[field] === 'string' ? brief[field] : '']))
+}
+
+function publicClientPortalStages(stages = []) {
+  if (!Array.isArray(stages)) return []
+  return stages.map(stage => ({
+    id: typeof stage?.id === 'string' ? stage.id : '',
+    name: typeof stage?.name === 'string' ? stage.name : '',
+    date: typeof stage?.date === 'string' ? stage.date : '',
+    description: typeof stage?.description === 'string' ? stage.description : '',
+    status: ['pending', 'complete'].includes(stage?.status) ? stage.status : 'pending',
+  }))
+}
+
+function normalizeClientPortalProgress(portal = {}) {
+  return {
+    currentStage: typeof portal.currentStage === 'string' ? portal.currentStage : '',
+    progressDescription: typeof portal.progressDescription === 'string' ? portal.progressDescription : '',
+    nextStep: typeof portal.nextStep === 'string' ? portal.nextStep : '',
   }
 }
 
@@ -450,6 +483,7 @@ const server = createServer(async (request, response) => {
           description: stage.description,
           status: stage.status,
         })),
+        ...normalizeClientPortalProgress(input),
         editorKey,
         updatedAt: new Date().toISOString(),
       }
@@ -523,6 +557,7 @@ const server = createServer(async (request, response) => {
           description: stage.description,
           status: stage.status,
         })),
+        ...normalizeClientPortalProgress({ ...latestPortal, ...input }),
         updatedAt: new Date().toISOString(),
       }
       latestPortals[briefId] = updated

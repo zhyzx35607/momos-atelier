@@ -36,11 +36,11 @@ function saveBriefMilestones({ briefId, milestones }) {
   saveMilestones(briefId, milestones)
 }
 
-async function saveBriefProjectStages({ briefId, stages }) {
+async function saveBriefProjectStages({ briefId, stages, currentStage = '', progressDescription = '', nextStep = '' }) {
   const brief = briefs.find((item) => item.id === briefId)
   stageSaveStates[briefId] = { saving: true, status: '', message: '' }
   try {
-    const portal = saveProjectStages(briefId, stages, brief)
+    const portal = saveProjectStages(briefId, stages, brief, { currentStage, progressDescription, nextStep })
     if (!portal) throw new Error('阶段未能保存在此浏览器。')
     if (!sharedClientPortalsEnabled) {
       stageSaveStates[briefId] = {
@@ -54,6 +54,9 @@ async function saveBriefProjectStages({ briefId, stages }) {
       briefId: portal.briefId,
       brief: portal.brief,
       projectStages: portal.projectStages,
+      currentStage: portal.currentStage,
+      progressDescription: portal.progressDescription,
+      nextStep: portal.nextStep,
     })
     stageSaveStates[briefId] = {
       saving: false,
