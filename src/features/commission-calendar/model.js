@@ -1,22 +1,38 @@
 import { getDeliveryStatus, getDaysUntilDelivery } from '../commission-deadlines/model.js'
 
 const textEncoder = new TextEncoder()
+const dateOnlyPattern = /^(\d{4})-(\d{2})-(\d{2})$/
+
+function parseDateOnly(value) {
+  if (typeof value !== 'string' || !dateOnlyPattern.test(value)) return null
+
+  const date = new Date(`${value}T00:00:00.000Z`)
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null
+  return date
+}
+
+function normalizeDateOnly(value) {
+  return parseDateOnly(value) ? value : null
+}
 
 export function getCommissionCalendarEntries(briefs, today = new Date()) {
   if (!Array.isArray(briefs)) return []
 
   return briefs.flatMap(brief => {
-    if (!brief || typeof brief.id !== 'string') return []
+    if (!brief || typeof brief.id !== 'string' || !brief.id.trim()) return []
 
-    const daysUntilDelivery = getDaysUntilDelivery(brief.deliveryDate, today)
+    const deliveryDate = normalizeDateOnly(brief.deliveryDate)
+    if (!deliveryDate) return []
+
+    const daysUntilDelivery = getDaysUntilDelivery(deliveryDate, today)
     if (daysUntilDelivery === null) return []
 
     return [{
       id: brief.id,
       clientName: typeof brief.clientName === 'string' && brief.clientName.trim() ? brief.clientName.trim() : '未命名委托',
-      deliveryDate: brief.deliveryDate,
+      deliveryDate,
       daysUntilDelivery,
-      status: getDeliveryStatus(brief.deliveryDate, brief.status === 'completed', today),
+      status: getDeliveryStatus(deliveryDate, brief.status === 'completed', today),
     }]
   }).sort((first, second) => first.deliveryDate.localeCompare(second.deliveryDate) || first.clientName.localeCompare(second.clientName, 'zh-CN'))
 }
@@ -34,7 +50,9 @@ function formatIcsTimestamp(value) {
 }
 
 function addOneDay(date) {
-  const value = new Date(`${date}T00:00:00.000Z`)
+  const value = parseDateOnly(date)
+  if (!value) return null
+
   value.setUTCDate(value.getUTCDate() + 1)
   return value.toISOString().slice(0, 10).replace(/-/g, '')
 }
@@ -56,9 +74,32 @@ function foldIcsLine(line) {
   return folded
 }
 
+export function getCommissionCalendarUid(idOrEntry) {
+  const id = typeof idOrEntry === 'string' ? idOrEntry : idOrEntry?.id
+  if (typeof id !== 'string' || !id.trim()) return null
+  return `${encodeURIComponent(id)}@momos-atelier`
+}
+
+function getCalendarSummary(entry) {
+  const clientName = typeof entry.clientName === 'string' && entry.clientName.trim() ? entry.clientName.trim() : '未命名委托'
+  return `委托交付：${clientName}`
+}
+
 export function createCommissionCalendarIcs(entries, selectedIds, now = new Date()) {
-  const selected = new Set(selectedIds)
-  const events = entries.filter(entry => selected.has(entry.id))
+  let selected = new Set()
+  if (Array.isArray(selectedIds) || selectedIds instanceof Set) {
+    try {
+      selected = new Set(selectedIds)
+    } catch {
+      selected = new Set()
+    }
+  }
+  const events = (Array.isArray(entries) ? entries : []).filter(entry => (
+    entry
+    && selected.has(entry.id)
+    && getCommissionCalendarUid(entry)
+    && normalizeDateOnly(entry.deliveryDate)
+  ))
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -66,11 +107,11 @@ export function createCommissionCalendarIcs(entries, selectedIds, now = new Date
     'CALSCALE:GREGORIAN',
     ...events.flatMap(entry => [
       'BEGIN:VEVENT',
-      `UID:${encodeURIComponent(entry.id)}@momos-atelier`,
+      `UID:${getCommissionCalendarUid(entry)}`,
       `DTSTAMP:${formatIcsTimestamp(now)}`,
       `DTSTART;VALUE=DATE:${entry.deliveryDate.replace(/-/g, '')}`,
       `DTEND;VALUE=DATE:${addOneDay(entry.deliveryDate)}`,
-      `SUMMARY:${escapeIcsText(`委托交付：${entry.clientName}`)}`,
+      `SUMMARY:${escapeIcsText(getCalendarSummary(entry))}`,
       'END:VEVENT',
     ]),
     'END:VCALENDAR',

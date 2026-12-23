@@ -273,6 +273,19 @@ jobs:
       - run: npm run smoke:image-feedback
       - run: npm run smoke:delivery-gallery
       - run: npm run smoke:delivery-calendar
+      - name: 验证委托截止日期日历
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/deadline-calendar
+        run: |
+          set -o pipefail
+          mkdir -p "$EVIDENCE_DIR"
+          npm run smoke:deadline-calendar 2>&1 | tee "$EVIDENCE_DIR/ci-console.log"
+      - name: 上传委托截止日期日历证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deadline-calendar-${{ github.sha }}
+          path: ${{ runner.temp }}/deadline-calendar/
       - run: npm run smoke:client-proof-gallery
 
   test-and-build:
