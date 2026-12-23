@@ -34,6 +34,7 @@
     "smoke:artwork-palettes": "node scripts/smoke-artwork-palettes.mjs",
     "smoke:image-feedback": "node scripts/smoke-image-feedback.mjs",
     "smoke:delivery-gallery": "node scripts/smoke-delivery-gallery.mjs",
+    "smoke:delivery-calendar": "node scripts/smoke_momos_delivery_calendar.mjs",
     "smoke:client-proof-gallery": "node scripts/smoke-client-proof-gallery.mjs",
     "smoke:watermarked-previews": "node scripts/smoke-watermarked-previews.mjs",
     "smoke:positioned-feedback": "node scripts/smoke-positioned-feedback.mjs",

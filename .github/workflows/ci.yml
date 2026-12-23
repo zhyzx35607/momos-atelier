@@ -272,6 +272,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke:image-feedback
       - run: npm run smoke:delivery-gallery
+      - run: npm run smoke:delivery-calendar
       - run: npm run smoke:client-proof-gallery
 
   test-and-build:
