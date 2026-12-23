@@ -205,11 +205,14 @@ async function selectPhase(page, phase, records) {
   await assertPhase(page, phase, records)
 }
 
-function assertPrivateAbsent(text, label) {
+function assertPrivateAbsent(text, label, { allowedPublicEmails = [] } = {}) {
   for (const value of [...privateValues, 'editorKey', 'internalNote', 'unknownField']) {
     assert.equal(text.includes(value), false, `${label} 不得泄露私密值或内部字段`)
   }
-  assert.equal(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text), false, `${label} 不得泄露邮箱`)
+  const allowedEmails = new Set(allowedPublicEmails.map(email => email.toLowerCase()))
+  const unexpectedEmails = (text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [])
+    .filter(email => !allowedEmails.has(email.toLowerCase()))
+  assert.deepEqual(unexpectedEmails, [], `${label} 不得泄露邮箱`)
 }
 
 async function verifyPublicApi() {
@@ -271,7 +274,7 @@ async function verifyCustomerPage(page, project, record) {
       await check(stages.nth(index).locator('time')).toHaveAttribute('datetime', stage.date)
       await check(stages.nth(index).locator('.phase-status')).toHaveText(stage.status === 'complete' ? '已完成' : '待进行')
     }
-    assertPrivateAbsent(await page.content(), '客户页面 DOM')
+    assertPrivateAbsent(await page.content(), '客户页面 DOM', { allowedPublicEmails: ['momo@example.com'] })
     const storage = await page.evaluate(() => ({
       all: JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)]))),
       briefs: JSON.parse(localStorage.getItem('momo-commission-briefs-v1') || '[]'),

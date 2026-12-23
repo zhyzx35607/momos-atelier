@@ -67,6 +67,7 @@ APPROVALS_API_HOST=0.0.0.0 node scripts/commission-approvals-api.mjs
 
 终端二把前端变量改为运行 API 的主机地址，并让 Vite 也监听可访问的网卡：
 
+```bash
 VITE_COMMISSION_APPROVALS_API_URL=http://你的主机地址:4174 npm run dev -- --host 0.0.0.0
 ```
 
@@ -83,14 +84,15 @@ npm test           # Vitest 单元测试
 npm run build      # 生产构建，产物写入 dist/
 ```
 
-运行真实浏览器功能测试时，复用现有浏览器，不下载或安装浏览器。先将 Playwright 指向已有缓存：
+运行真实浏览器功能测试前，按 CI 使用的命令准备 Chromium 和系统依赖：
 
 ```bash
+npx playwright install --with-deps chromium
 export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 npm run test:e2e
 ```
 
-如果缓存中没有当前 Playwright 版本对应的浏览器，请在同一个终端将 `CHROMIUM_PATH` 显式设为已有 Chromium 或系统 Chrome 的可执行文件，再重试。例如，以下路径仅在该文件已存在且可执行时适用，应按本机实际路径调整：
+如果不能下载浏览器，也可将 `CHROMIUM_PATH` 显式设为已有 Chromium 或系统 Chrome 的可执行文件，再重试。例如，以下路径仅在该文件已存在且可执行时适用，应按本机实际路径调整：
 
 ```bash
 export CHROMIUM_PATH=/root/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome
@@ -98,7 +100,7 @@ test -x "$CHROMIUM_PATH"
 npm run test:e2e
 ```
 
-不要通过浏览器下载补齐缺失版本；没有可用浏览器或系统依赖不足时，保留原始错误并报告环境阻塞。Playwright 会自动启动独立的 Vite 服务，默认使用端口 `4190`，并分别以桌面 Chromium 和手机视口 Chromium 运行 `e2e/` 中的测试，不需要另行启动开发服务器。端口被占用时，可通过 `PLAYWRIGHT_TEST_PORT` 指定其他端口。
+无法安装或找到可用浏览器时，保留原始错误并报告环境阻塞。Playwright 会自动启动独立的 Vite 服务，默认使用端口 `4190`，并分别以桌面 Chromium 和手机视口 Chromium 运行 `e2e/` 中的测试，不需要另行启动开发服务器。端口被占用时，可通过 `PLAYWRIGHT_TEST_PORT` 指定其他端口。
 
 要查看生产构建，而不是开发服务器，可运行：
 
@@ -130,13 +132,13 @@ recovery_evidence_dir="$(mktemp -d "${TMPDIR:-/tmp}/momos-ci-recovery-evidence.X
 MOMOS_CI_RECOVERY_EVIDENCE_DIR="$recovery_evidence_dir" npm run smoke:ci-recovery
 ```
 
-缺少匹配缓存版本时，先按上节设置 `CHROMIUM_PATH`，不运行浏览器下载命令。`npm run smoke:ci-recovery` 对应 `node scripts/smoke_momos_ci_recovery.mjs`；默认证据位于系统临时目录，可通过 `MOMOS_CI_RECOVERY_EVIDENCE_DIR` 指定仓库外的证据目录。以上恢复验证不能替代全部 CI 检查，完整的现有 CI 冒烟命令仍见下方“自动化检查”。这些浏览器检查会自行启动所需的本地服务，不需要另行启动开发服务器。
+缺少匹配浏览器时，先运行上节与 CI 相同的 `npx playwright install --with-deps chromium`，或按上节设置 `CHROMIUM_PATH` 指向已有浏览器。`npm run smoke:ci-recovery` 对应 `node scripts/smoke_momos_ci_recovery.mjs`；脚本本身不安装浏览器，默认证据位于系统临时目录，可通过 `MOMOS_CI_RECOVERY_EVIDENCE_DIR` 指定仓库外的证据目录。以上恢复验证不能替代全部 CI 检查，完整的现有 CI 冒烟命令仍见下方“自动化检查”。这些浏览器检查会自行启动所需的本地服务，不需要另行启动开发服务器。
 
 ## 历史 CI 记录与当前排查边界
 
 历史 CI 运行 `50734778080`（第 209 次运行）的提交为 `3c9f7d5`，不是当前 `HEAD`。该记录的浏览器安装步骤 `npx playwright install --with-deps chromium` 失败，但原始异常日志不可访问，不能由步骤状态推断具体错误、当前代码的根因或业务断言结果。当前 `HEAD` 的结论必须以当前代码的实际复跑结果和原始证据为准，不把历史安装失败当作已经确认的当前根因。
 
-`.github/workflows/` 仅做只读审计，不修改工作流，也不删减其检查、分片或门禁。工作流中的历史浏览器安装命令不是本次本地复跑建议；本地仅按上述方法复用已有浏览器，不下载浏览器。`docs/ci-proof-gallery-recovery.md` 记录的是更早的 GitHub Pages 制品元数据问题，不能替代当前运行的诊断证据。
+`.github/workflows/` 仅做只读审计，不修改工作流，也不删减其检查、分片或门禁。本地完整复跑使用工作流相同的浏览器安装命令；不便安装时才改用已有浏览器路径。`docs/ci-proof-gallery-recovery.md` 记录的是更早的 GitHub Pages 制品元数据问题，不能替代当前运行的诊断证据。
 
 ## 键盘进入作品
 
@@ -452,7 +454,7 @@ npm run dev
 - 页面无法打开或出现 404：确认使用 `http://127.0.0.1:5173/momos-atelier/`，并确认 Vite 仍在运行；资源路径要求保留 `/momos-atelier/` 前缀。
 - 启动提示端口已占用：先停止占用端口的旧进程，或给 Vite 指定其他端口，并始终通过新端口访问；跨设备使用时也要同步更新 `VITE_COMMISSION_APPROVALS_API_URL` 与 CORS 来源配置。
 - 客户链接没有显示刚保存的阶段：确认共享 API 正在运行、前端启动时配置了正确的 `VITE_COMMISSION_APPROVALS_API_URL`，并在客户页面刷新。改动 API 地址后需重启 Vite；本地委托数据不会自动同步给客户。
-- 烟测提示缺少浏览器或依赖安装失败：先运行 `npm ci`，再按上文设置 `PLAYWRIGHT_BROWSERS_PATH` 复用已有 Playwright 浏览器；若缓存中没有匹配版本，改用 `CHROMIUM_PATH` 指向已有 Chromium 或系统 Chrome 的可执行文件。两种方式都不可用时，请报告为环境阻塞，不要在本机下载或安装浏览器。
+- 烟测提示缺少浏览器或依赖安装失败：先运行 `npm ci`，再运行 `npx playwright install --with-deps chromium`（与 CI 相同）准备浏览器；也可按上文设置 `PLAYWRIGHT_BROWSERS_PATH` 复用已有缓存，或将 `CHROMIUM_PATH` 指向已有 Chromium / 系统 Chrome。安装与复用都不可用时，请报告为环境阻塞并保留原始错误。
 - 刷新后本地草稿或项目消失：检查是否使用相同浏览器配置及相同协议、主机名和端口，并避免隐私浏览会话结束或清除站点数据。本机浏览器数据不是备份；委托草稿可按“导出与导入委托草稿”操作另存。
 
 ## 创建只读作品交付画廊
