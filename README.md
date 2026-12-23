@@ -32,14 +32,46 @@
 
 ## 安装与一键运行
 
-需要 Node.js **22.22.2 或更新的 22.x 版本**和 npm，与持续集成使用的 Node.js 22 主版本一致；当前锁定的 jsdom 依赖要求至少使用该补丁版本。项目使用 `package-lock.json` 锁定依赖，请在仓库根目录按顺序运行以下命令，按锁文件安装依赖并启动开发服务器：
+### 冷启动（本机）
+
+需要 Node.js **22.22.2 或更新的 22.x 版本**和 npm，与持续集成使用的 Node.js 22 主版本一致；当前锁定的 jsdom 依赖要求至少使用该补丁版本。项目使用 `package-lock.json` 锁定依赖，请保留锁文件，在仓库根目录按顺序运行以下命令，按锁文件安装依赖并启动开发服务器：
 
 ```bash
 npm ci
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-打开 `http://127.0.0.1:5173/momos-atelier/` 即可使用；按 `Ctrl+C` 停止。本地默认存储的数据和客户链接仅在创建它们的浏览器中可用；要跨设备分享校稿或交付等客户页面，请另外启动共享 API 并配置可从双方设备访问的地址，具体见对应功能说明。需要重新安装干净的依赖时，单独运行 `npm ci` 即可。
+打开 `http://127.0.0.1:5173/momos-atelier/` 即可使用；按 `Ctrl+C` 停止。本地默认存储的数据和客户链接仅属于创建它们的当前浏览器和当前来源，不会自动同步到其他浏览器或设备。需要重新安装干净的依赖时，单独运行 `npm ci` 即可；要跨设备分享校稿、进度或交付等客户页面，请另外启动临时共享 API。
+
+## 临时共享 API
+
+只有在需要让客户页面跨浏览器或跨设备读取委托数据时才需要启动临时共享 API；普通本机体验可以跳过。默认 API 监听 `127.0.0.1:4174`。在仓库根目录打开两个终端，终端一先在系统临时目录中创建独立的数据目录，再启动 API：
+
+```bash
+shared_api_dir="$(mktemp -d "${TMPDIR:-/tmp}/momos-shared-api.XXXXXX")"
+export APPROVALS_DATA_FILE="$shared_api_dir/commission-approvals.json"
+node scripts/commission-approvals-api.mjs
+```
+
+终端二连接 API 并启动前端：
+
+```bash
+VITE_COMMISSION_APPROVALS_API_URL=http://127.0.0.1:4174 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+要让局域网中的其他设备访问，先停止上述两个进程。终端一保留同一个 `APPROVALS_DATA_FILE`，让 API 监听可访问的网卡：
+
+```bash
+APPROVALS_API_HOST=0.0.0.0 node scripts/commission-approvals-api.mjs
+```
+
+终端二把前端变量改为运行 API 的主机地址，并让 Vite 也监听可访问的网卡：
+
+```bash
+VITE_COMMISSION_APPROVALS_API_URL=http://你的主机地址:4174 npm run dev -- --host 0.0.0.0
+```
+
+API 支持以下环境变量：`APPROVALS_API_PORT` 指定端口（默认 `4174`），`APPROVALS_CORS_ORIGIN` 指定允许的前端来源（默认 `*`，跨设备部署时可收紧为前端的完整来源），`APPROVALS_DATA_FILE` 指定数据文件路径。不设置数据路径时，API 默认写入仓库内的 `.data/commission-approvals.json`；以上临时体验命令显式改写为 `${TMPDIR:-/tmp}` 下的文件，不使用真实业务资料。`VITE_COMMISSION_APPROVALS_API_URL` 必须在启动或构建前端时设置，改动后要重启 Vite。临时使用结束后请停止 API 和 Vite；需要留档时先把临时数据文件备份到仓库外，再确认路径并按需清理，避免将真实客户资料、密钥或临时数据提交到仓库。
 
 ## 类型检查、功能测试与生产预览
 
@@ -52,14 +84,23 @@ npm test           # Vitest 单元测试
 npm run build      # 生产构建，产物写入 dist/
 ```
 
-运行真实浏览器功能测试前，先安装 Playwright 使用的 Chromium：
+运行真实浏览器功能测试前，按 CI 使用的命令准备 Chromium 和系统依赖：
 
 ```bash
 npx playwright install --with-deps chromium
+export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 npm run test:e2e
 ```
 
-Playwright 会自动启动独立的 Vite 服务，默认使用端口 `4190`，并分别以桌面 Chromium 和手机视口 Chromium 运行 `e2e/` 中的测试，不需要另行启动开发服务器。端口被占用时，可通过 `PLAYWRIGHT_TEST_PORT` 指定其他端口。Linux 浏览器依赖安装可能需要 `sudo` 权限。
+如果不能下载浏览器，也可将 `CHROMIUM_PATH` 显式设为已有 Chromium 或系统 Chrome 的可执行文件，再重试。例如，以下路径仅在该文件已存在且可执行时适用，应按本机实际路径调整：
+
+```bash
+export CHROMIUM_PATH=/root/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome
+test -x "$CHROMIUM_PATH"
+npm run test:e2e
+```
+
+无法安装或找到可用浏览器时，保留原始错误并报告环境阻塞。Playwright 会自动启动独立的 Vite 服务，默认使用端口 `4190`，并分别以桌面 Chromium 和手机视口 Chromium 运行 `e2e/` 中的测试，不需要另行启动开发服务器。端口被占用时，可通过 `PLAYWRIGHT_TEST_PORT` 指定其他端口。
 
 要查看生产构建，而不是开发服务器，可运行：
 
@@ -71,6 +112,33 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 打开 `http://127.0.0.1:4173/momos-atelier/`，按 `Ctrl+C` 停止预览。预览命令用于本机核对 `dist/`，正式部署方式见“静态站点部署”。开发和生产预览地址都需保留 `/momos-atelier/` 前缀。
 
 端口占用、数据保护、Pages 构建失败排查，以及从委托详情进入校稿画廊的脱敏截图与验证命令，见[持续集成诊断与校稿恢复手册](docs/ci-proof-gallery-recovery.md)。
+
+### 正式验证步骤
+
+在 Node.js 22 环境中，保留锁文件并先执行质量检查，再复用上节所述的现有浏览器。端到端测试使用 6 个分片，每个分片固定 `--workers=1`；进度筛选冒烟测试会启动临时 API、Vite 和真实 Chromium：
+
+```bash
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
+for shard in 1 2 3 4 5 6; do
+  npm run test:e2e -- --shard="$shard/6" --workers=1
+done
+npm run smoke:commission-progress-filter
+recovery_evidence_dir="$(mktemp -d "${TMPDIR:-/tmp}/momos-ci-recovery-evidence.XXXXXX")"
+MOMOS_CI_RECOVERY_EVIDENCE_DIR="$recovery_evidence_dir" npm run smoke:ci-recovery
+```
+
+缺少匹配浏览器时，先运行上节与 CI 相同的 `npx playwright install --with-deps chromium`，或按上节设置 `CHROMIUM_PATH` 指向已有浏览器。`npm run smoke:ci-recovery` 对应 `node scripts/smoke_momos_ci_recovery.mjs`；脚本本身不安装浏览器，默认证据位于系统临时目录，可通过 `MOMOS_CI_RECOVERY_EVIDENCE_DIR` 指定仓库外的证据目录。以上恢复验证不能替代全部 CI 检查，完整的现有 CI 冒烟命令仍见下方“自动化检查”。这些浏览器检查会自行启动所需的本地服务，不需要另行启动开发服务器。
+
+## 历史 CI 记录与当前排查边界
+
+历史 CI 运行 `50734778080`（第 209 次运行）的提交为 `3c9f7d5`，不是当前 `HEAD`。该记录的浏览器安装步骤 `npx playwright install --with-deps chromium` 失败，但原始异常日志不可访问，不能由步骤状态推断具体错误、当前代码的根因或业务断言结果。当前 `HEAD` 的结论必须以当前代码的实际复跑结果和原始证据为准，不把历史安装失败当作已经确认的当前根因。
+
+`.github/workflows/` 仅做只读审计，不修改工作流，也不删减其检查、分片或门禁。本地完整复跑使用工作流相同的浏览器安装命令；不便安装时才改用已有浏览器路径。`docs/ci-proof-gallery-recovery.md` 记录的是更早的 GitHub Pages 制品元数据问题，不能替代当前运行的诊断证据。
 
 ## 键盘进入作品
 
@@ -366,6 +434,10 @@ npm run smoke:commission-milestones # 真实共享 API 下检查客户新开/刷
 node scripts/smoke_momos_commission_progress.mjs # 另核对 API 持久化记录及客户可见字段
 ```
 
+## 示例数据
+
+委托阶段筛选与客户进度的示例资料见 [`examples/commission_progress_filter/README.md`](examples/commission_progress_filter/README.md) 和 [`examples/commission_progress_filter/commission-progress-samples.json`](examples/commission_progress_filter/commission-progress-samples.json)。JSON 中的三条记录都是合成数据，仅用于文档和展示，不会自动导入应用，也不含真实客户资料、邮箱、私密备注、编辑密钥或可用的分享链接。
+
 ## 运行与测试
 
 安装依赖并启动本地开发服务：
@@ -382,7 +454,7 @@ npm run dev
 - 页面无法打开或出现 404：确认使用 `http://127.0.0.1:5173/momos-atelier/`，并确认 Vite 仍在运行；资源路径要求保留 `/momos-atelier/` 前缀。
 - 启动提示端口已占用：先停止占用端口的旧进程，或给 Vite 指定其他端口，并始终通过新端口访问；跨设备使用时也要同步更新 `VITE_COMMISSION_APPROVALS_API_URL` 与 CORS 来源配置。
 - 客户链接没有显示刚保存的阶段：确认共享 API 正在运行、前端启动时配置了正确的 `VITE_COMMISSION_APPROVALS_API_URL`，并在客户页面刷新。改动 API 地址后需重启 Vite；本地委托数据不会自动同步给客户。
-- 烟测提示缺少浏览器或依赖安装失败：先运行 `npm ci`，再运行 `npx playwright install --with-deps chromium`；Linux 可能需要 `sudo` 安装系统依赖。
+- 烟测提示缺少浏览器或依赖安装失败：先运行 `npm ci`，再运行 `npx playwright install --with-deps chromium`（与 CI 相同）准备浏览器；也可按上文设置 `PLAYWRIGHT_BROWSERS_PATH` 复用已有缓存，或将 `CHROMIUM_PATH` 指向已有 Chromium / 系统 Chrome。安装与复用都不可用时，请报告为环境阻塞并保留原始错误。
 - 刷新后本地草稿或项目消失：检查是否使用相同浏览器配置及相同协议、主机名和端口，并避免隐私浏览会话结束或清除站点数据。本机浏览器数据不是备份；委托草稿可按“导出与导入委托草稿”操作另存。
 
 ## 创建只读作品交付画廊
@@ -551,7 +623,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
-npx playwright install --with-deps chromium
+export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 for shard in 1 2 3 4 5 6; do
   npm run test:e2e -- --shard="$shard/6" --workers=1
 done
