@@ -1,0 +1,363 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium, expect } from '@playwright/test'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const appPath = '/momos-atelier/'
+const check = expect.configure({ timeout: 30_000 })
+const storageKey = 'momo-commission-briefs-v1'
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('用法：node scripts/smoke_momos_deadline_calendar.mjs\n启动临时 Vite 应用并通过真实 Chromium 创建合成委托，验证交付日期筛选、无日期提示、月历和真实 .ics 下载。截图默认保存到临时目录，可通过 EVIDENCE_DIR 指定证据目录。')
+  process.exit(0)
+}
+
+async function unusedPort() {
+  const probe = createServer()
+  await new Promise((resolve, reject) => {
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = probe.address()
+  await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()))
+  return port
+}
+
+async function waitFor(url, child, label) {
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`${label} 启动前退出（代码 ${child.exitCode ?? child.signalCode}）`)
+    }
+    try {
+      if ((await fetch(url)).ok) return
+    } catch {}
+    await delay(200)
+  }
+  throw new Error(`${label} 未能在 ${url} 启动`)
+}
+
+async function stop(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return
+  const exited = new Promise(resolve => child.once('exit', resolve))
+  child.kill('SIGTERM')
+  await Promise.race([exited, delay(2_000)])
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill('SIGKILL')
+    await exited
+  }
+}
+
+function monitor(page, errors) {
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`)
+  })
+  page.on('pageerror', error => errors.push(`pageerror: ${error.message}`))
+  page.on('response', response => {
+    if (response.status() >= 500) errors.push(`HTTP ${response.status()}: ${response.url()}`)
+  })
+}
+
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function dateOffset(offset) {
+  const date = new Date()
+  date.setHours(12, 0, 0, 0)
+  date.setDate(date.getDate() + offset)
+  return dateKey(date)
+}
+
+async function createCommission(page, record) {
+  await page.goto(new URL('#/commission', appUrl).href, { waitUntil: 'domcontentloaded' })
+  await page.locator('input[name="artworkType"][value="portrait"]').check()
+  await page.getByTestId('commission-size').selectOption('medium')
+  await page.getByTestId('commission-usage').selectOption('personal')
+  await page.getByTestId('commission-deadline').selectOption('standard')
+  await page.getByTestId('commission-name').fill(record.clientName)
+  await page.getByTestId('commission-email').fill(record.email)
+  await page.getByTestId('commission-idea').fill(record.idea)
+
+  const invalidFields = await page.locator('form').evaluate(form => [...form.querySelectorAll(':invalid')].map(field => ({
+    field: field.name || field.getAttribute('data-testid') || field.tagName.toLowerCase(),
+    message: field.validationMessage,
+  })))
+  assert.deepEqual(invalidFields, [], `${record.clientName} 应通过浏览器表单校验：${JSON.stringify(invalidFields)}`)
+
+  await page.getByTestId('submit-commission').click()
+  await check(page.getByTestId('commission-submit-status')).toContainText('已保存到画室收件箱')
+}
+
+async function setDeliveryDate(page, record) {
+  await page.goto(new URL('#/commission-inbox', appUrl).href, { waitUntil: 'domcontentloaded' })
+  const commission = page.getByTestId('commission-inbox-item').filter({ hasText: record.clientName })
+  await check(commission).toHaveCount(1)
+
+  const dateInput = commission.locator('input[type="date"]')
+  const dateInputTestId = await dateInput.getAttribute('data-testid')
+  assert.match(dateInputTestId || '', /^delivery-date-input-.+/)
+  const briefId = dateInputTestId.slice('delivery-date-input-'.length)
+  record.id = briefId
+  await dateInput.fill(record.deliveryDate)
+  await commission.getByTestId(`save-delivery-date-${briefId}`).click()
+  await check(commission.locator('.delivery-deadline-panel time')).toHaveAttribute('datetime', record.deliveryDate)
+}
+
+function nextDate(value) {
+  const date = new Date(`${value}T00:00:00.000Z`)
+  date.setUTCDate(date.getUTCDate() + 1)
+  return date.toISOString().slice(0, 10).replace(/-/g, '')
+}
+
+function unfoldIcs(value) {
+  return value.replace(/\r?\n[ \t]/g, '').split(/\r?\n/).filter(Boolean)
+}
+
+function parseIcs(value) {
+  const lines = unfoldIcs(value)
+  assert.equal(lines[0], 'BEGIN:VCALENDAR')
+  assert.equal(lines.at(-1), 'END:VCALENDAR')
+  const events = []
+  let current = null
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') current = {}
+    else if (line === 'END:VEVENT') {
+      assert.ok(current, 'ICS 事件应成对出现')
+      events.push(current)
+      current = null
+    } else if (current) {
+      const separator = line.indexOf(':')
+      if (separator > 0) current[line.slice(0, separator)] = line.slice(separator + 1)
+    }
+  }
+  assert.equal(current, null, 'ICS 事件应正确闭合')
+  return { lines, events }
+}
+
+function eventMap(parsed) {
+  return new Map(parsed.events.map(event => [event.UID, event]))
+}
+
+async function screenshot(page, path) {
+  await page.screenshot({ path, fullPage: true })
+}
+
+const records = [
+  {
+    clientName: '截止日历逾期委托',
+    email: 'deadline-overdue@example.test',
+    idea: '截止日历私密逾期说明，仅用于冒烟测试。',
+    deliveryDate: dateOffset(-2),
+    status: 'overdue',
+  },
+  {
+    clientName: '截止日历临近委托',
+    email: 'deadline-upcoming@example.test',
+    idea: '截止日历私密临近说明，仅用于冒烟测试。',
+    deliveryDate: dateOffset(3),
+    status: 'upcoming',
+  },
+  {
+    clientName: '截止日历排期委托',
+    email: 'deadline-scheduled@example.test',
+    idea: '截止日历私密排期说明，仅用于冒烟测试。',
+    deliveryDate: dateOffset(8),
+    status: 'scheduled',
+  },
+  {
+    clientName: '截止日历无日期委托',
+    email: 'deadline-unscheduled@example.test',
+    idea: '截止日历私密无日期说明，仅用于冒烟测试。',
+    deliveryDate: '',
+    status: 'unscheduled',
+  },
+]
+
+const runtimeDirectory = await mkdtemp(join(tmpdir(), 'momos-deadline-calendar-'))
+const evidenceDirectory = process.env.EVIDENCE_DIR || runtimeDirectory
+await mkdir(evidenceDirectory, { recursive: true })
+const appPort = await unusedPort()
+const appUrl = `http://127.0.0.1:${appPort}${appPath}`
+const appProcess = spawn(process.execPath, [
+  join(root, 'node_modules/vite/bin/vite.js'),
+  '--host', '127.0.0.1',
+  '--port', String(appPort),
+  '--strictPort',
+  '--bypass-lock',
+], {
+  cwd: root,
+  env: process.env,
+  stdio: 'inherit',
+})
+
+let browser
+let context
+let page
+const browserErrors = []
+
+try {
+  await waitFor(appUrl, appProcess, 'Vite 应用')
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--no-sandbox'],
+  })
+  context = await browser.newContext({
+    acceptDownloads: true,
+    viewport: { width: 1440, height: 1100 },
+  })
+  page = await context.newPage()
+  monitor(page, browserErrors)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
+  await page.evaluate(key => {
+    localStorage.clear()
+    localStorage.removeItem(key)
+  }, storageKey)
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), null, '首个 Chromium 上下文应从空的本地数据开始')
+
+  for (const record of records) await createCommission(page, record)
+  for (const record of records.filter(record => record.deliveryDate)) await setDeliveryDate(page, record)
+
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  for (const record of records) {
+    const commission = page.getByTestId('commission-inbox-item').filter({ hasText: record.clientName })
+    await check(commission).toHaveCount(1)
+    if (record.deliveryDate) {
+      await check(commission.locator('.delivery-deadline-panel time')).toHaveAttribute('datetime', record.deliveryDate)
+    } else {
+      await check(commission.locator('.delivery-deadline-panel time')).toHaveCount(0)
+    }
+  }
+
+  await page.goto(new URL('#/commission-calendar', appUrl).href, { waitUntil: 'domcontentloaded' })
+  const calendar = page.getByTestId('commission-delivery-calendar')
+  await check(calendar).toBeVisible()
+  await check(calendar.locator('.export-list li')).toHaveCount(3)
+  await check(page.getByTestId('calendar-overdue-summary').locator('.summary-count')).toHaveText('1')
+  await check(page.getByTestId('calendar-upcoming-summary').locator('.summary-count')).toHaveText('1')
+  await check(calendar.locator('.urgent-list li')).toHaveCount(2)
+  await check(calendar.locator('.urgent-list').filter({ hasText: records[2].clientName })).toHaveCount(0)
+
+  for (const record of records.filter(record => record.deliveryDate)) {
+    const exportEntry = calendar.locator('.export-list li').filter({ hasText: record.clientName })
+    await check(exportEntry).toHaveCount(1)
+    await check(exportEntry.locator('time')).toHaveAttribute('datetime', record.deliveryDate)
+    await check(exportEntry.locator(`.status-${record.status}`)).toHaveCount(1)
+    const dayCell = calendar.locator(`.day-cell[data-date="${record.deliveryDate}"]`)
+    await check(dayCell).toHaveCount(1)
+    await check(dayCell.locator('.entry-name')).toContainText(record.clientName)
+    await check(dayCell.locator(`.day-entry-${record.status}`)).toHaveCount(1)
+  }
+  await check(calendar.locator('.export-list').filter({ hasText: records[3].clientName })).toHaveCount(0)
+
+  await screenshot(page, join(evidenceDirectory, 'commission-delivery-calendar.png'))
+
+  const selectedRecords = [records[0], records[2]]
+  for (const record of selectedRecords) await calendar.getByLabel(new RegExp(record.clientName, 'u')).check()
+  await check(page.getByTestId('calendar-export')).toContainText('(2)')
+
+  const firstDownloadPromise = page.waitForEvent('download')
+  await page.getByTestId('calendar-export').click()
+  const firstDownload = await firstDownloadPromise
+  assert.equal(await firstDownload.failure(), null)
+  const firstIcsPath = join(runtimeDirectory, 'selected-commission-delivery.ics')
+  await firstDownload.saveAs(firstIcsPath)
+  await check(page.getByTestId('calendar-download-status')).toContainText('已导出')
+  const firstIcs = await readFile(firstIcsPath, 'utf8')
+  assert.match(firstIcs, /^BEGIN:VCALENDAR\r?\n/)
+  assert.match(firstIcs, /END:VCALENDAR\r?\n$/)
+  const parsedFirst = parseIcs(firstIcs)
+  assert.equal(parsedFirst.events.length, selectedRecords.length, 'ICS 事件数量应等于勾选委托数量')
+
+  const firstEvents = eventMap(parsedFirst)
+  for (const record of selectedRecords) {
+    const expectedUid = `${encodeURIComponent(record.id)}@momos-atelier`
+    const event = firstEvents.get(expectedUid)
+    assert.ok(event, `ICS 应包含稳定 UID ${expectedUid}`)
+    assert.equal(event['DTSTART;VALUE=DATE'], record.deliveryDate.replace(/-/g, ''), 'ICS DTSTART 应匹配交付日期')
+    assert.equal(event['DTEND;VALUE=DATE'], nextDate(record.deliveryDate), 'ICS DTEND 应为交付日期次日')
+    assert.equal(event.SUMMARY, `委托交付：${record.clientName}`, 'ICS SUMMARY 应包含委托名称')
+  }
+  assert.equal(firstIcs.includes(records[1].clientName), false, '未勾选委托不应导出')
+  assert.equal(firstIcs.includes(records[3].clientName), false, '无日期委托不应导出')
+  for (const record of records) {
+    assert.equal(firstIcs.includes(record.email), false, 'ICS 不应包含客户邮箱')
+    assert.equal(firstIcs.includes(record.idea), false, 'ICS 不应包含委托创意说明')
+  }
+
+  const secondDownloadPromise = page.waitForEvent('download')
+  await page.getByTestId('calendar-export').click()
+  const secondDownload = await secondDownloadPromise
+  assert.equal(await secondDownload.failure(), null)
+  const secondIcsPath = join(runtimeDirectory, 'selected-commission-delivery-second.ics')
+  await secondDownload.saveAs(secondIcsPath)
+  const secondIcs = await readFile(secondIcsPath, 'utf8')
+  const secondEvents = eventMap(parseIcs(secondIcs))
+  assert.deepEqual([...secondEvents.keys()].sort(), [...firstEvents.keys()].sort(), '重复导出应保留相同 UID')
+
+  await context.close()
+  context = await browser.newContext({
+    acceptDownloads: true,
+    viewport: { width: 1440, height: 1100 },
+  })
+  page = await context.newPage()
+  monitor(page, browserErrors)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), null, '新 Chromium 上下文不应继承本地委托数据')
+  const emptyRecord = {
+    clientName: '仅无日期的隔离委托',
+    email: 'deadline-empty@example.test',
+    idea: '隔离空状态的私密说明，仅用于冒烟测试。',
+  }
+  await createCommission(page, emptyRecord)
+  const isolatedBriefs = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || '[]'), storageKey)
+  assert.equal(isolatedBriefs.length, 1, '新上下文应只包含当前创建的无日期委托')
+  assert.equal(isolatedBriefs[0].deliveryDate || '', '', '隔离委托应没有交付日期')
+
+  await page.goto(new URL('#/commission-calendar', appUrl).href, { waitUntil: 'domcontentloaded' })
+  const emptyCalendar = page.getByTestId('commission-delivery-calendar')
+  await check(emptyCalendar.locator('.empty-calendar')).toBeVisible()
+  await check(page.getByTestId('calendar-export')).toBeDisabled()
+  await check(emptyCalendar.locator('.export-list')).toHaveCount(0)
+  await check(emptyCalendar.locator('.day-entry-list')).toHaveCount(0)
+  await screenshot(page, join(evidenceDirectory, 'commission-delivery-calendar-empty.png'))
+
+  assert.deepEqual(browserErrors, [], `浏览器无 console.error、未捕获页面异常或 HTTP 5xx：${browserErrors.join('; ')}`)
+  console.log(`截止日期日历冒烟通过：${JSON.stringify({
+    result: '通过',
+    browser: '真实 Chromium',
+    sampleCommissionCount: records.length,
+    datedCommissionCount: records.filter(record => record.deliveryDate).length,
+    selectedExportCount: selectedRecords.length,
+    stableUidVerified: true,
+    privateFieldsExcludedFromExport: true,
+    emptyCalendarVerified: true,
+    screenshots: [
+      join(evidenceDirectory, 'commission-delivery-calendar.png'),
+      join(evidenceDirectory, 'commission-delivery-calendar-empty.png'),
+    ],
+  })}`)
+} catch (error) {
+  process.stderr.write(`截止日期日历冒烟检查失败：${error.message}\n`)
+  process.exitCode = 1
+  if (page) {
+    try { await screenshot(page, join(evidenceDirectory, 'failure.png')) } catch (screenshotError) {
+      process.stderr.write(`失败截图保存失败：${screenshotError.message}\n`)
+    }
+  }
+} finally {
+  if (context) await context.close().catch(() => {})
+  if (browser) await browser.close().catch(() => {})
+  await stop(appProcess)
+  await rm(runtimeDirectory, { recursive: true, force: true })
+}

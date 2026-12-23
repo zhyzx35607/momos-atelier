@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCommissionCalendarIcs, getCalendarMonthDays, getCommissionCalendarEntries } from './model.js'
+import { createCommissionCalendarIcs, getCalendarMonthDays, getCommissionCalendarEntries, getCommissionCalendarUid } from './model.js'
 
 describe('委托交付日历', () => {
   const today = new Date(2026, 11, 23, 12)
@@ -11,6 +11,7 @@ describe('委托交付日历', () => {
       { id: 'done', clientName: '完成', deliveryDate: '2026-12-21', status: 'completed' },
       { id: 'invalid', clientName: '无效', deliveryDate: '2026-02-30' },
       { id: 'none', clientName: '未排期' },
+      { id: '   ', clientName: '空白 ID', deliveryDate: '2026-12-27' },
     ], today)
 
     expect(entries.map(({ id, status }) => [id, status])).toEqual([
@@ -34,6 +35,31 @@ describe('委托交付日历', () => {
     expect(ics).not.toContain('另一份委托')
     expect(ics).not.toContain('private@example.test')
     expect(ics).not.toContain('不导出这段说明')
+  })
+
+  it('为有效日期生成排他结束日，并保持 UID 与导出时间相互独立', () => {
+    const entries = getCommissionCalendarEntries([
+      { id: 'stable/id', clientName: '委托', deliveryDate: '2026-12-31' },
+      { id: 'invalid', clientName: '无效日期', deliveryDate: '2026-02-30' },
+    ], today)
+    const first = createCommissionCalendarIcs(entries, new Set(['stable/id']), new Date('2026-12-23T00:00:00.000Z'))
+    const second = createCommissionCalendarIcs(entries, ['stable/id'], new Date('2026-12-24T00:00:00.000Z'))
+
+    expect(entries.map(entry => entry.id)).toEqual(['stable/id'])
+    expect(getCommissionCalendarUid('stable/id')).toBe('stable%2Fid@momos-atelier')
+    expect(getCommissionCalendarUid('   ')).toBeNull()
+    expect(first.match(/^UID:.+$/m)?.[0]).toBe(second.match(/^UID:.+$/m)?.[0])
+    expect(first).toContain('DTSTAMP:20261223T000000Z')
+    expect(second).toContain('DTSTAMP:20261224T000000Z')
+    expect(first).toContain('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101')
+    expect(first).not.toContain('TZID=')
+  })
+
+  it('非法选择输入不会意外选择同名单委托', () => {
+    const entries = [{ id: 'x', clientName: '委托', deliveryDate: '2026-12-25' }]
+
+    expect(createCommissionCalendarIcs(entries, 'x')).not.toContain('BEGIN:VEVENT')
+    expect(createCommissionCalendarIcs(entries, null)).not.toContain('BEGIN:VEVENT')
   })
 
   it('生成周一开始的月历格，并标识同月日期事件', () => {
