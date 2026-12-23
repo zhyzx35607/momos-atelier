@@ -87,7 +87,10 @@ function saveSettings() {
         <h1>{{ tr('委托工作台', 'Commission workspace', '依頼ワークスペース') }}</h1>
         <p>{{ tr('调整公开估价，再整理收到的需求。', 'Set the public estimate, then review incoming briefs.', '公開する概算を設定し、届いた依頼を確認します。') }}</p>
       </div>
-      <RouterLink class="btn-pill" to="/commission">{{ tr('查看客户表单', 'View client form', '依頼フォームを見る') }} →</RouterLink>
+      <div class="owner-actions">
+        <RouterLink class="btn-pill" to="/commission-calendar">{{ tr('交付日历', 'Delivery calendar', '納期カレンダー') }} →</RouterLink>
+        <RouterLink class="btn-pill" to="/commission">{{ tr('查看客户表单', 'View client form', '依頼フォームを見る') }} →</RouterLink>
+      </div>
     </header>
 
     <button class="example-commission" type="button" data-testid="add-quote-example" @click="addExampleCommission">
@@ -142,10 +145,11 @@ function saveSettings() {
 <style scoped>
 .owner-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: clamp(2rem, 5vw, 4rem) 0 5rem; }
 .owner-intro, .pricing-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.owner-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .owner-kicker, .pricing-kicker { color: var(--c-primary-deep); font-size: .72rem; font-weight: 900; letter-spacing: .14em; }
 .owner-intro h1 { margin: .35rem 0; font-size: clamp(2rem, 5vw, 3rem); }
 .owner-intro p, .pricing-heading p { color: var(--c-muted); }
-.owner-intro .btn-pill { flex: 0 0 auto; }
+.owner-actions .btn-pill { flex: 0 0 auto; }
 .example-commission { justify-self: start; display: inline-flex; align-items: center; gap: .55rem; padding: .7rem 1rem; border: 1px dashed var(--c-primary); border-radius: 999px; background: var(--c-card); color: var(--c-primary-deep); font: inherit; font-size: .88rem; font-weight: 800; cursor: pointer; }
 .pricing-card { padding: clamp(1rem, 3vw, 1.6rem); }
 .pricing-heading { margin-bottom: 1.25rem; }

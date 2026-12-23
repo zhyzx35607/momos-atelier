@@ -11,6 +11,7 @@ describe('routes and navigation safety', () => {
     expect(routes.map(route => route.path)).toContain('/commission-invoices/:id')
     expect(routes.map(route => route.path)).toContain('/commission-invoices/:id/print')
     expect(routes.map(route => route.path)).toContain('/commission-progress/:id')
+    expect(routes.find(route => route.path === '/commission-calendar')).toMatchObject({ name: 'commission-calendar' })
   })
   it('keeps customer commission progress accessible without a login guard', () => {
     expect(guardRoute({ name: 'commission-progress', params: { id: 'commission-123' } })).toBeUndefined()
