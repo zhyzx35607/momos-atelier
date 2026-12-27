@@ -12,6 +12,12 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const appPath = '/momos-atelier/'
 const check = expect.configure({ timeout: 30_000 })
 const storageKey = 'momo-commission-briefs-v1'
+const privateProbes = {
+  quote: 'calendar-smoke-private-quote',
+  internalNote: 'calendar-smoke-private-note',
+  attachment: 'calendar-smoke-private-attachment.png',
+  editorKey: 'calendar-smoke-private-editor-key',
+}
 const startedAt = Date.now()
 let waitingStage = '初始化'
 let viteStartupMs = null
@@ -169,6 +175,8 @@ function verifyDownload(parsed, selectedRecords) {
     const expectedUid = `${encodeURIComponent(record.id)}@momos-atelier`
     const event = events.get(expectedUid)
     assert.ok(event, `ICS 应包含稳定 UID ${expectedUid}`)
+    assert.deepEqual(Object.keys(event).sort(), ['DTEND;VALUE=DATE', 'DTSTAMP', 'DTSTART;VALUE=DATE', 'SUMMARY', 'UID'], 'ICS 事件只能包含公开日程字段')
+    assert.match(event.DTSTAMP, /^\d{8}T\d{6}Z$/, 'ICS 应包含有效的 UTC 导出时间戳')
     assert.equal(event['DTSTART;VALUE=DATE'], record.deliveryDate.replace(/-/g, ''), 'ICS DTSTART 应匹配交付日期')
     assert.equal(event['DTEND;VALUE=DATE'], nextDate(record.deliveryDate), 'ICS DTEND 应为交付日期次日')
     assert.equal(event.SUMMARY, `委托交付：${record.clientName}`, 'ICS SUMMARY 应包含委托名称')
@@ -180,6 +188,9 @@ function verifyDownload(parsed, selectedRecords) {
     }
     assert.equal(unfolded.includes(record.email), false, 'ICS 不应包含客户邮箱')
     assert.equal(unfolded.includes(record.idea), false, 'ICS 不应包含委托创意说明')
+  }
+  for (const value of Object.values(privateProbes)) {
+    assert.equal(unfolded.includes(value), false, 'ICS 不应包含报价、内部备注、附件或编辑密钥探针')
   }
   return events
 }
@@ -275,6 +286,18 @@ try {
   for (const record of records) await createCommission(page, record)
   for (const record of records.filter(record => record.deliveryDate)) await setDeliveryDate(page, record)
 
+  await page.evaluate(({ key, probes }) => {
+    const saved = JSON.parse(localStorage.getItem(key))
+    for (const brief of saved) {
+      Object.assign(brief, {
+        quote: { notes: probes.quote },
+        internalNote: probes.internalNote,
+        attachments: [{ name: probes.attachment }],
+        editorKey: probes.editorKey,
+      })
+    }
+    localStorage.setItem(key, JSON.stringify(saved))
+  }, { key: storageKey, probes: privateProbes })
   await page.reload({ waitUntil: 'domcontentloaded' })
   for (const record of records) {
     const commission = page.getByTestId('commission-inbox-item').filter({ hasText: record.clientName })
@@ -351,6 +374,7 @@ try {
   const secondIcs = await readFile(secondIcsPath, 'utf8')
   const secondEvents = verifyDownload(parseIcs(secondIcs), selectedRecords)
   assert.deepEqual([...secondEvents.keys()].sort(), [...firstEvents.keys()].sort(), '重复导出应保留相同 UID')
+  assert.deepEqual(unfoldIcs(secondIcs).filter(line => !line.startsWith('DTSTAMP:')), parsedFirst.lines.filter(line => !line.startsWith('DTSTAMP:')), '重复导出除生成时间戳外应保持完整内容一致')
   const downloadEvidence = {
     filename: firstDownload.suggestedFilename(),
     events: parsedFirst.events.map(event => ({
@@ -402,6 +426,7 @@ try {
     datedCommissionCount: records.filter(record => record.deliveryDate).length,
     selectedExportCount: selectedRecords.length,
     stableUidVerified: true,
+    repeatedContentVerified: true,
     privateFieldsExcludedFromExport: true,
     emptyCalendarVerified: true,
     viteStartupMs,
